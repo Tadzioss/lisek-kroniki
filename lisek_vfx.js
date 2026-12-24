@@ -6011,6 +6011,231 @@
     return { kind: 'chasm', walkable: false, isGap: true, isWater: false, isBridge: false, isRoad: false, pushX: px, pushY: py };
   }
 
+  // ---------------------------------------------------------------------------
+  // v3.1.0: Malowane tekstury architektury (cache CanvasPattern — rysowane raz, potem tanie wypełnienie)
+  // ---------------------------------------------------------------------------
+  const ARCH_TEX_CACHE = Object.create(null);
+  function archRand(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+  function buildArchTexture(key) {
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas');
+    const R = archRand(key.length * 7919 + key.charCodeAt(0) * 131);
+    let g;
+    if (key === 'wood') {
+      c.width = 128; c.height = 96;
+      g = c.getContext('2d');
+      const plankH = 16;
+      for (let row = 0; row < c.height / plankH; row++) {
+        const y = row * plankH;
+        const tone = 0.86 + R() * 0.26;
+        const r0 = Math.round(170 * tone), g0 = Math.round(116 * tone), b0 = Math.round(68 * tone);
+        const grad = g.createLinearGradient(0, y, 0, y + plankH);
+        grad.addColorStop(0, `rgb(${r0 + 18},${g0 + 12},${b0 + 6})`);
+        grad.addColorStop(0.55, `rgb(${r0},${g0},${b0})`);
+        grad.addColorStop(1, `rgb(${r0 - 34},${g0 - 26},${b0 - 18})`);
+        g.fillStyle = grad;
+        g.fillRect(0, y, c.width, plankH);
+        // Słoje drewna
+        g.strokeStyle = `rgba(78, 44, 18, ${0.22 + R() * 0.12})`;
+        g.lineWidth = 1;
+        for (let k = 0; k < 3; k++) {
+          const gy = y + 3 + R() * (plankH - 6);
+          g.beginPath();
+          g.moveTo(0, gy);
+          for (let x = 0; x <= c.width; x += 16) g.lineTo(x, gy + Math.sin(x * 0.09 + R() * 3) * 1.3);
+          g.stroke();
+        }
+        // Sęk
+        if (R() < 0.55) {
+          const kx = R() * c.width;
+          g.fillStyle = 'rgba(70, 38, 16, 0.42)';
+          g.beginPath(); g.ellipse(kx, y + plankH * 0.5, 4.5, 2.6, 0, 0, Math.PI * 2); g.fill();
+        }
+        // Szczelina między deskami + łączenie desek
+        g.fillStyle = 'rgba(44, 24, 10, 0.75)';
+        g.fillRect(0, y + plankH - 1.5, c.width, 1.5);
+        const jx = Math.floor(R() * c.width);
+        g.fillRect(jx, y, 1.5, plankH);
+        // Gwoździki
+        g.fillStyle = 'rgba(40, 30, 24, 0.7)';
+        g.fillRect(jx - 5, y + 4, 2, 2); g.fillRect(jx - 5, y + plankH - 6, 2, 2);
+        g.fillRect(jx + 4, y + 4, 2, 2); g.fillRect(jx + 4, y + plankH - 6, 2, 2);
+      }
+    } else if (key === 'stone') {
+      c.width = 128; c.height = 96;
+      g = c.getContext('2d');
+      g.fillStyle = '#3f332b';
+      g.fillRect(0, 0, c.width, c.height);
+      const bh = 24;
+      for (let row = 0; row < c.height / bh; row++) {
+        const off = (row % 2) * 22;
+        let x = -off;
+        while (x < c.width) {
+          const bw = 30 + Math.floor(R() * 22);
+          const tone = 0.82 + R() * 0.3;
+          const rr = Math.round(132 * tone), gg = Math.round(114 * tone), bb = Math.round(96 * tone);
+          const y = row * bh;
+          const grad = g.createLinearGradient(0, y, 0, y + bh);
+          grad.addColorStop(0, `rgb(${rr + 26},${gg + 22},${bb + 18})`);
+          grad.addColorStop(1, `rgb(${rr - 22},${gg - 20},${bb - 18})`);
+          g.fillStyle = grad;
+          const drawBlock = (bx) => {
+            g.beginPath();
+            const r2 = 3;
+            g.moveTo(bx + r2 + 1, y + 1.5);
+            g.lineTo(bx + bw - r2 - 1, y + 1.5);
+            g.quadraticCurveTo(bx + bw - 1, y + 1.5, bx + bw - 1, y + r2 + 1.5);
+            g.lineTo(bx + bw - 1, y + bh - r2 - 1);
+            g.quadraticCurveTo(bx + bw - 1, y + bh - 1, bx + bw - r2 - 1, y + bh - 1);
+            g.lineTo(bx + r2 + 1, y + bh - 1);
+            g.quadraticCurveTo(bx + 1, y + bh - 1, bx + 1, y + bh - r2 - 1);
+            g.lineTo(bx + 1, y + r2 + 1.5);
+            g.quadraticCurveTo(bx + 1, y + 1.5, bx + r2 + 1, y + 1.5);
+            g.fill();
+            // Pęknięcia i plamki
+            g.strokeStyle = 'rgba(40, 30, 24, 0.35)';
+            g.lineWidth = 1;
+            if (R() < 0.4) {
+              const cx0 = bx + 6 + R() * (bw - 12);
+              g.beginPath(); g.moveTo(cx0, y + 3); g.lineTo(cx0 + 4, y + bh * 0.5); g.lineTo(cx0 + 1, y + bh - 3); g.stroke();
+            }
+            g.fillStyle = 'rgba(255, 236, 200, 0.14)';
+            g.fillRect(bx + 3, y + 3, bw - 6, 2);
+            // Mech
+            if (R() < 0.35) {
+              g.fillStyle = `rgba(${100 + Math.round(R() * 30)}, ${136 + Math.round(R() * 26)}, 58, 0.55)`;
+              for (let m = 0; m < 6; m++) {
+                g.beginPath(); g.arc(bx + R() * bw, y + bh - 2 - R() * 6, 1.5 + R() * 2.5, 0, Math.PI * 2); g.fill();
+              }
+            }
+            g.fillStyle = grad;
+          };
+          drawBlock(x);
+          if (x + bw > c.width) drawBlock(x - c.width); // bezszwowe zawinięcie
+          if (x < 0) drawBlock(x + c.width);
+          x += bw;
+        }
+      }
+    } else if (key === 'ice') {
+      c.width = 128; c.height = 128;
+      g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, c.width, c.height);
+      grad.addColorStop(0, '#b9e9fb');
+      grad.addColorStop(0.5, '#e4f8ff');
+      grad.addColorStop(1, '#a9dcf4');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, c.width, c.height);
+      // Bloki lodu
+      g.strokeStyle = 'rgba(120, 186, 222, 0.55)';
+      g.lineWidth = 1.5;
+      for (let y = 0; y <= c.height; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(c.width, y); g.stroke(); }
+      for (let row = 0; row < 4; row++) {
+        for (let x = (row % 2) * 32; x <= c.width; x += 64) {
+          g.beginPath(); g.moveTo(x, row * 32); g.lineTo(x, row * 32 + 32); g.stroke();
+        }
+      }
+      // Rysy i szron
+      g.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+      g.lineWidth = 1;
+      for (let k = 0; k < 9; k++) {
+        let x = R() * c.width, y = R() * c.height;
+        g.beginPath(); g.moveTo(x, y);
+        for (let j = 0; j < 3; j++) { x += (R() - 0.5) * 26; y += (R() - 0.5) * 26; g.lineTo(x, y); }
+        g.stroke();
+      }
+      for (let k = 0; k < 26; k++) {
+        g.fillStyle = `rgba(255, 255, 255, ${0.35 + R() * 0.5})`;
+        g.fillRect(R() * c.width, R() * c.height, 1.6, 1.6);
+      }
+    } else if (key === 'crystal') {
+      c.width = 96; c.height = 96;
+      g = c.getContext('2d');
+      g.fillStyle = 'rgba(40, 150, 190, 0.55)';
+      g.fillRect(0, 0, c.width, c.height);
+      // Fasety (trójkątna siatka)
+      const step = 24;
+      for (let y = 0; y < c.height; y += step) {
+        for (let x = 0; x < c.width; x += step) {
+          const a = 0.10 + R() * 0.32;
+          g.fillStyle = `rgba(${150 + Math.round(R() * 80)}, ${236 + Math.round(R() * 19)}, 255, ${a})`;
+          g.beginPath(); g.moveTo(x, y); g.lineTo(x + step, y); g.lineTo(x, y + step); g.closePath(); g.fill();
+          g.fillStyle = `rgba(${90 + Math.round(R() * 60)}, ${120 + Math.round(R() * 60)}, 255, ${a * 0.8})`;
+          g.beginPath(); g.moveTo(x + step, y); g.lineTo(x + step, y + step); g.lineTo(x, y + step); g.closePath(); g.fill();
+        }
+      }
+      g.strokeStyle = 'rgba(210, 252, 255, 0.45)';
+      g.lineWidth = 1;
+      for (let y = 0; y <= c.height; y += step) { g.beginPath(); g.moveTo(0, y); g.lineTo(c.width, y); g.stroke(); }
+      for (let x = 0; x <= c.width; x += step) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, c.height); g.stroke(); }
+      for (let d = -c.height; d <= c.width; d += step) { g.beginPath(); g.moveTo(d, c.height); g.lineTo(d + c.height, 0); g.stroke(); }
+    } else if (key === 'marble') {
+      c.width = 128; c.height = 128;
+      g = c.getContext('2d');
+      g.fillStyle = '#f2e9d6';
+      g.fillRect(0, 0, c.width, c.height);
+      for (let ty = 0; ty < 2; ty++) {
+        for (let tx = 0; tx < 2; tx++) {
+          const tone = 0.94 + R() * 0.08;
+          g.fillStyle = `rgb(${Math.round(242 * tone)}, ${Math.round(232 * tone)}, ${Math.round(212 * tone)})`;
+          g.fillRect(tx * 64 + 2, ty * 64 + 2, 60, 60);
+        }
+      }
+      // Żyłki marmuru
+      for (let k = 0; k < 7; k++) {
+        g.strokeStyle = `rgba(${170 + Math.round(R() * 40)}, ${150 + Math.round(R() * 30)}, ${120 + Math.round(R() * 30)}, ${0.25 + R() * 0.25})`;
+        g.lineWidth = 0.8 + R() * 1.4;
+        let x = R() * c.width, y = R() * c.height;
+        g.beginPath(); g.moveTo(x, y);
+        for (let j = 0; j < 5; j++) { x += (R() - 0.3) * 30; y += (R() - 0.5) * 24; g.lineTo(x, y); }
+        g.stroke();
+      }
+      // Złote fugi
+      g.fillStyle = 'rgba(214, 168, 72, 0.85)';
+      g.fillRect(0, 0, c.width, 2); g.fillRect(0, 64, c.width, 2);
+      g.fillRect(0, 0, 2, c.height); g.fillRect(64, 0, 2, c.height);
+      g.fillStyle = 'rgba(255, 236, 160, 0.9)';
+      for (const [sx, sy] of [[0, 0], [64, 0], [0, 64], [64, 64]]) {
+        g.beginPath(); g.arc(sx + 1, sy + 1, 3, 0, Math.PI * 2); g.fill();
+      }
+    } else {
+      return null;
+    }
+    return c;
+  }
+  function getArchPattern(ctx, key) {
+    if (!(key in ARCH_TEX_CACHE)) {
+      ARCH_TEX_CACHE[key] = { canvas: buildArchTexture(key), patterns: new WeakMap() };
+    }
+    const entry = ARCH_TEX_CACHE[key];
+    if (!entry.canvas || typeof ctx.createPattern !== 'function') return null;
+    let pat = entry.patterns.get(ctx);
+    if (!pat) {
+      pat = ctx.createPattern(entry.canvas, 'repeat');
+      entry.patterns.set(ctx, pat);
+    }
+    return pat;
+  }
+
+  // Miękka chmura z kilku nakładających się kłębów (do parallaksy przepaści Cytadeli)
+  function drawSoftCloud(ctx, x, y, w, h, color, alpha) {
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.fillStyle = color;
+    const puffs = [[-0.32, 0.08, 0.36], [0, -0.12, 0.44], [0.3, 0.04, 0.38], [-0.08, 0.18, 0.4], [0.16, 0.2, 0.34]];
+    for (const [px, py, pr] of puffs) {
+      ctx.beginPath();
+      ctx.ellipse(x + px * w, y + py * h, pr * w, pr * h * 1.25, 0, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function drawBiomeArchitecture(ctx, biomeStyle, camX, camY, viewW, viewH, time) {
     const biome = normalizeBiome(biomeStyle);
     const t = Number.isFinite(time) ? time : 0;
@@ -6103,17 +6328,25 @@
           deckGrad.addColorStop(0, '#80512e');
           deckGrad.addColorStop(0.5, '#b67d4a');
           deckGrad.addColorStop(1, '#7a4c2a');
-          ctx.fillStyle = deckGrad;
+          const woodPat = getArchPattern(ctx, 'wood');
+          ctx.fillStyle = woodPat || deckGrad;
           ctx.fillRect(bx - bw * 0.5, by - bh * 0.5, bw, bh);
-
-          // Horizontal wooden planks
-          ctx.strokeStyle = 'rgba(58, 32, 14, 0.48)';
-          ctx.lineWidth = 2;
-          for (let py = by - bh * 0.5 + 14; py < by + bh * 0.5; py += 16) {
-            ctx.beginPath();
-            ctx.moveTo(bx - bw * 0.5 + 6, py);
-            ctx.lineTo(bx + bw * 0.5 - 6, py);
-            ctx.stroke();
+          if (woodPat) {
+            // Cieniowanie łuku mostu (jaśniejszy środek, ciemniejsze brzegi)
+            const shade = ctx.createLinearGradient(bx - bw * 0.5, by, bx + bw * 0.5, by);
+            shade.addColorStop(0, 'rgba(40, 20, 6, 0.42)');
+            shade.addColorStop(0.18, 'rgba(40, 20, 6, 0.06)');
+            shade.addColorStop(0.5, 'rgba(255, 226, 170, 0.12)');
+            shade.addColorStop(0.82, 'rgba(40, 20, 6, 0.06)');
+            shade.addColorStop(1, 'rgba(40, 20, 6, 0.42)');
+            ctx.fillStyle = shade;
+            ctx.fillRect(bx - bw * 0.5, by - bh * 0.5, bw, bh);
+          }
+          // Słupki balustrady co ~30 px
+          ctx.fillStyle = '#4a2a12';
+          for (let py = by - bh * 0.5 + 8; py < by + bh * 0.5 - 4; py += 30) {
+            ctx.fillRect(bx - bw * 0.5 - 6, py - 3, 14, 7);
+            ctx.fillRect(bx + bw * 0.5 - 8, py - 3, 14, 7);
           }
 
           // Side timber balustrades
@@ -6160,49 +6393,82 @@
           const ox = cx * CELL;
           const oy = cy * CELL;
 
-          // Amber cobblestone crossroads running through the courtyard & gateways
-          ctx.fillStyle = 'rgba(176, 128, 78, 0.30)';
-          ctx.fillRect(ox - 66, oy - HALF, 132, CELL);
-          ctx.fillRect(ox - HALF, oy - 66, CELL, 132);
-
-          // Decorative central octagonal stone plaza mosaic
+          // Brukowany trakt przez dziedziniec i bramy (malowana kostka zamiast prostokątów)
+          const cobblePat = getArchPattern(ctx, 'stone');
           ctx.save();
-          ctx.strokeStyle = 'rgba(240, 192, 118, 0.34)';
+          ctx.globalAlpha *= cobblePat ? 0.26 : 0.24;
+          ctx.fillStyle = cobblePat || 'rgba(176, 128, 78, 1)';
+          // Jedna ścieżka (nonzero) — skrzyżowanie nie jest malowane podwójnie
+          ctx.beginPath();
+          ctx.rect(ox - 66, oy - HALF, 132, CELL);
+          ctx.rect(ox - HALF, oy - 66, CELL, 132);
+          ctx.fill('nonzero');
+          ctx.restore();
+          // Miękkie krawędzie traktu (krawężniki z mchu)
+          ctx.strokeStyle = 'rgba(92, 70, 40, 0.32)';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(ox - 66, oy - HALF); ctx.lineTo(ox - 66, oy - 66); ctx.lineTo(ox - HALF, oy - 66);
+          ctx.moveTo(ox + 66, oy - HALF); ctx.lineTo(ox + 66, oy - 66); ctx.lineTo(ox + HALF, oy - 66);
+          ctx.moveTo(ox - 66, oy + HALF); ctx.lineTo(ox - 66, oy + 66); ctx.lineTo(ox - HALF, oy + 66);
+          ctx.moveTo(ox + 66, oy + HALF); ctx.lineTo(ox + 66, oy + 66); ctx.lineTo(ox + HALF, oy + 66);
+          ctx.stroke();
+
+          // Dekoracyjna mozaika placu w centrum dziedzińca
+          ctx.save();
+          ctx.globalAlpha *= 0.5;
+          ctx.fillStyle = cobblePat || 'rgba(176, 128, 78, 1)';
+          ctx.beginPath();
+          ctx.arc(ox, oy, 112, 0, TAU);
+          ctx.fill();
+          ctx.restore();
+          ctx.save();
+          ctx.strokeStyle = 'rgba(240, 192, 118, 0.42)';
           ctx.lineWidth = 4;
           ctx.beginPath();
           ctx.arc(ox, oy, 112, 0, TAU);
           ctx.stroke();
-          ctx.strokeStyle = 'rgba(210, 152, 86, 0.24)';
+          ctx.strokeStyle = 'rgba(210, 152, 86, 0.3)';
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(ox, oy, 82, 0, TAU);
           ctx.stroke();
           ctx.restore();
 
-          // Cobble paving stones along crossroads
-          ctx.fillStyle = 'rgba(232, 190, 128, 0.24)';
-          for (let d = -360; d <= 360; d += 48) {
-            ctx.fillRect(ox - 46 + ((d * 7) % 12), oy + d - 10, 34, 20);
-            ctx.fillRect(ox + 10 + ((d * 5) % 10), oy + d - 8, 32, 18);
-            ctx.fillRect(ox + d - 10, oy - 44 + ((d * 3) % 10), 20, 32);
-            ctx.fillRect(ox + d - 8, oy + 12 + ((d * 11) % 8), 18, 30);
-          }
-
           // Perimeter mossy stone ruin wall segments (leaving 208px-wide N/S/E/W archways!)
           const drawWallSeg = (rx, ry, rw, rh) => {
             // Drop shadow
             ctx.fillStyle = 'rgba(22, 12, 8, 0.36)';
             ctx.fillRect(rx + 6, ry + 8, rw, rh);
-            // Main weathered stone body
-            ctx.fillStyle = '#685648';
+            // Main weathered stone body (malowana tekstura kamiennych bloków)
+            const stonePat = getArchPattern(ctx, 'stone');
+            ctx.fillStyle = stonePat || '#685648';
             ctx.fillRect(rx, ry, rw, rh);
-            // Warm top stone cap highlight
-            ctx.fillStyle = '#927c68';
-            ctx.fillRect(rx + 4, ry + 4, rw - 8, rh - 10);
-            // Stone block seams
-            ctx.strokeStyle = 'rgba(46, 34, 26, 0.55)';
+            if (!stonePat) {
+              ctx.fillStyle = '#927c68';
+              ctx.fillRect(rx + 4, ry + 4, rw - 8, rh - 10);
+            }
+            // Objętość muru: jasna krawędź korony + ciemna podstawa
+            const horizWall = rw >= rh;
+            const vol = horizWall
+              ? ctx.createLinearGradient(0, ry, 0, ry + rh)
+              : ctx.createLinearGradient(rx, 0, rx + rw, 0);
+            vol.addColorStop(0, 'rgba(255, 228, 180, 0.22)');
+            vol.addColorStop(0.35, 'rgba(255, 228, 180, 0.0)');
+            vol.addColorStop(1, 'rgba(20, 10, 4, 0.38)');
+            ctx.fillStyle = vol;
+            ctx.fillRect(rx, ry, rw, rh);
+            // Blanki (zęby muru) wzdłuż dłuższej krawędzi
+            ctx.fillStyle = 'rgba(48, 36, 28, 0.55)';
+            if (horizWall) {
+              for (let bxp = rx + 10; bxp < rx + rw - 14; bxp += 34) ctx.fillRect(bxp, ry - 5, 18, 7);
+            } else {
+              for (let byp = ry + 10; byp < ry + rh - 14; byp += 34) ctx.fillRect(rx - 5, byp, 7, 18);
+            }
+            // Obrys bloków
+            ctx.strokeStyle = 'rgba(46, 34, 26, 0.6)';
             ctx.lineWidth = 2;
-            ctx.strokeRect(rx + 2, ry + 2, rw - 4, rh - 4);
+            ctx.strokeRect(rx + 1, ry + 1, rw - 2, rh - 2);
             // Autumn moss & ivy accents
             ctx.fillStyle = 'rgba(116, 146, 62, 0.45)';
             ctx.fillRect(rx + 8, ry + 6, Math.min(38, rw * 0.28), Math.min(18, rh * 0.35));
@@ -6284,6 +6550,19 @@
               cg.addColorStop(1, '#1d2454');
               ctx.fillStyle = cg;
               ctx.fill();
+              // Głębia przepaści: wewnętrzny cień przy krawędzi + unoszące się iskry
+              ctx.save();
+              ctx.clip();
+              ctx.strokeStyle = 'rgba(2, 2, 12, 0.55)';
+              ctx.lineWidth = 46;
+              ctx.stroke();
+              for (let m = 0; m < 3; m++) {
+                const ph = (t * 0.18 + m * 0.33 + (cx * 0.13 + cy * 0.29)) % 1;
+                const mx = ox + sx * (250 + m * 50);
+                const my = oy + sy * (360 - ph * 120);
+                drawSoftGlow(ctx, mx, my, 12, '#8ff4ff', 0.5 * Math.sin(ph * Math.PI), 'lighter');
+              }
+              ctx.restore();
 
               // Glowing crystal chasm rim
               ctx.strokeStyle = 'rgba(116, 236, 255, 0.56)';
@@ -6309,8 +6588,21 @@
 
           // Radiant translucent cyan crystal bridges (N, S, E, W) — seamless side rails only!
           const drawCrystalBridge = (rx, ry, rw, rh, horiz) => {
+            const crPat = getArchPattern(ctx, 'crystal');
             ctx.fillStyle = 'rgba(64, 224, 245, 0.22)';
             ctx.fillRect(rx, ry, rw, rh);
+            if (crPat) {
+              ctx.save();
+              ctx.globalAlpha *= 0.85;
+              ctx.fillStyle = crPat;
+              ctx.fillRect(rx, ry, rw, rh);
+              ctx.restore();
+            }
+            // Pulsujący blask energii wzdłuż osi mostu
+            const pulse = 0.5 + 0.5 * Math.sin(t * 2.4 + rx * 0.01 + ry * 0.013);
+            ctx.fillStyle = `rgba(170, 250, 255, ${0.08 + pulse * 0.1})`;
+            if (horiz) ctx.fillRect(rx, ry + rh * 0.38, rw, rh * 0.24);
+            else ctx.fillRect(rx + rw * 0.38, ry, rw * 0.24, rh);
             ctx.strokeStyle = 'rgba(148, 250, 255, 0.72)';
             ctx.lineWidth = 3.5;
             ctx.beginPath();
@@ -6399,12 +6691,31 @@
           bg.addColorStop(0, '#88ccf0');
           bg.addColorStop(0.5, '#e6f9ff');
           bg.addColorStop(1, '#88ccf0');
-          ctx.fillStyle = bg;
+          const icePat = getArchPattern(ctx, 'ice');
+          ctx.fillStyle = 'rgba(8, 20, 44, 0.35)';
+          ctx.fillRect(bu - bw * 0.5 + 8, bv - bh * 0.5 + 10, bw, bh); // cień mostu w szczelinie
+          ctx.fillStyle = icePat || bg;
           ctx.fillRect(bu - bw * 0.5, bv - bh * 0.5, bw, bh);
-
+          if (icePat) {
+            const iceShade = ctx.createLinearGradient(bu - bw * 0.5, bv, bu + bw * 0.5, bv);
+            iceShade.addColorStop(0, 'rgba(60, 120, 170, 0.35)');
+            iceShade.addColorStop(0.5, 'rgba(255, 255, 255, 0.10)');
+            iceShade.addColorStop(1, 'rgba(60, 120, 170, 0.35)');
+            ctx.fillStyle = iceShade;
+            ctx.fillRect(bu - bw * 0.5, bv - bh * 0.5, bw, bh);
+          }
+          // Lodowe balustrady (tylko boki — bez szwów)
           ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 4;
-          ctx.strokeRect(bu - bw * 0.5 + 2, bv - bh * 0.5 + 2, bw - 4, bh - 4);
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(bu - bw * 0.5 + 2.5, bv - bh * 0.5); ctx.lineTo(bu - bw * 0.5 + 2.5, bv + bh * 0.5);
+          ctx.moveTo(bu + bw * 0.5 - 2.5, bv - bh * 0.5); ctx.lineTo(bu + bw * 0.5 - 2.5, bv + bh * 0.5);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(232, 252, 255, 0.95)';
+          for (let pv2 = bv - bh * 0.5 + 12; pv2 < bv + bh * 0.5 - 6; pv2 += 32) {
+            ctx.fillRect(bu - bw * 0.5 - 3, pv2 - 3, 11, 6);
+            ctx.fillRect(bu + bw * 0.5 - 8, pv2 - 3, 11, 6);
+          }
 
           // Frost crystal bridge pylons
           for (const [pu, pv] of [
@@ -6433,47 +6744,102 @@
       const cMinY = Math.floor((top + HALF) / CELL) - 1;
       const cMaxY = Math.ceil((bottom + HALF) / CELL) + 1;
 
+      // PASS 1: jedna globalna, bezszwowa ścieżka otchłani (4 ćwiartki na komórkę: kwadrat minus dysk wyspy i mosty)
+      const yOnCircle = Math.sqrt(ISLAND_R * ISLAND_R - BR * BR);
+      ctx.save();
+      ctx.beginPath();
       for (let cy = cMinY; cy <= cMaxY; cy++) {
         for (let cx = cMinX; cx <= cMaxX; cx++) {
           const ox = cx * CELL;
           const oy = cy * CELL;
-
-          // Paint the twilight sky-and-starfield abyss OUTSIDE the circular island & bridges (using even-odd path!)
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(ox - HALF - 1, oy - HALF - 1, CELL + 2, CELL + 2);
-          // Cut out the circular temple island
-          ctx.moveTo(ox + ISLAND_R, oy);
-          ctx.arc(ox, oy, ISLAND_R, 0, TAU, true);
-          // Cut out the 4 golden starlight bridges
-          ctx.rect(ox - BR, oy - HALF - 1, BR * 2, HALF - ISLAND_R + 14);
-          ctx.rect(ox - BR, oy + ISLAND_R - 14, BR * 2, HALF - ISLAND_R + 16);
-          ctx.rect(ox - HALF - 1, oy - BR, HALF - ISLAND_R + 14, BR * 2);
-          ctx.rect(ox + ISLAND_R - 14, oy - BR, HALF - ISLAND_R + 16, BR * 2);
-
-          const abyssGrad = ctx.createRadialGradient(ox, oy, ISLAND_R * 0.9, ox, oy, HALF * 1.45);
-          abyssGrad.addColorStop(0, '#1e1948');
-          abyssGrad.addColorStop(0.55, '#120f34');
-          abyssGrad.addColorStop(1, '#0a0822');
-          ctx.fillStyle = abyssGrad;
-          ctx.fill('evenodd');
-
-          // Twinkling stars & drifting pastel clouds in the abyss corners!
-          for (const sx of [-1, 1]) {
-            for (const sy of [-1, 1]) {
-              const starX = ox + sx * 352;
-              const starY = oy + sy * 352;
-              const cloudDrift = Math.sin(t * 0.45 + cx + cy + sx) * 24;
-              ctx.fillStyle = 'rgba(182, 168, 238, 0.16)';
-              ctx.beginPath();
-              ctx.ellipse(starX + cloudDrift, starY, 92, 42, 0.2 * sx, 0, TAU);
-              ctx.fill();
-              const tw = 0.45 + 0.55 * Math.sin(t * 2.6 + cx * 7 + cy * 11 + sx * 3);
-              drawSparkle4(ctx, starX - sx * 24, starY - sy * 18, 5 + tw * 5, t * 0.5, '#ffe89c', tw * 0.85);
-              drawSparkle4(ctx, starX + sx * 32, starY + sy * 22, 3.5 + tw * 3.5, -t * 0.4, '#b8e0ff', tw * 0.72);
+          for (const qx of [-1, 1]) {
+            for (const qy of [-1, 1]) {
+              ctx.moveTo(ox + qx * BR, oy + qy * yOnCircle);
+              ctx.lineTo(ox + qx * BR, oy + qy * HALF);
+              ctx.lineTo(ox + qx * HALF, oy + qy * HALF);
+              ctx.lineTo(ox + qx * HALF, oy + qy * BR);
+              ctx.lineTo(ox + qx * yOnCircle, oy + qy * BR);
+              const a0 = Math.atan2(qy * BR, qx * yOnCircle);
+              const a1 = Math.atan2(qy * yOnCircle, qx * BR);
+              // Krótszy łuk między punktami (kierunek zależny od ćwiartki)
+              const ccw = (qx * qy) < 0;
+              ctx.arc(ox, oy, ISLAND_R, a0, a1, ccw);
+              ctx.closePath();
             }
           }
-          ctx.restore();
+        }
+      }
+      ctx.clip();
+
+      // PASS 2a: zmierzchowe niebo — gradient radialny od środka każdej wyspy (ciągły na granicach komórek)
+      for (let cy = cMinY; cy <= cMaxY; cy++) {
+        for (let cx = cMinX; cx <= cMaxX; cx++) {
+          const ox = cx * CELL;
+          const oy = cy * CELL;
+          const g = ctx.createRadialGradient(ox, oy, ISLAND_R * 0.95, ox, oy, HALF * 1.42);
+          g.addColorStop(0, '#8a74c4');
+          g.addColorStop(0.45, '#6a58aa');
+          g.addColorStop(1, '#40397f');
+          ctx.fillStyle = g;
+          ctx.fillRect(ox - HALF, oy - HALF, CELL, CELL);
+        }
+      }
+      // PASS 2b: cień spodu wysp na chmurach (wyspy „unoszą się”)
+      ctx.fillStyle = 'rgba(36, 22, 80, 0.30)';
+      for (let cy = cMinY; cy <= cMaxY; cy++) {
+        for (let cx = cMinX; cx <= cMaxX; cx++) {
+          ctx.beginPath();
+          ctx.ellipse(cx * CELL + 20, cy * CELL + 38, ISLAND_R + 24, ISLAND_R + 16, 0, 0, TAU);
+          ctx.fill();
+        }
+      }
+      // PASS 2c: dalekie gwiazdy (parallaksa 0.45)
+      for (let cy = cMinY; cy <= cMaxY; cy++) {
+        for (let cx = cMinX; cx <= cMaxX; cx++) {
+          const ox = cx * CELL;
+          const oy = cy * CELL;
+          for (let k = 0; k < 10; k++) {
+            const hx = (((cx * 73 + cy * 151 + k * 97) % 997) + 997) % 997 / 997;
+            const hy = (((cx * 211 + cy * 89 + k * 61) % 991) + 991) % 991 / 991;
+            const tw = 0.45 + 0.55 * Math.sin(t * 2.6 + k * 1.7 + cx * 7 + cy * 11);
+            const stx = ox - HALF + hx * CELL + (camX - ox) * 0.45;
+            const sty = oy - HALF + hy * CELL + (camY - oy) * 0.45;
+            drawSparkle4(ctx, stx, sty, 2.5 + tw * 3.5, t * 0.4 + k, k % 3 === 0 ? '#ffe89c' : '#e2ecff', tw * 0.8);
+          }
+        }
+      }
+      // PASS 2d: duże chmury dryfujące pod wyspami (parallaksa 0.3) — bez szwów dzięki globalnemu clipowi
+      for (let cy = cMinY; cy <= cMaxY; cy++) {
+        for (let cx = cMinX; cx <= cMaxX; cx++) {
+          const ox = cx * CELL;
+          const oy = cy * CELL;
+          for (let k = 0; k < 4; k++) {
+            const sxk = k % 2 === 0 ? -1 : 1;
+            const syk = k < 2 ? -1 : 1;
+            const drift = ((t * 9 + k * 140 + cx * 60) % 260 + 260) % 260 - 130;
+            const clx = ox + sxk * 400 + drift + (camX - ox) * 0.3;
+            const cly = oy + syk * 400 + (camY - oy) * 0.3;
+            drawSoftCloud(ctx, clx, cly, 250, 80, '#efe4ff', 0.34);
+            drawSoftCloud(ctx, clx + 46, cly + 20, 180, 56, '#ffd9ec', 0.24);
+          }
+        }
+      }
+      // PASS 2e: bliska mgiełka przelatująca szybciej niż kamera (parallaksa -0.15)
+      for (let cy = cMinY; cy <= cMaxY; cy++) {
+        for (let cx = cMinX; cx <= cMaxX; cx++) {
+          const ox = cx * CELL;
+          const oy = cy * CELL;
+          const drift = ((t * 22 + cy * 90 + cx * 37) % 880 + 880) % 880 - 440;
+          drawSoftCloud(ctx, ox + drift - (camX - ox) * 0.15, oy + 400 - (camY - oy) * 0.15, 320, 64, '#ffffff', 0.18);
+        }
+      }
+      ctx.restore();
+
+      // PASS 3: dekoracje wysp i mosty
+      for (let cy = cMinY; cy <= cMaxY; cy++) {
+        for (let cx = cMinX; cx <= cMaxX; cx++) {
+          const ox = cx * CELL;
+          const oy = cy * CELL;
 
           // Ornate golden marble rim around the circular floating island
           ctx.save();
@@ -6498,8 +6864,32 @@
 
           // Radiant golden starlight bridge decks & seamless side railings
           const drawStarBridge = (rx, ry, rw, rh, horiz) => {
-            ctx.fillStyle = 'rgba(255, 228, 156, 0.22)';
+            const marblePat = getArchPattern(ctx, 'marble');
+            ctx.fillStyle = 'rgba(30, 20, 60, 0.30)';
+            ctx.fillRect(rx + 10, ry + 12, rw, rh); // cień mostu na chmurach
+            ctx.fillStyle = marblePat || 'rgba(255, 228, 156, 0.22)';
             ctx.fillRect(rx, ry, rw, rh);
+            if (marblePat) {
+              const mShade = horiz
+                ? ctx.createLinearGradient(0, ry, 0, ry + rh)
+                : ctx.createLinearGradient(rx, 0, rx + rw, 0);
+              mShade.addColorStop(0, 'rgba(120, 90, 40, 0.30)');
+              mShade.addColorStop(0.5, 'rgba(255, 248, 220, 0.10)');
+              mShade.addColorStop(1, 'rgba(120, 90, 40, 0.30)');
+              ctx.fillStyle = mShade;
+              ctx.fillRect(rx, ry, rw, rh);
+            }
+            // Złote słupki balustrady
+            ctx.fillStyle = 'rgba(255, 214, 110, 0.95)';
+            if (horiz) {
+              for (let px2 = rx + 10; px2 < rx + rw - 4; px2 += 28) {
+                ctx.beginPath(); ctx.arc(px2, ry + 2, 4, 0, TAU); ctx.arc(px2, ry + rh - 2, 4, 0, TAU); ctx.fill();
+              }
+            } else {
+              for (let py2 = ry + 10; py2 < ry + rh - 4; py2 += 28) {
+                ctx.beginPath(); ctx.arc(rx + 2, py2, 4, 0, TAU); ctx.arc(rx + rw - 2, py2, 4, 0, TAU); ctx.fill();
+              }
+            }
             ctx.strokeStyle = 'rgba(255, 222, 130, 0.88)';
             ctx.lineWidth = 4;
             ctx.beginPath();

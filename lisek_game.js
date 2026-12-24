@@ -777,7 +777,7 @@
             state: 'idle',
             facingScale: 1,
             turnTimer: 0,
-            turnDur: 0.115,
+            turnDur: 0.18,
             turnFromFacing: 1,
             runDist: 0,
             runFrame: 0,
@@ -920,7 +920,7 @@
         } : null,
 
         // Wydarzenia, bossowie, kapliczki, spotkania
-        spawnTimer: 0.6,
+        spawnTimer: 2.6, // Bezpieczny start: pierwsze fale dopiero po ~2.6 s
         rareScarabTimer: randRange(48, 72) / scarabRate,
         waveEventTimer: randRange(78, 92),
         waveEventIdx: 0,
@@ -984,13 +984,49 @@
         }
       }
       const pool = r.stage.enemyPool;
-      const firstType = pool[0] || 'slime';
-      const cnt = r.bossRush ? 4 : 6;
+      // Startowa fala = najsłabszy stwór z pierwszych 3 w puli (np. w Grocie nie 6 Golemów na starcie!)
+      const data0 = getData();
+      let firstType = pool[0] || 'slime';
+      let minHp = Infinity;
+      for (const id of pool.slice(0, 4)) {
+        const d = data0 && data0.ENEMIES ? data0.ENEMIES[id] : null;
+        // Strzelające stwory nie otwierają wyprawy (zero obrażeń z dystansu w pierwszych sekundach)
+        const ranged = d && typeof d.behavior === 'string' && d.behavior.indexOf('ranged') === 0;
+        const score = d ? d.hp * (ranged ? 3 : 1) : Infinity;
+        if (score < minHp) { minHp = score; firstType = id; }
+      }
+      const cnt = r.bossRush ? 4 : 5;
       for (let i = 0; i < cnt; i++) {
         const a = (i / cnt) * TAU + randRange(-0.2, 0.2);
-        const dist = randRange(340, 460);
+        const dist = randRange(480, 590);
         this._spawnEnemy(firstType, Math.cos(a) * dist, Math.sin(a) * dist);
       }
+    }
+
+    // Podpowiedź Synergii Żywiołów na karcie broni (np. „🔗 Szok Termiczny z 🏮 Lampiony”)
+    _buildSynergyHint(weaponId) {
+      const r = this.run;
+      const data = getData();
+      if (!r || !data || !Array.isArray(data.SYNERGIES)) return null;
+      for (const syn of data.SYNERGIES) {
+        if (!syn.weapons.includes(weaponId)) continue;
+        const partnerId = syn.weapons.find((x) => x !== weaponId);
+        const pDef = data.WEAPONS[partnerId];
+        if (!pDef) continue;
+        const owned = (r.weapons[partnerId] || 0) > 0 || !!r.evolutions[partnerId];
+        const active = owned && ((r.weapons[weaponId] || 0) > 0 || !!r.evolutions[weaponId]);
+        return {
+          id: syn.id,
+          name: syn.name,
+          icon: syn.icon,
+          color: syn.color,
+          partnerName: pDef.name,
+          partnerIcon: pDef.icon,
+          ownedPartner: owned,
+          active
+        };
+      }
+      return null;
     }
 
     _checkLiveWeaponUnlocks() {
@@ -1018,7 +1054,7 @@
               r.bannerText = `🔓 ODBLOKOWANO BROŃ: ${w.icon} ${w.name}!`;
               r.bannerTimer = 3.8;
               this._audio('weaponUnlock');
-              this._spawnFloatText(r.player.x, r.player.y - 52, `🔓 ${w.icon} ${w.name}!`, '#ffe875', true);
+              this._addFloatText(r.player.x, r.player.y - 52, `🔓 ${w.icon} ${w.name}!`, '#ffe875', 1.4);
             }
           }
         }
@@ -1756,6 +1792,7 @@
           const a = (k / count) * TAU + Math.random() * 0.5;
           const typeId = pool[Math.min(pool.length - 1, Math.max(0, pool.length - 1 - (k % 2)))];
           this._spawnEnemy(typeId, altarX + Math.cos(a) * 180, altarY + Math.sin(a) * 180, {
+            allowNear: true,
             isElite: true,
             eliteDropsChest: k === 0,
             hpMult: 3.8,
@@ -1894,7 +1931,8 @@
             tag: curLvl === 0 ? 'NOWE ZAKLĘCIE' : `POZ. ${nextLvl}`,
             desc: w.levelDescs[nextLvl - 1] || w.shortDesc,
             pairHint,
-            evoHint
+            evoHint,
+            synergyHint: this._buildSynergyHint(w.id)
           }
         });
       }
@@ -2389,6 +2427,7 @@
     step(dt) {
       const safeDt = clamp(Number.isFinite(dt) ? dt : 0.016, 0, 0.05);
       this.time += safeDt;
+      this._lastFrameDt = safeDt;
 
       const r = this.run;
       if (!r || this.modeState !== 'playing') return;
@@ -2737,7 +2776,7 @@
               const a = pl.anim;
               if (a) {
                 a.turnFromFacing = pl.facing;
-                a.turnTimer = a.turnDur || 0.115;
+                a.turnTimer = a.turnDur || 0.18;
                 a.springVel -= 2.4;
               }
               pl.facing = nextFacing;
@@ -3303,6 +3342,26 @@
       const dmgScale = (1 + prog * 0.95 + prog * prog * 0.50) * Math.pow(r.stage.difficultyMult || 1, 0.72) * (dm.enemyDmgMult || 1) * dmDmgPressure * (rb.pactEnemyDmgMult || 1);
       const stageSpdRamp = 1 + Math.min(0.45, prog * 0.25) * (1 + (r.stage.index || 0) * 0.08);
       const spdScale = (o.speedMult || 1) * stageSpdRamp * (dm.enemySpeedMult || 1) * dmSpdPressure * (rb.pactEnemySpeedMult || 1);
+
+      // Bezpieczna strefa wokół Liska (min. 250 px; 360 px w pierwszych 20 s) — chyba że spawn jest celowo bliski
+      if (!o.allowNear && r.player) {
+        const minSafe = r.elapsed < 20 ? 360 : 250;
+        const ddx = x - r.player.x;
+        const ddy = y - r.player.y;
+        const dd = Math.hypot(ddx, ddy);
+        if (dd < minSafe) {
+          const ux = dd > 0.001 ? ddx / dd : Math.cos(Math.random() * TAU);
+          const uy = dd > 0.001 ? ddy / dd : Math.sin(Math.random() * TAU);
+          x = r.player.x + ux * minSafe;
+          y = r.player.y + uy * minSafe;
+        }
+      }
+      // Stwory naziemne nie rodzą się w przepaściach, rzekach ani w murach
+      if (!FLYING_ENEMY_IDS.has(def.id)) {
+        const pt = this._findClearGroundPoint(x, y, def.size || 18);
+        x = pt.x;
+        y = pt.y;
+      }
 
       const maxHp = Math.max(8, Math.round(def.hp * hpScale));
       const enemy = {
@@ -4423,7 +4482,7 @@
             }
             this._audio('cometImpact');
             this._spawnBurst(pr.x, pr.y, pr.evolved ? '#ff7a42' : '#ffbe66', pr.evolved ? 20 : 13, 185);
-            this._triggerShake(pr.evolved ? 5 : 3, 0.14);
+            this._addShake(0.14, pr.evolved ? 5 : 3);
             r.playerProjectiles.splice(i, 1);
           }
         }
@@ -4781,6 +4840,7 @@
         for (let s = 0; s < 2; s++) {
           const a = s * Math.PI + randRange(-0.4, 0.4);
           this._spawnEnemy('golem', e.x + Math.cos(a) * 24, e.y + Math.sin(a) * 24, {
+            allowNear: true,
             isSplitShard: true,
             hpMult: 0.40,
             speedMult: 1.35,
@@ -4955,12 +5015,44 @@
 
         // Naziemni wrogowie płynnie opływają jeziora i pnie drzew (latający przelatują górą!)
         if (!FLYING_ENEMY_IDS.has(e.id) && !(e.leapState && e.leapState.airborne)) {
-          this._resolveTerrainCollisions(e, e.radius * 0.82, {
+          const col = this._resolveTerrainCollisions(e, e.radius * 0.82, {
             allowWater: false,
             slideX: pl.x - e.x,
             slideY: pl.y - e.y,
-            slideStrength: (e.speed || 70) * dt * 0.65
+            slideStrength: (e.speed || 70) * dt * (e.wallSideT > 0 ? 0.95 : 0.65),
+            slideSide: e.wallSideT > 0 ? e.wallSide : 0
           });
+          // Podążanie wzdłuż ściany: raz wybrana strona obchodzenia trzyma się 1.4 s (zero drgania w rogach murów)
+          if (col.hit) {
+            if (!(e.wallSideT > 0)) e.wallSide = col.side || (Math.random() < 0.5 ? 1 : -1);
+            e.wallSideT = 1.4;
+          } else if (e.wallSideT > 0) {
+            e.wallSideT -= dt;
+          }
+          // Detektor zablokowania: brak postępu do Liska przy kontakcie ze ścianą
+          e.stuckCheckT = (e.stuckCheckT || 0) + dt;
+          if (e.stuckCheckT >= 0.8) {
+            e.stuckCheckT = 0;
+            const dNow = Math.hypot(pl.x - e.x, pl.y - e.y);
+            if (e.wallSideT > 0 && e.lastStuckDist !== undefined && dNow > e.lastStuckDist - 10) {
+              e.stuckCount = (e.stuckCount || 0) + 1;
+              if (e.stuckCount % 3 === 2) e.wallSide = -(e.wallSide || 1); // spróbuj drugiej strony przeszkody
+              const offscreen = Math.abs(e.x - pl.x) > this.viewW * 0.55 || Math.abs(e.y - pl.y) > this.viewH * 0.55;
+              if (e.stuckCount >= 4 && offscreen && !e.isBoss) {
+                // Poza ekranem: przenieś stworka na czysty grunt bliżej gracza (gracz tego nie widzi)
+                const ang = Math.atan2(e.y - pl.y, e.x - pl.x) + randRange(-0.6, 0.6);
+                const dist = Math.max(this.viewW, this.viewH) * 0.56 + 60;
+                const pt = this._findClearGroundPoint(pl.x + Math.cos(ang) * dist, pl.y + Math.sin(ang) * dist, e.radius);
+                e.x = pt.x;
+                e.y = pt.y;
+                e.stuckCount = 0;
+                e.wallSideT = 0;
+              }
+            } else {
+              e.stuckCount = 0;
+            }
+            e.lastStuckDist = dNow;
+          }
         }
 
         // Despawn bardzo dalekich zwykłych wrogów (utrzymuje gęstość wokół gracza)
@@ -4977,7 +5069,9 @@
         const touchR = e.radius + pl.radius - 3;
         if (d2Player <= touchR * touchR && (!e.leapState || e.leapState.airborne === false)) {
           const srcName = e.isElite ? `${e.def.name} (Elita)` : e.def.name;
-          this._damagePlayer(e.dmg, srcName);
+          // Łagodny start: przez pierwsze 25 s obrażenia kontaktowe rosną od 60% do 100%
+          const earlyRamp = e.isBoss ? 1 : Math.min(1, 0.6 + 0.4 * ((r.elapsed || 0) / 25));
+          this._damagePlayer(e.dmg * earlyRamp, srcName);
           if (this.modeState !== 'playing') return;
         }
       }
@@ -5241,7 +5335,7 @@
           r.bossTelegraphs.push({
             type: 'circle', x: sx, y: sy, radius: 36, t: 0, dur: 0.75,
             onFire: () => {
-              if (r.enemies.length < MAX_ENEMIES) this._spawnEnemy(minionId, sx, sy);
+              if (r.enemies.length < MAX_ENEMIES) this._spawnEnemy(minionId, sx, sy, { allowNear: true });
             }
           });
         }
@@ -5428,7 +5522,7 @@
         const cnt = p2 ? 4 : 3;
         for (let k = 0; k < cnt; k++) {
           const a = (k / cnt) * TAU + Math.random() * 0.4;
-          this._spawnEnemy('sky_seraph', b.x + Math.cos(a) * 120, b.y + Math.sin(a) * 120);
+          this._spawnEnemy('sky_seraph', b.x + Math.cos(a) * 120, b.y + Math.sin(a) * 120, { allowNear: true });
         }
         this._spawnBurst(b.x, b.y, '#ffe89c', 18, 175);
       }
@@ -5502,6 +5596,8 @@
       const slideX = o.slideX || 0;
       const slideY = o.slideY || 0;
       const slideStrength = o.slideStrength || 0;
+      const slideSide = o.slideSide || 0; // ±1 = stała strona obchodzenia ściany (bez drgania na narożnikach)
+      let usedSide = 0;
       const biome = r.stage.biomeStyle || 'meadow';
       const pad = radius + 95;
 
@@ -5527,7 +5623,8 @@
               const pLen = Math.hypot(arch.pushX, arch.pushY) || 1;
               const tx = -arch.pushY / pLen;
               const ty = arch.pushX / pLen;
-              const dir = (slideX * tx + slideY * ty) >= 0 ? 1 : -1;
+              const dir = slideSide !== 0 ? slideSide : ((slideX * tx + slideY * ty) >= 0 ? 1 : -1);
+              usedSide = dir;
               ent.x += tx * dir * slideStrength * 1.35;
               ent.y += ty * dir * slideStrength * 1.35;
             }
@@ -5600,7 +5697,8 @@
                   const tx = -uny;
                   const ty = unx;
                   const dot = slideX * tx + slideY * ty;
-                  const dir = dot >= 0 ? 1 : -1;
+                  const dir = slideSide !== 0 ? slideSide : (dot >= 0 ? 1 : -1);
+                  if (!usedSide) usedSide = dir;
                   ent.x += tx * dir * slideStrength;
                   ent.y += ty * dir * slideStrength;
                 }
@@ -5611,7 +5709,7 @@
         if (!passHit) break;
       }
 
-      return { hit, hitWater, hitSolid, hitTree };
+      return { hit, hitWater, hitSolid, hitTree, side: usedSide };
     }
 
     _shakeTreeProp(tree, dir) {
@@ -6249,6 +6347,7 @@
         playerX: Math.round(pl.x),
         playerY: Math.round(pl.y),
         range,
+        biome: r.stage ? (r.stage.biomeStyle || 'meadow') : 'meadow',
         blips
       };
     }
@@ -7033,6 +7132,9 @@
       // 14. Dynamiczne oświetlenie, promienie, zorza i atmosfera biomu
       vfx.drawLightingAndAtmosphere(ctx, camX, camY, W, H, this.time, dayProgress, bossActive, lights, null, biome);
 
+      // 14b. Oświetlenie stref architektury (most / sala / dziedziniec / korytarz) — płynne przejścia barwy
+      this._renderZoneTint(ctx, W, H, biome);
+
       // 15. Wskaźniki kierunkowe na krawędzi ekranu (Kapliczka / Borsuk / Ołtarz / Skrzynia / Boss) + wirtualny joystick
       this._renderEdgeIndicators(ctx, W, H, camX, camY);
       this._renderJoystick(ctx);
@@ -7051,11 +7153,14 @@
 
       // Naturalna klatka obrotu frontowego (zastępuje kartonowy flip Paper-Mario!)
       const st = anim ? anim.state : 'idle';
-      const inTurnPivot = !!(
-        anim && anim.turnTimer > 0.020 && anim.turnTimer < 0.098 &&
-        turnImg && turnImg.complete && turnImg.naturalWidth >= 128 &&
-        (st === 'idle' || st === 'run' || st === 'cast')
-      );
+      // Obrót 3-fazowy (0.18 s): A) zwężenie starego profilu → B) klatka frontowa → C) rozwinięcie nowego profilu
+      const turnDur = anim ? (anim.turnDur || 0.18) : 0.18;
+      const turnT = anim && anim.turnTimer > 0 ? 1 - anim.turnTimer / turnDur : 1; // 0..1
+      const turnAllowed = !!(anim && anim.turnTimer > 0 && (st === 'idle' || st === 'run' || st === 'cast'));
+      const turnImgOk = !!(turnImg && turnImg.complete && turnImg.naturalWidth >= 128);
+      const inTurnPivot = turnAllowed && turnImgOk && turnT >= 0.24 && turnT < 0.78;
+      const inTurnPre = turnAllowed && turnT < 0.24;
+      const inTurnPost = turnAllowed && turnT >= 0.78;
 
       const CELL = useAtlas ? (atlasImg.naturalWidth / 4) : 0;
       const srcRect = inTurnPivot
@@ -7119,7 +7224,8 @@
       }
 
       // Podczas klatki frontowej obrotu rysujemy Liska symetrycznie przodem (facingScale=1), bez spłaszczania!
-      const faceSc = inTurnPivot ? 1 : (pl.facing < 0 ? -1 : 1);
+      const faceFrom = anim && anim.turnFromFacing ? (anim.turnFromFacing < 0 ? -1 : 1) : (pl.facing < 0 ? -1 : 1);
+      const faceSc = inTurnPivot ? 1 : (inTurnPre ? faceFrom : (pl.facing < 0 ? -1 : 1));
 
       // Dedykowana, subtelna fizyka 60 FPS dopasowana do aktualnego stanu animacji (nie walczy z klatkami!)
       const spr = anim ? anim.springS : 0;
@@ -7128,11 +7234,26 @@
       let sy = 1 - spr * 0.85;
       let tilt = 0;
 
-      if (inTurnPivot) {
-        hopY = 1.5;
-        sx *= 1.03;
-        sy *= 0.96;
-        tilt = pl.facing * 0.04;
+      if (inTurnPre) {
+        // Faza A: stary profil zwęża się (iluzja obrotu w głąb), lekki przysiad
+        const k = clamp(turnT / 0.24, 0, 1);
+        hopY = 0.5;
+        sx *= 1 - 0.30 * k;
+        sy *= 1 - 0.035 * k;
+        tilt = -faceFrom * 0.06 * k;
+      } else if (inTurnPivot) {
+        // Faza B: klatka frontowa — wyraźny mini-podskok w połowie obrotu
+        const k = clamp((turnT - 0.24) / 0.54, 0, 1);
+        hopY = 1.5 + Math.sin(k * Math.PI) * 3.2;
+        sx *= 0.90 + 0.13 * Math.sin(k * Math.PI);
+        sy *= 0.97 + 0.04 * Math.sin(k * Math.PI);
+        tilt = pl.facing * 0.05 * (k - 0.5);
+      } else if (inTurnPost) {
+        // Faza C: nowy profil rozwija się z wąskiego do pełnego
+        const k = clamp((turnT - 0.78) / 0.22, 0, 1);
+        hopY = 1.2 * (1 - k);
+        sx *= 0.74 + 0.26 * k;
+        tilt = pl.facing * 0.05 * (1 - k);
       } else if (st === 'ult') {
         hopY = 10 + Math.sin(this.time * 6.2) * 4.5;
         tilt = Math.sin(this.time * 4.0) * 0.04;
@@ -7174,7 +7295,7 @@
       vfx.drawSpriteEntity(ctx, img, pl.x, pl.y, sz.w, sz.h, {
         srcRect,
         anchorY,
-        facing: inTurnPivot ? 1 : pl.facing,
+        facing: inTurnPivot ? 1 : faceSc,
         facingScale: faceSc,
         hopY,
         scaleX: sx,
@@ -7331,6 +7452,55 @@
         ctx.fillStyle = e.isElite ? '#ffbe42' : (e.id === 'scarab' ? '#ffd859' : '#ff6b7a');
         ctx.fillRect(bx, by, bw * clamp(e.hp / e.maxHp, 0, 1), 4);
       }
+    }
+
+    _renderZoneTint(ctx, W, H, biome) {
+      const r = this.run;
+      const vfx = getVFX();
+      if (!r || !vfx || typeof vfx.evalBiomeArchitecture !== 'function') return;
+      const pl = r.player;
+      const arch = vfx.evalBiomeArchitecture(pl.x, pl.y, biome);
+      // Docelowa barwa strefy: [r, g, b, alpha]
+      let target = [0, 0, 0, 0];
+      const kind = arch.kind;
+      if (biome === 'meadow') {
+        if (kind === 'bridge') target = [255, 214, 140, 0.10];
+        else if (kind === 'road') target = [255, 236, 190, 0.05];
+      } else if (biome === 'autumn') {
+        // Dziedziniec ruin: im bliżej środka placu, tym cieplej; brama/trakt: bursztynowa poświata
+        if (kind === 'road') target = [255, 168, 70, 0.08];
+        else {
+          const lx = ((pl.x + 430) % 860 + 860) % 860 - 430;
+          const ly = ((pl.y + 430) % 860 + 860) % 860 - 430;
+          const dC = Math.hypot(lx, ly);
+          target = dC < 150 ? [255, 196, 110, 0.07] : [120, 70, 30, 0.05];
+        }
+      } else if (biome === 'crystal') {
+        if (kind === 'bridge') target = [90, 230, 255, 0.12];
+        else target = [150, 110, 255, 0.05];
+      } else if (biome === 'frost') {
+        if (kind === 'bridge') target = [210, 245, 255, 0.12];
+      } else if (biome === 'sky') {
+        if (kind === 'bridge') target = [255, 222, 140, 0.12];
+        else target = [255, 240, 220, 0.03];
+      }
+      const z = r.zoneTint || (r.zoneTint = [0, 0, 0, 0]);
+      const k = 1 - Math.exp(-2.6 * Math.min(0.1, this._lastFrameDt || 0.016));
+      for (let i = 0; i < 4; i++) {
+        // Kolor dąży szybciej, gdy alfa ~0 (brak „szarych” przejść)
+        const kk = i < 3 && z[3] < 0.01 ? 1 : k;
+        z[i] += (target[i] - z[i]) * kk;
+      }
+      if (z[3] < 0.004) return;
+      ctx.save();
+      // Miękka winieta w kolorze strefy (środek czysty, światło na brzegach)
+      const grad = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.22, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+      const col = `${Math.round(z[0])}, ${Math.round(z[1])}, ${Math.round(z[2])}`;
+      grad.addColorStop(0, `rgba(${col}, ${(z[3] * 0.35).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(${col}, ${(z[3] * 1.6).toFixed(3)})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
     }
 
     _renderEdgeIndicators(ctx, W, H, camX, camY) {

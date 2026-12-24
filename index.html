@@ -747,15 +747,27 @@
   }
   .stage-lock-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    margin-top: 4px;
+    justify-content: flex-start;
+    gap: 3px 6px;
+    margin-top: 3px;
+    min-width: 0;
   }
   .stage-lock-hint {
+    flex: 1 1 100%;
+    min-width: 0;
     font-size: 10.5px;
     color: #c5d4d0;
     line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stage-card.locked .stage-arch-tag { display: none; }
+  .stage-lock-row .unlock-inline-btn {
+    padding: 4px 9px;
+    font-size: 11px;
   }
   .unlock-inline-btn {
     display: inline-flex;
@@ -985,7 +997,12 @@
     font-weight: 700;
     color: var(--gold-bright);
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
+  .mode-text { min-width: 0; flex: 1 1 auto; }
+  .mode-mult { color: var(--gold); font-weight: 800; }
+  .mode-left { flex: 1 1 auto; }
   .mode-desc {
     font-size: 11px;
     color: var(--text-soft);
@@ -3193,6 +3210,43 @@
     box-shadow: 0 0 16px rgba(94, 227, 170, 0.42), inset 0 0 10px rgba(255, 224, 120, 0.2);
     animation: evoHintGlow 1.3s ease-in-out infinite alternate;
   }
+  .summary-trophy-pill.next-unlock {
+    border-color: rgba(150, 190, 255, 0.55) !important;
+    color: #dbe8ff;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .next-unlock-bar {
+    display: inline-block;
+    width: 46px;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+  }
+  .next-unlock-bar > span {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #7ee3ff, #ffe484);
+  }
+  .tarot-syn-hint {
+    margin-top: 5px;
+    padding: 3px 7px;
+    border-radius: 8px;
+    font-size: 10.5px;
+    line-height: 1.25;
+    color: #f5ecd0;
+    background: rgba(12, 18, 28, 0.62);
+    border: 1px dashed color-mix(in srgb, var(--syn-color, #ffe38c) 55%, transparent);
+  }
+  .tarot-syn-hint.ready {
+    border-style: solid;
+    color: #fff6d6;
+    box-shadow: 0 0 10px color-mix(in srgb, var(--syn-color, #ffe38c) 45%, transparent);
+    animation: evoHintGlow 1.3s ease-in-out infinite alternate;
+  }
+  .tarot-syn-hint.active { opacity: 0.85; border-style: solid; }
   @keyframes evoHintGlow {
     from { box-shadow: 0 0 10px rgba(94, 227, 170, 0.36); }
     to   { box-shadow: 0 0 20px rgba(255, 224, 118, 0.68); }
@@ -4107,7 +4161,9 @@
     .hub-nav { padding: 5px max(10px, env(safe-area-inset-left, 0px)); gap: 6px; }
     .hub-brand-title { font-size: 13px; }
     .hub-tab { padding: 4px 8px; font-size: 11.5px; }
-    .stage-card { height: 112px; }
+    .stage-card { height: 118px; }
+    .stage-arch-tag { display: none; }
+    .stage-boss-medallion { width: 38px; height: 38px; }
     .fox-card { min-height: 170px; padding: 6px; }
     .fox-portrait-box { width: 54px; height: 54px; }
     .hud-fox-portrait { width: 42px; height: 42px; }
@@ -5240,7 +5296,7 @@
         const hint = prevStage ? ('Pokonaj: ' + prevStage.name) : 'Zablokowane';
         bottomExtra =
           '<div class="stage-lock-row">' +
-            '<span class="stage-lock-hint">🔒 ' + esc(hint) + '</span>' +
+            '<span class="stage-lock-hint" title="' + esc(hint) + '">🔒 ' + esc(hint) + '</span>' +
             '<button type="button" class="unlock-inline-btn" data-unlock-stage="' + esc(stage.id) + '"' + (canBuy ? '' : ' disabled') + '>' +
               'Odblokuj za ' + stage.unlockCost + ' ✨' +
             '</button>' +
@@ -5277,25 +5333,25 @@
 
   function renderModes() {
     const modeUI = {
-      quick:     { icon: '⚡', label: 'Szybka (6 min)',     note: '1 Mini-Boss' },
-      classic:   { icon: '🌿', label: 'Klasyczna (12 min)', note: 'Pełne ewolucje' },
-      epic:      { icon: '👑', label: 'Epicka (18 min)',    note: '2 Mini-Bossy' },
-      boss_rush: { icon: '⚔️', label: 'Boss Rush (6 min)',  note: '6 Bossów pod rząd' }
+      quick:     { icon: '⚡', label: 'Szybka',    time: '6 min',  note: '1 Mini-Boss' },
+      classic:   { icon: '🌿', label: 'Klasyczna', time: '12 min', note: 'Pełne ewolucje' },
+      epic:      { icon: '👑', label: 'Epicka',    time: '18 min', note: '2 Mini-Bossy' },
+      boss_rush: { icon: '⚔️', label: 'Boss Rush', time: '6 min',  note: '6 Bossów pod rząd' }
     };
     el.modesBar.innerHTML = Data.SESSION_MODES.map((m) => {
-      const cfg = modeUI[m.id] || { icon: m.icon, label: m.name + ' (' + m.badge + ')', note: m.description };
+      const cfg = modeUI[m.id] || { icon: m.icon, label: m.name, time: m.badge || '', note: m.description || '' };
+      const multTxt = '✨ ×' + m.stardustMult.toFixed(2).replace(/0$/, '');
       const selected = ui.selectedModeId === m.id;
       const brCls = m.id === 'boss_rush' ? ' boss-rush-btn' : '';
       return (
         '<button type="button" class="mode-btn' + brCls + (selected ? ' selected' : '') + '" data-select-mode="' + esc(m.id) + '">' +
           '<div class="mode-left">' +
             '<span class="mode-icon">' + cfg.icon + '</span>' +
-            '<div style="min-width:0;">' +
+            '<div class="mode-text" title="' + esc(cfg.label + ' (' + cfg.time + ') — ' + cfg.note + ' • ' + multTxt) + '">' +
               '<div class="mode-title">' + esc(cfg.label) + '</div>' +
-              '<div class="mode-desc">' + esc(cfg.note) + '</div>' +
+              '<div class="mode-desc">' + esc(cfg.time) + ' · <span class="mode-mult">' + esc(multTxt) + '</span></div>' +
             '</div>' +
           '</div>' +
-          '<span class="mode-dust-tag">✨ ×' + m.stardustMult.toFixed(2).replace(/0$/, '') + '</span>' +
         '</button>'
       );
     }).join('');
@@ -5896,6 +5952,61 @@
   }
 
   /* ==================== HUD: RADAR & ULTIMATE ORB ==================== */
+  const RADAR_TERRAIN_COLORS = {
+    water: [45, 168, 184, 0.78],
+    chasm: [10, 8, 34, 0.82],
+    wall: [122, 98, 78, 0.9],
+    bridge: [240, 200, 120, 0.92]
+  };
+  function drawRadarTerrain(ctx, radar, cx, cy, R) {
+    const V = window.LisekVFX;
+    if (!radar || !V || typeof V.evalBiomeArchitecture !== 'function') return;
+    const biome = radar.biome || 'meadow';
+    const range = Math.max(200, Number(radar.range) || 1200);
+    const px = Number(radar.playerX) || 0;
+    const py = Number(radar.playerY) || 0;
+    const N = 30; // siatka 30×30 próbek
+    const size = Math.ceil(R * 2);
+    let cache = ui.radarTerrain;
+    const moved = !cache || cache.biome !== biome || cache.size !== size || Math.hypot(px - cache.px, py - cache.py) > 45;
+    if (moved) {
+      if (!cache) {
+        cache = ui.radarTerrain = { canvas: document.createElement('canvas') };
+      }
+      cache.canvas.width = size;
+      cache.canvas.height = size;
+      cache.biome = biome; cache.size = size; cache.px = px; cache.py = py;
+      const g = cache.canvas.getContext('2d');
+      g.clearRect(0, 0, size, size);
+      const cell = size / N;
+      const worldPerPx = range / (R - 11);
+      for (let j = 0; j < N; j++) {
+        for (let i = 0; i < N; i++) {
+          const sxp = (i + 0.5) * cell - size / 2;
+          const syp = (j + 0.5) * cell - size / 2;
+          const a = V.evalBiomeArchitecture(px + sxp * worldPerPx, py + syp * worldPerPx, biome);
+          let key = null;
+          if (a.isBridge) key = 'bridge';
+          else if (a.isWater) key = 'water';
+          else if (a.kind === 'wall') key = 'wall';
+          else if (!a.walkable) key = 'chasm';
+          if (!key) continue;
+          const c = RADAR_TERRAIN_COLORS[key];
+          g.fillStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + c[3] + ')';
+          g.fillRect(Math.floor(i * cell), Math.floor(j * cell), Math.ceil(cell) + 0.5, Math.ceil(cell) + 0.5);
+        }
+      }
+    }
+    // Przesunięcie subpikselowe od ostatniego przeliczenia (płynny ruch mapy między odświeżeniami)
+    const worldPerPx = range / (R - 11);
+    const offX = -(px - cache.px) / worldPerPx;
+    const offY = -(py - cache.py) / worldPerPx;
+    ctx.save();
+    ctx.globalAlpha = 0.62;
+    ctx.drawImage(cache.canvas, cx - size / 2 + offX, cy - size / 2 + offY);
+    ctx.restore();
+  }
+
   function drawRadar(radar) {
     if (!el.radarCanvas) return;
     if (!ui.radarCtx) ui.radarCtx = el.radarCanvas.getContext('2d');
@@ -5915,6 +6026,9 @@
     ctx.beginPath();
     ctx.arc(cx, cy, R, 0, Math.PI * 2);
     ctx.clip();
+
+    // Teren biomu na minimapie: rzeki, przepaście, mury i mosty (cache — przeliczany co ~45 px ruchu)
+    drawRadarTerrain(ctx, radar, cx, cy, R);
 
     ctx.strokeStyle = 'rgba(246, 207, 120, 0.18)';
     ctx.lineWidth = 1.5;
@@ -6283,6 +6397,18 @@
     return '';
   }
 
+  function buildSynergyHintHtml(card) {
+    const sh = card && card.synergyHint;
+    if (!sh || typeof sh !== 'object') return '';
+    if (sh.active) {
+      return '<div class="tarot-syn-hint active" style="--syn-color:' + esc(sh.color || '#ffe38c') + ';">⚡ Synergia aktywna: ' + esc(sh.icon) + ' ' + esc(sh.name) + '</div>';
+    }
+    if (sh.ownedPartner) {
+      return '<div class="tarot-syn-hint ready" style="--syn-color:' + esc(sh.color || '#ffe38c') + ';">⚡ Odpala synergię: ' + esc(sh.icon) + ' <strong>' + esc(sh.name) + '</strong>!</div>';
+    }
+    return '<div class="tarot-syn-hint" style="--syn-color:' + esc(sh.color || '#ffe38c') + ';">⚡ Synergia z ' + esc(sh.partnerIcon) + ' ' + esc(sh.partnerName) + ' → ' + esc(sh.name) + '</div>';
+  }
+
   function onLevelUp(payload) {
     ui.levelUpToken++;
     if (!payload || !Array.isArray(payload.cards) || payload.cards.length === 0) {
@@ -6314,6 +6440,7 @@
           '<div class="tarot-name">' + esc(card.name) + '</div>' +
           '<div class="tarot-desc">' + esc(card.desc || '') + '</div>' +
           buildEvoHintHtml(card) +
+          buildSynergyHintHtml(card) +
           '<div class="banish-ribbon">🚫 KLIKNIJ, ABY WYGNAĆ Z PULI</div>' +
         '</button>'
       );
@@ -6729,6 +6856,23 @@
         );
       }
     });
+    // Najbliższe odblokowania broni (2 zamknięte bronie z największym postępem) — motywuje do kolejnej wyprawy
+    if (Store && typeof Store.getWeaponUnlockInfo === 'function' && Data.WEAPONS_LIST) {
+      const nextUnlocks = Data.WEAPONS_LIST
+        .map((w) => ({ w, info: Store.getWeaponUnlockInfo(w.id) }))
+        .filter((x) => x.info && !x.info.unlocked && !x.info.isStarter)
+        .map((x) => ({ ...x, pct: Math.max(0, Math.min(1, (Number(x.info.current) || 0) / Math.max(1, Number(x.info.target) || 1))) }))
+        .sort((a, b) => b.pct - a.pct)
+        .slice(0, 2);
+      nextUnlocks.forEach((x) => {
+        trophies.push(
+          '<span class="summary-trophy-pill next-unlock" title="' + esc(x.info.requirementText || '') + '">🔒 Następna: ' +
+            esc(x.w.icon + ' ' + x.w.name) + ' — ' + esc(x.info.label || x.info.shortReq || '') +
+            ' <span class="next-unlock-bar"><span style="width:' + Math.round(x.pct * 100) + '%"></span></span>' +
+          '</span>'
+        );
+      });
+    }
     el.summaryTrophiesRow.innerHTML = trophies.join('');
 
     // Weapon DPS Telemetry Bar Chart
@@ -7530,7 +7674,7 @@
 <script>
 (function(){
   'use strict';
-  var APP_VERSION = '3.0.0';
+  var APP_VERSION = '3.1.0';
   window.__LISEK_APP_VERSION__ = APP_VERSION;
 
   var versionBadge = document.getElementById('pwaVersionBadge');
