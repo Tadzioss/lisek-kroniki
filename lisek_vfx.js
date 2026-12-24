@@ -5873,8 +5873,16 @@
     return band * 1080 + 360 + Math.sin(x * 0.0024 + band * 1.9) * 128 + Math.cos(x * 0.0011 - band * 0.7) * 42;
   }
 
+  function meadowRiverSlope(x, band) {
+    return 128 * 0.0024 * Math.cos(x * 0.0024 + band * 1.9) - 42 * 0.0011 * Math.sin(x * 0.0011 - band * 0.7);
+  }
+
   function frostCrevasseCenterV(u, band) {
     return band * 760 + 380 + Math.sin(u * 0.0026 + band * 2.1) * 46;
+  }
+
+  function frostCrevasseSlope(u, band) {
+    return 46 * 0.0026 * Math.cos(u * 0.0026 + band * 2.1);
   }
 
   function evalBiomeArchitecture(x, y, biomeStyle) {
@@ -5882,26 +5890,32 @@
 
     if (biome === 'meadow') {
       const band = Math.round((y - 360) / 1080);
+      const bx = Math.round(x / 540) * 540;
+      const by = meadowRiverCenterY(bx, band);
+      const bAng = Math.atan2(meadowRiverSlope(bx, band), 1);
+      const bc = Math.cos(bAng);
+      const bs = Math.sin(bAng);
+      const relX = x - bx;
+      const relY = y - by;
+      const along = relX * bc + relY * bs;
+      const across = -relX * bs + relY * bc;
+      if (Math.abs(along) <= 72 && Math.abs(across) <= 118) {
+        return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, pushX: 0, pushY: 0 };
+      }
       const ry = meadowRiverCenterY(x, band);
       const dy = y - ry;
       const absDy = Math.abs(dy);
-      const riverHalf = 70;
-      const bx = Math.round(x / 540) * 540;
-      const dxBridge = x - bx;
-      const onBridgeX = Math.abs(dxBridge) <= 88;
-      if (absDy <= riverHalf + 26 && onBridgeX) {
-        return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, pushX: 0, pushY: 0 };
-      }
+      const riverHalf = 66;
       if (absDy < riverHalf) {
         const sign = dy >= 0 ? 1 : -1;
         const pushOutY = sign * (riverHalf - absDy + 2);
-        const pushBridgeX = (dxBridge >= 0 ? -1 : 1) * (Math.abs(dxBridge) - 86);
-        if (Math.abs(pushBridgeX) < Math.abs(pushOutY) && Math.abs(dxBridge) < 130) {
-          return { kind: 'water', walkable: false, isGap: true, isWater: true, isBridge: false, isRoad: false, pushX: pushBridgeX, pushY: 0 };
+        const pushAlong = (along >= 0 ? -1 : 1) * (Math.abs(along) - 70);
+        if (Math.abs(pushAlong) < Math.abs(pushOutY) && Math.abs(along) < 124 && Math.abs(across) <= 118) {
+          return { kind: 'water', walkable: false, isGap: true, isWater: true, isBridge: false, isRoad: false, pushX: pushAlong * bc, pushY: pushAlong * bs };
         }
         return { kind: 'water', walkable: false, isGap: true, isWater: true, isBridge: false, isRoad: false, pushX: 0, pushY: pushOutY };
       }
-      if (Math.abs(dxBridge) < 62 && absDy < 200) {
+      if (Math.abs(along) < 76 && Math.abs(across) < 205) {
         return { kind: 'road', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: true, pushX: 0, pushY: 0 };
       }
       return { kind: 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: 0, pushY: 0 };
@@ -5921,7 +5935,6 @@
       const inGateX = alx <= GATE_HALF;
       const inGateY = aly <= GATE_HALF;
       if ((inWallBandX && !inGateY) || (inWallBandY && !inGateX)) {
-        // Compute minimal push vector back into courtyard or into nearest gateway
         let bestX = 0;
         let bestY = 0;
         let bestDist = 1e9;
@@ -5940,13 +5953,12 @@
             if (Math.abs(toGateX) < bestDist) { bestX = toGateX; bestY = 0; bestDist = Math.abs(toGateX); }
           }
         } else {
-          // Corner pillar block
           bestX = (lx >= 0 ? -1 : 1) * (alx - WALL_IN + 2);
           bestY = (ly >= 0 ? -1 : 1) * (aly - WALL_IN + 2);
         }
         return { kind: 'wall', walkable: false, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: bestX, pushY: bestY };
       }
-      if (alx <= 68 || aly <= 68) {
+      if (alx <= 72 || aly <= 72 || Math.hypot(lx, ly) <= 135) {
         return { kind: 'road', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: true, pushX: 0, pushY: 0 };
       }
       return { kind: 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: 0, pushY: 0 };
@@ -5964,12 +5976,14 @@
       const aly = Math.abs(ly);
       const inHall = alx <= HALL && aly <= HALL && (alx + aly) <= OCT;
       if (inHall) {
+        if ((alx <= 82 && aly >= HALL - 75) || (aly <= 82 && alx >= HALL - 75)) {
+          return { kind: 'road', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: true, pushX: 0, pushY: 0 };
+        }
         return { kind: 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: 0, pushY: 0 };
       }
       if (alx <= CORRIDOR_HALF || aly <= CORRIDOR_HALF) {
         return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, pushX: 0, pushY: 0 };
       }
-      // Push smoothly toward either nearest corridor or back into the octagon hall
       const toCorrX = (lx >= 0 ? -1 : 1) * (alx - CORRIDOR_HALF + 2);
       const toCorrY = (ly >= 0 ? -1 : 1) * (aly - CORRIDOR_HALF + 2);
       let px = 0, py = 0;
@@ -5995,20 +6009,40 @@
       const u = x * FROST_COS + y * FROST_SIN;
       const v = -x * FROST_SIN + y * FROST_COS;
       const band = Math.round((v - 380) / 760);
+      const bu = Math.round(u / 480) * 480;
+      const bv = frostCrevasseCenterV(bu, band);
+      const bAng = Math.atan2(frostCrevasseSlope(bu, band), 1);
+      const bc = Math.cos(bAng);
+      const bs = Math.sin(bAng);
+      const ru = u - bu;
+      const rv = v - bv;
+      const along = ru * bc + rv * bs;
+      const across = -ru * bs + rv * bc;
+      if (Math.abs(along) <= 74 && Math.abs(across) <= 116) {
+        return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, pushX: 0, pushY: 0 };
+      }
       const cv = frostCrevasseCenterV(u, band);
       const dv = v - cv;
       const absDv = Math.abs(dv);
-      const crevHalf = 74;
-      const bu = Math.round(u / 480) * 480;
-      const du = u - bu;
-      if (absDv <= crevHalf + 24 && Math.abs(du) <= 92) {
-        return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, pushX: 0, pushY: 0 };
-      }
+      const crevHalf = 68;
       if (absDv < crevHalf) {
         const pushV = (dv >= 0 ? 1 : -1) * (crevHalf - absDv + 2);
+        const pushAlong = (along >= 0 ? -1 : 1) * (Math.abs(along) - 72);
+        if (Math.abs(pushAlong) < Math.abs(pushV) && Math.abs(along) < 124 && Math.abs(across) <= 116) {
+          const duPush = pushAlong * bc;
+          const dvPush = pushAlong * bs;
+          return {
+            kind: 'chasm', walkable: false, isGap: true, isWater: false, isBridge: false, isRoad: false,
+            pushX: duPush * FROST_COS - dvPush * FROST_SIN,
+            pushY: duPush * FROST_SIN + dvPush * FROST_COS
+          };
+        }
         const px = -pushV * FROST_SIN;
         const py = pushV * FROST_COS;
         return { kind: 'chasm', walkable: false, isGap: true, isWater: false, isBridge: false, isRoad: false, pushX: px, pushY: py };
+      }
+      if (Math.abs(along) < 76 && Math.abs(across) < 200) {
+        return { kind: 'road', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: true, pushX: 0, pushY: 0 };
       }
       return { kind: 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: 0, pushY: 0 };
     }
@@ -6021,11 +6055,14 @@
     const lx = mod(x + HALF, CELL) - HALF;
     const ly = mod(y + HALF, CELL) - HALF;
     const dist = Math.hypot(lx, ly);
-    if (dist <= ISLAND_R) {
-      return { kind: 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: 0, pushY: 0 };
-    }
     const alx = Math.abs(lx);
     const aly = Math.abs(ly);
+    if (dist <= ISLAND_R) {
+      if ((alx <= 80 && aly >= ISLAND_R - 72) || (aly <= 80 && alx >= ISLAND_R - 72)) {
+        return { kind: 'road', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: true, pushX: 0, pushY: 0 };
+      }
+      return { kind: 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: 0, pushY: 0 };
+    }
     if (alx <= BRIDGE_HALF || aly <= BRIDGE_HALF) {
       return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, pushX: 0, pushY: 0 };
     }
@@ -6042,213 +6079,24 @@
     return { kind: 'chasm', walkable: false, isGap: true, isWater: false, isBridge: false, isRoad: false, pushX: px, pushY: py };
   }
 
-  // ---------------------------------------------------------------------------
-  // v3.1.0: Malowane tekstury architektury (cache CanvasPattern — rysowane raz, potem tanie wypełnienie)
-  // ---------------------------------------------------------------------------
-  const ARCH_TEX_CACHE = Object.create(null);
-  function archRand(seed) {
-    let s = seed >>> 0;
-    return () => {
-      s = (s * 1664525 + 1013904223) >>> 0;
-      return s / 4294967296;
-    };
-  }
-  function buildArchTexture(key) {
-    if (typeof document === 'undefined') return null;
-    const c = document.createElement('canvas');
-    const R = archRand(key.length * 7919 + key.charCodeAt(0) * 131);
-    let g;
-    if (key === 'wood') {
-      c.width = 128; c.height = 96;
-      g = c.getContext('2d');
-      const plankH = 16;
-      for (let row = 0; row < c.height / plankH; row++) {
-        const y = row * plankH;
-        const tone = 0.86 + R() * 0.26;
-        const r0 = Math.round(170 * tone), g0 = Math.round(116 * tone), b0 = Math.round(68 * tone);
-        const grad = g.createLinearGradient(0, y, 0, y + plankH);
-        grad.addColorStop(0, `rgb(${r0 + 18},${g0 + 12},${b0 + 6})`);
-        grad.addColorStop(0.55, `rgb(${r0},${g0},${b0})`);
-        grad.addColorStop(1, `rgb(${r0 - 34},${g0 - 26},${b0 - 18})`);
-        g.fillStyle = grad;
-        g.fillRect(0, y, c.width, plankH);
-        // Słoje drewna
-        g.strokeStyle = `rgba(78, 44, 18, ${0.22 + R() * 0.12})`;
-        g.lineWidth = 1;
-        for (let k = 0; k < 3; k++) {
-          const gy = y + 3 + R() * (plankH - 6);
-          g.beginPath();
-          g.moveTo(0, gy);
-          for (let x = 0; x <= c.width; x += 16) g.lineTo(x, gy + Math.sin(x * 0.09 + R() * 3) * 1.3);
-          g.stroke();
-        }
-        // Sęk
-        if (R() < 0.55) {
-          const kx = R() * c.width;
-          g.fillStyle = 'rgba(70, 38, 16, 0.42)';
-          g.beginPath(); g.ellipse(kx, y + plankH * 0.5, 4.5, 2.6, 0, 0, Math.PI * 2); g.fill();
-        }
-        // Szczelina między deskami + łączenie desek
-        g.fillStyle = 'rgba(44, 24, 10, 0.75)';
-        g.fillRect(0, y + plankH - 1.5, c.width, 1.5);
-        const jx = Math.floor(R() * c.width);
-        g.fillRect(jx, y, 1.5, plankH);
-        // Gwoździki
-        g.fillStyle = 'rgba(40, 30, 24, 0.7)';
-        g.fillRect(jx - 5, y + 4, 2, 2); g.fillRect(jx - 5, y + plankH - 6, 2, 2);
-        g.fillRect(jx + 4, y + 4, 2, 2); g.fillRect(jx + 4, y + plankH - 6, 2, 2);
-      }
-    } else if (key === 'stone') {
-      c.width = 128; c.height = 96;
-      g = c.getContext('2d');
-      g.fillStyle = '#3f332b';
-      g.fillRect(0, 0, c.width, c.height);
-      const bh = 24;
-      for (let row = 0; row < c.height / bh; row++) {
-        const off = (row % 2) * 22;
-        let x = -off;
-        while (x < c.width) {
-          const bw = 30 + Math.floor(R() * 22);
-          const tone = 0.82 + R() * 0.3;
-          const rr = Math.round(132 * tone), gg = Math.round(114 * tone), bb = Math.round(96 * tone);
-          const y = row * bh;
-          const grad = g.createLinearGradient(0, y, 0, y + bh);
-          grad.addColorStop(0, `rgb(${rr + 26},${gg + 22},${bb + 18})`);
-          grad.addColorStop(1, `rgb(${rr - 22},${gg - 20},${bb - 18})`);
-          g.fillStyle = grad;
-          const drawBlock = (bx) => {
-            g.beginPath();
-            const r2 = 3;
-            g.moveTo(bx + r2 + 1, y + 1.5);
-            g.lineTo(bx + bw - r2 - 1, y + 1.5);
-            g.quadraticCurveTo(bx + bw - 1, y + 1.5, bx + bw - 1, y + r2 + 1.5);
-            g.lineTo(bx + bw - 1, y + bh - r2 - 1);
-            g.quadraticCurveTo(bx + bw - 1, y + bh - 1, bx + bw - r2 - 1, y + bh - 1);
-            g.lineTo(bx + r2 + 1, y + bh - 1);
-            g.quadraticCurveTo(bx + 1, y + bh - 1, bx + 1, y + bh - r2 - 1);
-            g.lineTo(bx + 1, y + r2 + 1.5);
-            g.quadraticCurveTo(bx + 1, y + 1.5, bx + r2 + 1, y + 1.5);
-            g.fill();
-            // Pęknięcia i plamki
-            g.strokeStyle = 'rgba(40, 30, 24, 0.35)';
-            g.lineWidth = 1;
-            if (R() < 0.4) {
-              const cx0 = bx + 6 + R() * (bw - 12);
-              g.beginPath(); g.moveTo(cx0, y + 3); g.lineTo(cx0 + 4, y + bh * 0.5); g.lineTo(cx0 + 1, y + bh - 3); g.stroke();
-            }
-            g.fillStyle = 'rgba(255, 236, 200, 0.14)';
-            g.fillRect(bx + 3, y + 3, bw - 6, 2);
-            // Mech
-            if (R() < 0.35) {
-              g.fillStyle = `rgba(${100 + Math.round(R() * 30)}, ${136 + Math.round(R() * 26)}, 58, 0.55)`;
-              for (let m = 0; m < 6; m++) {
-                g.beginPath(); g.arc(bx + R() * bw, y + bh - 2 - R() * 6, 1.5 + R() * 2.5, 0, Math.PI * 2); g.fill();
-              }
-            }
-            g.fillStyle = grad;
-          };
-          drawBlock(x);
-          if (x + bw > c.width) drawBlock(x - c.width); // bezszwowe zawinięcie
-          if (x < 0) drawBlock(x + c.width);
-          x += bw;
-        }
-      }
-    } else if (key === 'ice') {
-      c.width = 128; c.height = 128;
-      g = c.getContext('2d');
-      const grad = g.createLinearGradient(0, 0, c.width, c.height);
-      grad.addColorStop(0, '#b9e9fb');
-      grad.addColorStop(0.5, '#e4f8ff');
-      grad.addColorStop(1, '#a9dcf4');
-      g.fillStyle = grad;
-      g.fillRect(0, 0, c.width, c.height);
-      // Bloki lodu
-      g.strokeStyle = 'rgba(120, 186, 222, 0.55)';
-      g.lineWidth = 1.5;
-      for (let y = 0; y <= c.height; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(c.width, y); g.stroke(); }
-      for (let row = 0; row < 4; row++) {
-        for (let x = (row % 2) * 32; x <= c.width; x += 64) {
-          g.beginPath(); g.moveTo(x, row * 32); g.lineTo(x, row * 32 + 32); g.stroke();
-        }
-      }
-      // Rysy i szron
-      g.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-      g.lineWidth = 1;
-      for (let k = 0; k < 9; k++) {
-        let x = R() * c.width, y = R() * c.height;
-        g.beginPath(); g.moveTo(x, y);
-        for (let j = 0; j < 3; j++) { x += (R() - 0.5) * 26; y += (R() - 0.5) * 26; g.lineTo(x, y); }
-        g.stroke();
-      }
-      for (let k = 0; k < 26; k++) {
-        g.fillStyle = `rgba(255, 255, 255, ${0.35 + R() * 0.5})`;
-        g.fillRect(R() * c.width, R() * c.height, 1.6, 1.6);
-      }
-    } else if (key === 'crystal') {
-      c.width = 96; c.height = 96;
-      g = c.getContext('2d');
-      g.fillStyle = 'rgba(40, 150, 190, 0.55)';
-      g.fillRect(0, 0, c.width, c.height);
-      // Fasety (trójkątna siatka)
-      const step = 24;
-      for (let y = 0; y < c.height; y += step) {
-        for (let x = 0; x < c.width; x += step) {
-          const a = 0.10 + R() * 0.32;
-          g.fillStyle = `rgba(${150 + Math.round(R() * 80)}, ${236 + Math.round(R() * 19)}, 255, ${a})`;
-          g.beginPath(); g.moveTo(x, y); g.lineTo(x + step, y); g.lineTo(x, y + step); g.closePath(); g.fill();
-          g.fillStyle = `rgba(${90 + Math.round(R() * 60)}, ${120 + Math.round(R() * 60)}, 255, ${a * 0.8})`;
-          g.beginPath(); g.moveTo(x + step, y); g.lineTo(x + step, y + step); g.lineTo(x, y + step); g.closePath(); g.fill();
-        }
-      }
-      g.strokeStyle = 'rgba(210, 252, 255, 0.45)';
-      g.lineWidth = 1;
-      for (let y = 0; y <= c.height; y += step) { g.beginPath(); g.moveTo(0, y); g.lineTo(c.width, y); g.stroke(); }
-      for (let x = 0; x <= c.width; x += step) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, c.height); g.stroke(); }
-      for (let d = -c.height; d <= c.width; d += step) { g.beginPath(); g.moveTo(d, c.height); g.lineTo(d + c.height, 0); g.stroke(); }
-    } else if (key === 'marble') {
-      c.width = 128; c.height = 128;
-      g = c.getContext('2d');
-      g.fillStyle = '#f2e9d6';
-      g.fillRect(0, 0, c.width, c.height);
-      for (let ty = 0; ty < 2; ty++) {
-        for (let tx = 0; tx < 2; tx++) {
-          const tone = 0.94 + R() * 0.08;
-          g.fillStyle = `rgb(${Math.round(242 * tone)}, ${Math.round(232 * tone)}, ${Math.round(212 * tone)})`;
-          g.fillRect(tx * 64 + 2, ty * 64 + 2, 60, 60);
-        }
-      }
-      // Żyłki marmuru
-      for (let k = 0; k < 7; k++) {
-        g.strokeStyle = `rgba(${170 + Math.round(R() * 40)}, ${150 + Math.round(R() * 30)}, ${120 + Math.round(R() * 30)}, ${0.25 + R() * 0.25})`;
-        g.lineWidth = 0.8 + R() * 1.4;
-        let x = R() * c.width, y = R() * c.height;
-        g.beginPath(); g.moveTo(x, y);
-        for (let j = 0; j < 5; j++) { x += (R() - 0.3) * 30; y += (R() - 0.5) * 24; g.lineTo(x, y); }
-        g.stroke();
-      }
-      // Złote fugi
-      g.fillStyle = 'rgba(214, 168, 72, 0.85)';
-      g.fillRect(0, 0, c.width, 2); g.fillRect(0, 64, c.width, 2);
-      g.fillRect(0, 0, 2, c.height); g.fillRect(64, 0, 2, c.height);
-      g.fillStyle = 'rgba(255, 236, 160, 0.9)';
-      for (const [sx, sy] of [[0, 0], [64, 0], [0, 64], [64, 64]]) {
-        g.beginPath(); g.arc(sx + 1, sy + 1, 3, 0, Math.PI * 2); g.fill();
-      }
-    } else {
-      return null;
+  // Cache kafelkowanych ręcznie malowanych tekstur (woda strumienia Ghibli, lodowa otchłań)
+  const PAINTED_PAT_CACHE = new WeakMap();
+  function getPaintedTilePattern(ctx, img, tileSize) {
+    if (!isImageReady(img) || typeof document === 'undefined' || typeof ctx.createPattern !== 'function') return null;
+    let perImg = PAINTED_PAT_CACHE.get(img);
+    if (!perImg) {
+      const c = createOffscreen(tileSize, tileSize);
+      const g = c.getContext('2d');
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, 0, 0, tileSize, tileSize);
+      perImg = { canvas: c, patterns: new WeakMap() };
+      PAINTED_PAT_CACHE.set(img, perImg);
     }
-    return c;
-  }
-  function getArchPattern(ctx, key) {
-    if (!(key in ARCH_TEX_CACHE)) {
-      ARCH_TEX_CACHE[key] = { canvas: buildArchTexture(key), patterns: new WeakMap() };
-    }
-    const entry = ARCH_TEX_CACHE[key];
-    if (!entry.canvas || typeof ctx.createPattern !== 'function') return null;
-    let pat = entry.patterns.get(ctx);
+    let pat = perImg.patterns.get(ctx);
     if (!pat) {
-      pat = ctx.createPattern(entry.canvas, 'repeat');
-      entry.patterns.set(ctx, pat);
+      pat = ctx.createPattern(perImg.canvas, 'repeat');
+      perImg.patterns.set(ctx, pat);
     }
     return pat;
   }
@@ -6305,8 +6153,18 @@
     return c;
   }
 
-  // Miękka chmura z kilku nakładających się kłębów (do parallaksy przepaści Cytadeli)
-  function drawSoftCloud(ctx, x, y, w, h, color, alpha) {
+  function drawSoftCloud(ctx, x, y, w, h, color, alpha, cloudImg, flipX) {
+    if (isImageReady(cloudImg)) {
+      const dw = w * 1.12;
+      const dh = dw * (cloudImg.naturalHeight / Math.max(1, cloudImg.naturalWidth));
+      ctx.save();
+      ctx.globalAlpha *= alpha;
+      ctx.translate(x, y);
+      if (flipX) ctx.scale(-1, 1);
+      ctx.drawImage(cloudImg, -dw * 0.5, -dh * 0.5, dw, dh);
+      ctx.restore();
+      return;
+    }
     const stamp = getCloudStamp(color);
     if (stamp) {
       const dw = w * (256 / 168);
@@ -6320,34 +6178,48 @@
     ctx.save();
     ctx.globalAlpha *= alpha;
     ctx.fillStyle = color;
-    const puffs = [[-0.32, 0.08, 0.36], [0, -0.12, 0.44], [0.3, 0.04, 0.38], [-0.08, 0.18, 0.4], [0.16, 0.2, 0.34]];
-    for (const [px, py, pr] of puffs) {
-      ctx.beginPath();
-      ctx.ellipse(x + px * w, y + py * h, pr * w, pr * h * 1.25, 0, 0, TAU);
-      ctx.fill();
-    }
+    ctx.beginPath();
+    ctx.ellipse(x, y, w * 0.5, h * 0.5, 0, 0, TAU);
+    ctx.fill();
     ctx.restore();
   }
 
-  function drawBiomeArchitecture(ctx, biomeStyle, camX, camY, viewW, viewH, time) {
+  function drawRoundedRectPath(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w * 0.5, h * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.lineTo(x + w - rr, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+    ctx.lineTo(x + w, y + h - rr);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    ctx.lineTo(x + rr, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+    ctx.lineTo(x, y + rr);
+    ctx.quadraticCurveTo(x, y, x + rr, y);
+    ctx.closePath();
+  }
+
+  function drawBiomeArchitecture(ctx, biomeStyle, camX, camY, viewW, viewH, time, assets) {
     const biome = normalizeBiome(biomeStyle);
     const t = Number.isFinite(time) ? time : 0;
-    const left = camX - viewW * 0.5 - 120;
-    const right = camX + viewW * 0.5 + 120;
-    const top = camY - viewH * 0.5 - 120;
-    const bottom = camY + viewH * 0.5 + 120;
+    const A = assets || {};
+    const left = camX - viewW * 0.5 - 220;
+    const right = camX + viewW * 0.5 + 220;
+    const top = camY - viewH * 0.5 - 220;
+    const bottom = camY + viewH * 0.5 + 220;
 
     ctx.save();
 
     if (biome === 'meadow') {
-      // Winding turquoise enchanted river + sunlit stone path + fairytale wooden bridges
-      const minBand = Math.floor((top - 520) / 1080);
-      const maxBand = Math.ceil((bottom + 520) / 1080);
-      const stepX = 36;
+      // Malowany bajkowy strumień Studio Ghibli + omszałe głazy z liliami + prostopadłe dębowe mostki
+      const minBand = Math.floor((top - 540) / 1080);
+      const maxBand = Math.ceil((bottom + 540) / 1080);
+      const stepX = 28;
       const sx0 = Math.floor(left / stepX) * stepX;
+      const bridgeImg = A.arch_bridge_meadow;
+      const bankImg = A.arch_bank_meadow;
 
       for (let band = minBand; band <= maxBand; band++) {
-        // 1. Riverbanks & turquoise water ribbon
         const pts = [];
         for (let wx = sx0; wx <= right + stepX; wx += stepX) {
           pts.push({ x: wx, y: meadowRiverCenterY(wx, band) });
@@ -6357,255 +6229,232 @@
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
-        // Outer grassy-sand mossy bank
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-        ctx.strokeStyle = 'rgba(196, 178, 126, 0.72)';
-        ctx.lineWidth = 166;
-        ctx.stroke();
+        // Organiczne, lekko falujące brzegi rzeki (zamiast dwóch idealnie równoległych linii od linijki!)
+        const traceWavyRibbon = (halfW, amp) => {
+          ctx.beginPath();
+          for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            const wob = amp * (Math.sin(p.x * 0.043 + band * 2.7) * 0.6 + Math.cos(p.x * 0.089 - band * 1.3) * 0.4);
+            const ny = p.y - (halfW + wob);
+            if (i === 0) ctx.moveTo(p.x, ny);
+            else ctx.lineTo(p.x, ny);
+          }
+          for (let i = pts.length - 1; i >= 0; i--) {
+            const p = pts[i];
+            const wob = amp * (Math.sin(p.x * 0.039 - band * 2.1 + 1.4) * 0.6 + Math.cos(p.x * 0.083 + band * 1.7) * 0.4);
+            ctx.lineTo(p.x, p.y + (halfW + wob));
+          }
+          ctx.closePath();
+        };
 
-        // Deep river edge
-        ctx.strokeStyle = '#1b6d7c';
-        ctx.lineWidth = 144;
-        ctx.stroke();
+        traceWavyRibbon(84, 7.5);
+        ctx.fillStyle = 'rgba(18, 44, 24, 0.36)';
+        ctx.fill();
 
-        // Main shimmering turquoise water body
-        ctx.strokeStyle = '#2da8b8';
-        ctx.lineWidth = 128;
-        ctx.stroke();
+        traceWavyRibbon(74, 6.5);
+        ctx.fillStyle = 'rgba(42, 74, 40, 0.68)';
+        ctx.fill();
 
-        // Bright sunlit inner current
-        ctx.strokeStyle = 'rgba(130, 238, 242, 0.52)';
-        ctx.lineWidth = 68;
-        ctx.stroke();
+        traceWavyRibbon(67, 5.5);
+        ctx.fillStyle = 'rgba(72, 88, 60, 0.66)';
+        ctx.fill();
 
-        // Animated flow foam streaks
+        // Tafla strumienia: ręcznie malowana akwarela Ghibli z kamykami na dnie + płynący nurt + głęboki cień pod brzegami!
+        const waterPat = getPaintedTilePattern(ctx, A.arch_water_meadow, 272);
         ctx.save();
-        ctx.strokeStyle = 'rgba(232, 252, 255, 0.44)';
-        ctx.lineWidth = 3.2;
-        ctx.setLineDash([28, 44]);
-        ctx.lineDashOffset = -t * 52;
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y - 24);
-        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y - 24);
+        traceWavyRibbon(63, 4.8);
+        ctx.clip();
+
+        if (waterPat) {
+          // 1. Dno strumienia z malowanymi otoczakami (osadzone w świecie)
+          ctx.fillStyle = waterPat;
+          ctx.fill();
+
+          // 2. Płynąca, półprzezroczysta warstwa nurtu i słonecznych kaustyk przesuwająca się z prądem rzeki
+          const flowX = (t * 22) % 272;
+          const flowY = Math.sin(t * 0.85) * 6;
+          ctx.save();
+          ctx.translate(flowX, flowY);
+          ctx.globalAlpha *= 0.30;
+          ctx.fillStyle = waterPat;
+          ctx.fillRect(left - 400 - flowX, top - 400 - flowY, (right - left) + 800, (bottom - top) + 800);
+          ctx.restore();
+
+          // Subtelna turkusowo-szmaragdowa głębia na środku koryta
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+          ctx.strokeStyle = 'rgba(26, 138, 152, 0.28)';
+          ctx.lineWidth = 76;
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = '#1b6d7c';
+          ctx.fill();
+        }
+
+        // 3. Cień podmytego trawiastego brzegu (rzeka jest zagłębiona w ziemi, nie przyklejona na wierzchu!)
+        traceWavyRibbon(63, 4.8);
+        ctx.strokeStyle = 'rgba(6, 26, 30, 0.72)';
+        ctx.lineWidth = 24;
         ctx.stroke();
-        ctx.lineDashOffset = -t * 38 + 20;
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y + 22);
-        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y + 22);
+        ctx.strokeStyle = 'rgba(12, 52, 58, 0.34)';
+        ctx.lineWidth = 46;
+        ctx.stroke();
+
+        // Delikatna jasna pianka tuż przy mokrych kamieniach brzegu
+        ctx.strokeStyle = 'rgba(212, 248, 242, 0.28)';
+        ctx.lineWidth = 2.6;
         ctx.stroke();
         ctx.restore();
 
-        // 2. Arched Wooden Fairytale Bridges every 540px along X
+        // Delikatne malarskie refleksy na wodzie
+        const shimmerMin = Math.floor(left / 90) - 1;
+        const shimmerMax = Math.ceil(right / 90) + 1;
+        ctx.save();
+        for (let si = shimmerMin; si <= shimmerMax; si++) {
+          const h1 = hash2(si * 19 + 3, band * 31 + 7);
+          const drift = ((t * (18 + h1 * 10) + si * 90) % 90 + 90) % 90;
+          const wx = si * 90 + drift - 45;
+          const wy = meadowRiverCenterY(wx, band) + (h1 - 0.5) * 62;
+          const ang = Math.atan2(meadowRiverSlope(wx, band), 1);
+          const pulse = 0.35 + 0.65 * Math.sin(t * 2.1 + si * 1.7 + band);
+          ctx.save();
+          ctx.translate(wx, wy);
+          ctx.rotate(ang);
+          ctx.strokeStyle = `rgba(218, 250, 248, ${(0.14 + 0.18 * pulse).toFixed(3)})`;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(-14, 0);
+          ctx.quadraticCurveTo(0, (h1 > 0.5 ? 3 : -3), 14, 0);
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
+
+        // Omszałe głazy rzeczne, stokrotki i lilie wodne — gwarantowane w każdym odcinku między mostkami!
         const bMin = Math.floor(left / 540) - 1;
         const bMax = Math.ceil(right / 540) + 1;
+        if (isImageReady(bankImg)) {
+          const slotOffsets = [165, 270, 375];
+          for (let bi = bMin; bi <= bMax; bi++) {
+            for (let si = 0; si < slotOffsets.length; si++) {
+              const h1 = hash2(bi * 37 + si * 13 + 5, band * 53 - 7);
+              const h2 = hash2(bi * 61 - si * 19, band * 29 + 13);
+              const wx = bi * 540 + slotOffsets[si] + (h2 - 0.5) * 26;
+              if (wx < left - 90 || wx > right + 90) continue;
+              const side = ((bi + si + band) & 1) === 0 ? -1 : 1;
+              const slope = meadowRiverSlope(wx, band);
+              const normFactor = 1 / Math.hypot(1, slope);
+              const bankDist = 60 + (h1 - 0.5) * 10;
+              const bxPos = wx - side * bankDist * slope * normFactor;
+              const byPos = meadowRiverCenterY(wx, band) + side * bankDist * normFactor;
+              const sc = 0.44 + h2 * 0.16;
+              const dw = 200 * sc;
+              const dh = 164 * sc;
+              ctx.save();
+              ctx.translate(bxPos, byPos);
+              if (h1 > 0.5) ctx.scale(-1, 1);
+              ctx.fillStyle = 'rgba(10, 32, 26, 0.24)';
+              ctx.beginPath();
+              ctx.ellipse(0, dh * 0.16, dw * 0.42, dh * 0.22, 0, 0, TAU);
+              ctx.fill();
+              ctx.drawImage(bankImg, -dw * 0.5, -dh * 0.55, dw, dh);
+              ctx.restore();
+            }
+          }
+        }
+
+        // 2. Ręcznie malowane dębowe mostki obrócone DOKŁADNIE prostopadle do nurtu rzeki!
         for (let bi = bMin; bi <= bMax; bi++) {
           const bx = bi * 540;
           const by = meadowRiverCenterY(bx, band);
-          const bw = 176;
-          const bh = 186;
-          // Soft path approaches north & south of bridge
-          ctx.fillStyle = 'rgba(218, 198, 148, 0.32)';
-          ctx.beginPath();
-          ctx.ellipse(bx, by - bh * 0.62, 56, 36, 0, 0, TAU);
-          ctx.ellipse(bx, by + bh * 0.62, 56, 36, 0, 0, TAU);
+          const bAng = Math.atan2(meadowRiverSlope(bx, band), 1);
+          const bw = 212;
+          const bh = 314;
+
+          ctx.save();
+          ctx.translate(bx, by);
+          ctx.rotate(bAng);
+
+          // Miękki cień przęsła wyłącznie na tafli wody (nie wystaje na trawę!)
+          ctx.fillStyle = 'rgba(8, 30, 38, 0.38)';
+          drawRoundedRectPath(ctx, -bw * 0.38 + 8, -62 + 8, bw * 0.76, 124, 14);
           ctx.fill();
 
-          // Drop shadow on water
-          ctx.fillStyle = 'rgba(12, 42, 52, 0.34)';
-          ctx.fillRect(bx - bw * 0.5 + 10, by - bh * 0.5 + 10, bw, bh);
-
-          // Main warm cedar deck
-          const deckGrad = ctx.createLinearGradient(bx - bw * 0.5, by, bx + bw * 0.5, by);
-          deckGrad.addColorStop(0, '#80512e');
-          deckGrad.addColorStop(0.5, '#b67d4a');
-          deckGrad.addColorStop(1, '#7a4c2a');
-          const woodPat = getArchPattern(ctx, 'wood');
-          ctx.fillStyle = woodPat || deckGrad;
-          ctx.fillRect(bx - bw * 0.5, by - bh * 0.5, bw, bh);
-          if (woodPat) {
-            // Cieniowanie łuku mostu (jaśniejszy środek, ciemniejsze brzegi)
-            const shade = ctx.createLinearGradient(bx - bw * 0.5, by, bx + bw * 0.5, by);
-            shade.addColorStop(0, 'rgba(40, 20, 6, 0.42)');
-            shade.addColorStop(0.18, 'rgba(40, 20, 6, 0.06)');
-            shade.addColorStop(0.5, 'rgba(255, 226, 170, 0.12)');
-            shade.addColorStop(0.82, 'rgba(40, 20, 6, 0.06)');
-            shade.addColorStop(1, 'rgba(40, 20, 6, 0.42)');
-            ctx.fillStyle = shade;
-            ctx.fillRect(bx - bw * 0.5, by - bh * 0.5, bw, bh);
-          }
-          // Słupki balustrady co ~30 px
-          ctx.fillStyle = '#4a2a12';
-          for (let py = by - bh * 0.5 + 8; py < by + bh * 0.5 - 4; py += 30) {
-            ctx.fillRect(bx - bw * 0.5 - 6, py - 3, 14, 7);
-            ctx.fillRect(bx + bw * 0.5 - 8, py - 3, 14, 7);
-          }
-
-          // Side timber balustrades
-          ctx.fillStyle = '#5c371c';
-          ctx.fillRect(bx - bw * 0.5 - 5, by - bh * 0.5 - 2, 12, bh + 4);
-          ctx.fillRect(bx + bw * 0.5 - 7, by - bh * 0.5 - 2, 12, bh + 4);
-          ctx.fillStyle = '#d49a5a';
-          ctx.fillRect(bx - bw * 0.5 - 2, by - bh * 0.5, 5, bh);
-          ctx.fillRect(bx + bw * 0.5 - 4, by - bh * 0.5, 5, bh);
-
-          // 4 warm glowing bridge corner lanterns
-          const posts = [
-            [bx - bw * 0.5, by - bh * 0.5],
-            [bx + bw * 0.5, by - bh * 0.5],
-            [bx - bw * 0.5, by + bh * 0.5],
-            [bx + bw * 0.5, by + bh * 0.5]
-          ];
-          for (const [px, py] of posts) {
-            ctx.fillStyle = '#4e2d16';
-            ctx.beginPath();
-            ctx.arc(px, py, 9, 0, TAU);
-            ctx.fill();
-            drawSoftGlow(ctx, px, py, 28, '#ffd978', 0.42, 'lighter');
-            ctx.fillStyle = '#fff0a8';
-            ctx.beginPath();
-            ctx.arc(px, py, 4.2, 0, TAU);
+          if (isImageReady(bridgeImg)) {
+            ctx.drawImage(bridgeImg, -bw * 0.5, -bh * 0.5, bw, bh);
+          } else {
+            ctx.fillStyle = '#8b5e38';
+            drawRoundedRectPath(ctx, -74, -116, 148, 232, 12);
             ctx.fill();
           }
+
+          // Ciepły blask 4 latarenek na słupkach mostu
+          for (const [lx, ly] of [[-65, -66], [65, -66], [-65, 66], [65, 66]]) {
+            drawSoftGlow(ctx, lx, ly, 30, '#ffd678', 0.34, 'lighter');
+          }
+          ctx.restore();
         }
       }
     } else if (biome === 'autumn') {
-      // Ancient stone ruin courtyards (860x860) + amber cobble crossroads + 4 lantern gateways
+      // Dziedzińce leśnych ruin (860x860): malowany omszały medalion runiczny + naturalne kamienie ścieżki
+      // (Bryła 3/4 omszałych murów i latarni bram jest sortowana po Y z Liskiem w collectBiomeYItems!)
       const CELL = 860;
       const HALF = 430;
-      const WALL_IN = 382;
-      const GATE = 104;
       const cMinX = Math.floor((left + HALF) / CELL) - 1;
       const cMaxX = Math.ceil((right + HALF) / CELL) + 1;
       const cMinY = Math.floor((top + HALF) / CELL) - 1;
       const cMaxY = Math.ceil((bottom + HALF) / CELL) + 1;
+      const plazaImg = A.arch_plaza_autumn;
+      const stepImg = A.arch_stepping_autumn;
+
+      const drawStepping = (sx, sy, horiz, seed) => {
+        if (!isImageReady(stepImg)) return;
+        const sc = 0.48 + (seed % 100) * 0.0011;
+        const dw = 177 * sc * (horiz ? 1.08 : 1.0);
+        const dh = 200 * sc * (horiz ? 0.78 : 0.96);
+        ctx.save();
+        ctx.translate(sx, sy);
+        // Zachowujemy naturalną perspektywę 3/4 (bez obrotu o 90°, który stawiał płaskie kamienie dęba!)
+        ctx.rotate((((seed * 13) % 19) - 9) * 0.012);
+        if ((seed & 1) === 1) ctx.scale(-1, 1);
+        ctx.globalAlpha *= 0.90;
+        ctx.drawImage(stepImg, -dw * 0.5, -dh * 0.5, dw, dh);
+        ctx.restore();
+      };
 
       for (let cy = cMinY; cy <= cMaxY; cy++) {
         for (let cx = cMinX; cx <= cMaxX; cx++) {
           const ox = cx * CELL;
           const oy = cy * CELL;
 
-          // Brukowany trakt przez dziedziniec i bramy (malowana kostka zamiast prostokątów)
-          const cobblePat = getArchPattern(ctx, 'stone');
-          ctx.save();
-          ctx.globalAlpha *= cobblePat ? 0.26 : 0.24;
-          ctx.fillStyle = cobblePat || 'rgba(176, 128, 78, 1)';
-          // Jedna ścieżka (nonzero) — skrzyżowanie nie jest malowane podwójnie
-          ctx.beginPath();
-          ctx.rect(ox - 66, oy - HALF, 132, CELL);
-          ctx.rect(ox - HALF, oy - 66, CELL, 132);
-          ctx.fill('nonzero');
-          ctx.restore();
-          // Miękkie krawędzie traktu (krawężniki z mchu)
-          ctx.strokeStyle = 'rgba(92, 70, 40, 0.32)';
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.moveTo(ox - 66, oy - HALF); ctx.lineTo(ox - 66, oy - 66); ctx.lineTo(ox - HALF, oy - 66);
-          ctx.moveTo(ox + 66, oy - HALF); ctx.lineTo(ox + 66, oy - 66); ctx.lineTo(ox + HALF, oy - 66);
-          ctx.moveTo(ox - 66, oy + HALF); ctx.lineTo(ox - 66, oy + 66); ctx.lineTo(ox - HALF, oy + 66);
-          ctx.moveTo(ox + 66, oy + HALF); ctx.lineTo(ox + 66, oy + 66); ctx.lineTo(ox + HALF, oy + 66);
-          ctx.stroke();
+          const baseSeed = ((cx * 73 + cy * 151) & 0xffff);
+          for (const d of [-305, -195, 195, 305]) {
+            const jx = (hash2(cx * 17 + d, cy * 29) - 0.5) * 12;
+            const jy = (hash2(cx * 23, cy * 31 + d) - 0.5) * 12;
+            drawStepping(ox + jx, oy + d, false, baseSeed + d + 11);
+            drawStepping(ox + d, oy + jy, true, baseSeed + d + 37);
+          }
+          drawStepping(ox, oy + HALF, false, baseSeed + 71);
+          drawStepping(ox + HALF, oy, true, baseSeed + 97);
 
-          // Dekoracyjna mozaika placu w centrum dziedzińca
-          ctx.save();
-          ctx.globalAlpha *= 0.5;
-          ctx.fillStyle = cobblePat || 'rgba(176, 128, 78, 1)';
-          ctx.beginPath();
-          ctx.arc(ox, oy, 112, 0, TAU);
-          ctx.fill();
-          ctx.restore();
-          ctx.save();
-          ctx.strokeStyle = 'rgba(240, 192, 118, 0.42)';
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.arc(ox, oy, 112, 0, TAU);
-          ctx.stroke();
-          ctx.strokeStyle = 'rgba(210, 152, 86, 0.3)';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(ox, oy, 82, 0, TAU);
-          ctx.stroke();
-          ctx.restore();
-
-          // Perimeter mossy stone ruin wall segments (leaving 208px-wide N/S/E/W archways!)
-          const drawWallSeg = (rx, ry, rw, rh) => {
-            // Drop shadow
-            ctx.fillStyle = 'rgba(22, 12, 8, 0.36)';
-            ctx.fillRect(rx + 6, ry + 8, rw, rh);
-            // Main weathered stone body (malowana tekstura kamiennych bloków)
-            const stonePat = getArchPattern(ctx, 'stone');
-            ctx.fillStyle = stonePat || '#685648';
-            ctx.fillRect(rx, ry, rw, rh);
-            if (!stonePat) {
-              ctx.fillStyle = '#927c68';
-              ctx.fillRect(rx + 4, ry + 4, rw - 8, rh - 10);
-            }
-            // Objętość muru: jasna krawędź korony + ciemna podstawa
-            const horizWall = rw >= rh;
-            const vol = horizWall
-              ? ctx.createLinearGradient(0, ry, 0, ry + rh)
-              : ctx.createLinearGradient(rx, 0, rx + rw, 0);
-            vol.addColorStop(0, 'rgba(255, 228, 180, 0.22)');
-            vol.addColorStop(0.35, 'rgba(255, 228, 180, 0.0)');
-            vol.addColorStop(1, 'rgba(20, 10, 4, 0.38)');
-            ctx.fillStyle = vol;
-            ctx.fillRect(rx, ry, rw, rh);
-            // Blanki (zęby muru) wzdłuż dłuższej krawędzi
-            ctx.fillStyle = 'rgba(48, 36, 28, 0.55)';
-            if (horizWall) {
-              for (let bxp = rx + 10; bxp < rx + rw - 14; bxp += 34) ctx.fillRect(bxp, ry - 5, 18, 7);
-            } else {
-              for (let byp = ry + 10; byp < ry + rh - 14; byp += 34) ctx.fillRect(rx - 5, byp, 7, 18);
-            }
-            // Obrys bloków
-            ctx.strokeStyle = 'rgba(46, 34, 26, 0.6)';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(rx + 1, ry + 1, rw - 2, rh - 2);
-            // Autumn moss & ivy accents
-            ctx.fillStyle = 'rgba(116, 146, 62, 0.45)';
-            ctx.fillRect(rx + 8, ry + 6, Math.min(38, rw * 0.28), Math.min(18, rh * 0.35));
-            ctx.fillStyle = 'rgba(218, 108, 42, 0.42)';
-            ctx.fillRect(rx + rw - Math.min(44, rw * 0.3), ry + rh - Math.min(20, rh * 0.4), Math.min(34, rw * 0.24), Math.min(14, rh * 0.3));
-          };
-
-          const wallT = HALF - WALL_IN; // 48px
-          const segLen = WALL_IN - GATE; // 278px
-          // North wall (left & right of N gate)
-          drawWallSeg(ox - HALF, oy - HALF, HALF - GATE, wallT);
-          drawWallSeg(ox + GATE, oy - HALF, HALF - GATE, wallT);
-          // South wall
-          drawWallSeg(ox - HALF, oy + WALL_IN, HALF - GATE, wallT);
-          drawWallSeg(ox + GATE, oy + WALL_IN, HALF - GATE, wallT);
-          // West wall
-          drawWallSeg(ox - HALF, oy - WALL_IN, wallT, segLen);
-          drawWallSeg(ox - HALF, oy + GATE, wallT, segLen);
-          // East wall
-          drawWallSeg(ox + WALL_IN, oy - WALL_IN, wallT, segLen);
-          drawWallSeg(ox + WALL_IN, oy + GATE, wallT, segLen);
-
-          // Glowing amber archway gate pillars
-          const gatePillars = [
-            [ox - GATE, oy - WALL_IN], [ox + GATE, oy - WALL_IN],
-            [ox - GATE, oy + WALL_IN], [ox + GATE, oy + WALL_IN],
-            [ox - WALL_IN, oy - GATE], [ox - WALL_IN, oy + GATE],
-            [ox + WALL_IN, oy - GATE], [ox + WALL_IN, oy + GATE]
-          ];
-          for (const [gx, gy] of gatePillars) {
-            ctx.fillStyle = '#4f3f34';
+          // Centralny omszały krąg runiczny dziedzińca
+          if (isImageReady(plazaImg)) {
+            const pw = 256;
+            const ph = 198;
+            ctx.save();
+            ctx.fillStyle = 'rgba(20, 12, 6, 0.24)';
             ctx.beginPath();
-            ctx.arc(gx, gy, 14, 0, TAU);
+            ctx.ellipse(ox, oy + 4, pw * 0.49, ph * 0.48, 0, 0, TAU);
             ctx.fill();
-            drawSoftGlow(ctx, gx, gy, 34, '#ffb24a', 0.44, 'lighter');
-            ctx.fillStyle = '#ffe294';
-            ctx.beginPath();
-            ctx.arc(gx, gy, 5, 0, TAU);
-            ctx.fill();
+            ctx.drawImage(plazaImg, ox - pw * 0.5, oy - ph * 0.5, pw, ph);
+            drawSoftGlow(ctx, ox, oy, 92, '#ffcf70', 0.14, 'lighter');
+            ctx.restore();
           }
         }
       }
     } else if (biome === 'crystal') {
-      // Underground cavern chambers (840x840) surrounded by deep glowing amethyst chasm + 4 cyan crystal bridges!
+      // Podziemne komnaty (840x840) + rzeźbione skalne krawędzie przepaści + malowane kryształowe mosty!
       const CELL = 840;
       const HALF = 420;
       const HALL = 315;
@@ -6615,6 +6464,7 @@
       const cMaxX = Math.ceil((right + HALF) / CELL) + 1;
       const cMinY = Math.floor((top + HALF) / CELL) - 1;
       const cMaxY = Math.ceil((bottom + HALF) / CELL) + 1;
+      const crystalBridgeImg = A.arch_bridge_crystal;
 
       const cornerCut = OCT - HALL; // 205
       for (let cy = cMinY; cy <= cMaxY; cy++) {
@@ -6622,7 +6472,6 @@
           const ox = cx * CELL;
           const oy = cy * CELL;
 
-          // 4 Chasm corner voids (outside octagon hall & outside 184px-wide N/S/E/W crystal corridors!)
           for (const sx of [-1, 1]) {
             for (const sy of [-1, 1]) {
               ctx.save();
@@ -6636,7 +6485,6 @@
               ctx.lineTo(ox + sx * CORR, oy + sy * HALL);
               ctx.closePath();
 
-              // Deep subterranean amethyst-indigo chasm fill (cached quadrant stamp, 0 visual diff)
               const chasmStamp = getCrystalChasmCorner();
               if (chasmStamp) {
                 ctx.fillStyle = '#1d2454';
@@ -6655,12 +6503,17 @@
                 cg.addColorStop(1, '#1d2454');
                 ctx.fillStyle = cg;
                 ctx.fill();
-                // Głębia przepaści: wewnętrzny cień przy krawędzi + unoszące się iskry
                 ctx.save();
                 ctx.clip();
               }
-              ctx.strokeStyle = 'rgba(2, 2, 12, 0.55)';
-              ctx.lineWidth = 46;
+              // Cień urwiska wyłącznie wzdłuż skalnych ścian komnaty (brak ciemnego krzyża na styku komórek!)
+              ctx.beginPath();
+              ctx.moveTo(ox + sx * HALL, oy + sy * CORR);
+              ctx.lineTo(ox + sx * HALL, oy + sy * cornerCut);
+              ctx.lineTo(ox + sx * cornerCut, oy + sy * HALL);
+              ctx.lineTo(ox + sx * CORR, oy + sy * HALL);
+              ctx.strokeStyle = 'rgba(2, 2, 12, 0.62)';
+              ctx.lineWidth = 48;
               ctx.stroke();
               for (let m = 0; m < 3; m++) {
                 const ph = (t * 0.18 + m * 0.33 + (cx * 0.13 + cy * 0.29)) % 1;
@@ -6670,17 +6523,30 @@
               }
               ctx.restore();
 
-              // Glowing crystal chasm rim
-              ctx.strokeStyle = 'rgba(116, 236, 255, 0.56)';
-              ctx.lineWidth = 4;
+              // Rzeźbiony skalny gzyms jaskini
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              ctx.beginPath();
+              ctx.moveTo(ox + sx * HALL, oy + sy * CORR);
+              ctx.lineTo(ox + sx * HALL, oy + sy * cornerCut);
+              ctx.lineTo(ox + sx * cornerCut, oy + sy * HALL);
+              ctx.lineTo(ox + sx * CORR, oy + sy * HALL);
+              ctx.strokeStyle = 'rgba(8, 16, 26, 0.88)';
+              ctx.lineWidth = 15;
+              ctx.stroke();
+              ctx.strokeStyle = 'rgba(52, 84, 94, 0.78)';
+              ctx.lineWidth = 7;
+              ctx.stroke();
+              ctx.strokeStyle = 'rgba(116, 238, 250, 0.32)';
+              ctx.lineWidth = 2;
               ctx.stroke();
 
-              // Distant glowing crystal shards deep inside chasm
+              // Dalekie kryształy w głębi przepaści
               const shardX = ox + sx * 355;
               const shardY = oy + sy * 355;
               const tw = 0.5 + 0.5 * Math.sin(t * 2.2 + cx * 3 + cy * 5 + sx + sy);
               drawSoftGlow(ctx, shardX, shardY, 44, '#a67cff', 0.28 * tw, 'lighter');
-              ctx.fillStyle = 'rgba(176, 134, 255, 0.45)';
+              ctx.fillStyle = 'rgba(176, 134, 255, 0.42)';
               ctx.beginPath();
               ctx.moveTo(shardX, shardY - 18);
               ctx.lineTo(shardX + 12, shardY);
@@ -6691,54 +6557,49 @@
               ctx.restore();
             }
           }
+        }
+      }
 
-          // Radiant translucent cyan crystal bridges (N, S, E, W) — seamless side rails only!
-          const drawCrystalBridge = (rx, ry, rw, rh, horiz) => {
-            const crPat = getArchPattern(ctx, 'crystal');
-            ctx.fillStyle = 'rgba(64, 224, 245, 0.22)';
-            ctx.fillRect(rx, ry, rw, rh);
-            if (crPat) {
-              ctx.save();
-              ctx.globalAlpha *= 0.85;
-              ctx.fillStyle = crPat;
-              ctx.fillRect(rx, ry, rw, rh);
-              ctx.restore();
-            }
-            // Pulsujący blask energii wzdłuż osi mostu
-            const pulse = 0.5 + 0.5 * Math.sin(t * 2.4 + rx * 0.01 + ry * 0.013);
-            ctx.fillStyle = `rgba(170, 250, 255, ${0.08 + pulse * 0.1})`;
-            if (horiz) ctx.fillRect(rx, ry + rh * 0.38, rw, rh * 0.24);
-            else ctx.fillRect(rx + rw * 0.38, ry, rw * 0.24, rh);
-            ctx.strokeStyle = 'rgba(148, 250, 255, 0.72)';
-            ctx.lineWidth = 3.5;
-            ctx.beginPath();
-            if (horiz) {
-              ctx.moveTo(rx, ry + 2); ctx.lineTo(rx + rw, ry + 2);
-              ctx.moveTo(rx, ry + rh - 2); ctx.lineTo(rx + rw, ry + rh - 2);
-            } else {
-              ctx.moveTo(rx + 2, ry); ctx.lineTo(rx + 2, ry + rh);
-              ctx.moveTo(rx + rw - 2, ry); ctx.lineTo(rx + rw - 2, ry + rh);
-            }
-            ctx.stroke();
-          };
-          drawCrystalBridge(ox - CORR, oy - HALF, CORR * 2, HALF - HALL, false);
-          drawCrystalBridge(ox - CORR, oy + HALL, CORR * 2, HALF - HALL, false);
-          drawCrystalBridge(ox - HALF, oy - CORR, HALF - HALL, CORR * 2, true);
-          drawCrystalBridge(ox + HALL, oy - CORR, HALF - HALL, CORR * 2, true);
+      // PASS 2: Pełne ręcznie malowane kryształowo-skalne mosty (po jednym na wspólną granicę komnat — zero szwów!)
+      const drawFullCrystalBridge = (bx, by, horiz) => {
+        const bw = 214;
+        const bh = 306;
+        const pulse = 0.5 + 0.5 * Math.sin(t * 2.2 + bx * 0.007 + by * 0.009);
+        ctx.save();
+        ctx.translate(bx, by);
+        if (horiz) ctx.rotate(Math.PI * 0.5);
+        ctx.fillStyle = 'rgba(4, 8, 22, 0.48)';
+        drawRoundedRectPath(ctx, -bw * 0.42 + 8, -104 + 10, bw * 0.84, 208, 16);
+        ctx.fill();
+        if (isImageReady(crystalBridgeImg)) {
+          ctx.drawImage(crystalBridgeImg, -bw * 0.5, -bh * 0.5, bw, bh);
+        } else {
+          ctx.fillStyle = '#2d5866';
+          drawRoundedRectPath(ctx, -CORR, -120, CORR * 2, 240, 14);
+          ctx.fill();
+        }
+        for (const [gx, gy] of [[-74, -100], [74, -100], [-74, 100], [74, 100]]) {
+          drawSoftGlow(ctx, gx, gy, 32, '#6cf6ff', 0.22 + pulse * 0.14, 'lighter');
+        }
+        ctx.restore();
+      };
 
-          // Central chamber rune circle
-          ctx.strokeStyle = 'rgba(104, 245, 255, 0.22)';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.arc(ox, oy, 130, 0, TAU);
-          ctx.stroke();
+      for (let cy = cMinY; cy <= cMaxY; cy++) {
+        for (let cx = cMinX; cx <= cMaxX; cx++) {
+          const ox = cx * CELL;
+          const oy = cy * CELL;
+          drawFullCrystalBridge(ox, oy + HALF, false);
+          drawFullCrystalBridge(ox + HALF, oy, true);
         }
       }
     } else if (biome === 'frost') {
-      // Diagonal starlit glacial crevasses + translucent ice-arch bridges
+      // Ukośne lodowcowe rozpadliny + ośnieżone głazy z kryształami + prostopadłe malowane mosty lodowe
+      const frostAngle = Math.atan2(FROST_SIN, FROST_COS);
+      const frostBridgeImg = A.arch_bridge_frost;
+      const frostBankImg = A.arch_bank_frost;
+
       ctx.save();
-      ctx.rotate(Math.atan2(FROST_SIN, FROST_COS));
-      // Project viewport corners into rotated (u, v) space
+      ctx.rotate(frostAngle);
       const corners = [
         [left, top], [right, top], [left, bottom], [right, bottom]
       ];
@@ -6754,7 +6615,7 @@
 
       const minBand = Math.floor((minV - 480) / 760);
       const maxBand = Math.ceil((maxV + 480) / 760);
-      const stepU = 40;
+      const stepU = 28;
       const su0 = Math.floor(minU / stepU) * stepU;
 
       for (let band = minBand; band <= maxBand; band++) {
@@ -6766,81 +6627,119 @@
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
-        // Fractured frost rim
+        // Poszarpane, organiczne krawędzie lodowej rozpadliny (zamiast prostych kresek od linijki)
+        const traceJaggedCrevasse = (halfW, amp) => {
+          ctx.beginPath();
+          for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            const wob = amp * (Math.sin(p.u * 0.052 + band * 2.3) * 0.6 + Math.cos(p.u * 0.11 - band * 1.5) * 0.4);
+            if (i === 0) ctx.moveTo(p.u, p.v - (halfW + wob));
+            else ctx.lineTo(p.u, p.v - (halfW + wob));
+          }
+          for (let i = pts.length - 1; i >= 0; i--) {
+            const p = pts[i];
+            const wob = amp * (Math.sin(p.u * 0.047 - band * 1.9 + 1.1) * 0.6 + Math.cos(p.u * 0.103 + band * 2.1) * 0.4);
+            ctx.lineTo(p.u, p.v + (halfW + wob));
+          }
+          ctx.closePath();
+        };
+
+        traceJaggedCrevasse(85, 8.0);
+        ctx.fillStyle = 'rgba(78, 114, 158, 0.42)';
+        ctx.fill();
+
+        traceJaggedCrevasse(75, 6.8);
+        ctx.fillStyle = 'rgba(186, 226, 250, 0.76)';
+        ctx.fill();
+
+        traceJaggedCrevasse(68, 5.8);
+        ctx.fillStyle = '#1d4573';
+        ctx.fill();
+
+        // Wnętrze rozpadliny wypełnione ręcznie malowaną teksturą popękanego lodowca Ghibli + głęboki cień urwiska
+        const frostAbyssPat = getPaintedTilePattern(ctx, A.arch_abyss_frost, 300);
+        ctx.save();
+        traceJaggedCrevasse(62, 5.0);
+        ctx.clip();
+        ctx.fillStyle = frostAbyssPat || '#0c1e3f';
+        ctx.fill();
+
+        // Cień nawisu śnieżnego wzdłuż obu krawędzi rozpadliny
+        ctx.strokeStyle = 'rgba(4, 10, 26, 0.76)';
+        ctx.lineWidth = 28;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(10, 26, 56, 0.42)';
+        ctx.lineWidth = 54;
+        ctx.stroke();
+
+        // Subtelna dryfująca zorza w głębi szczeliny
         ctx.beginPath();
         ctx.moveTo(pts[0].u, pts[0].v);
         for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].u, pts[i].v);
-        ctx.strokeStyle = 'rgba(196, 242, 255, 0.78)';
-        ctx.lineWidth = 166;
+        ctx.strokeStyle = `rgba(92, 236, 226, ${(0.14 + 0.06 * Math.sin(t * 1.5 + band)).toFixed(3)})`;
+        ctx.lineWidth = 46;
         ctx.stroke();
+        ctx.restore();
 
-        // Deep glacial abyss
-        ctx.strokeStyle = '#0e2246';
-        ctx.lineWidth = 148;
-        ctx.stroke();
-
-        // Inner aurora shimmer in crevasse depths
-        ctx.strokeStyle = 'rgba(72, 224, 212, 0.24)';
-        ctx.lineWidth = 76;
-        ctx.stroke();
-
-        // Ornate Ice-Arch Bridges every 480px along u
+        // Ośnieżone głazy z kryształami lodu — gwarantowane w każdym odcinku między mostami (odkręcone o -frostAngle!)
         const bMin = Math.floor(minU / 480) - 1;
         const bMax = Math.ceil(maxU / 480) + 1;
+        if (isImageReady(frostBankImg)) {
+          const frostSlots = [155, 240, 325];
+          for (let bi = bMin; bi <= bMax; bi++) {
+            for (let si = 0; si < frostSlots.length; si++) {
+              const h1 = hash2(bi * 41 + si * 17 + 7, band * 47 - 13);
+              const h2 = hash2(bi * 59 - si * 23, band * 37 + 19);
+              const uPos = bi * 480 + frostSlots[si] + (h2 - 0.5) * 24;
+              if (uPos < minU - 90 || uPos > maxU + 90) continue;
+              const side = ((bi + si + band) & 1) === 0 ? -1 : 1;
+              const vPos = frostCrevasseCenterV(uPos, band) + side * (64 + h1 * 10);
+              const sc = 0.44 + h2 * 0.16;
+              const dw = 200 * sc;
+              const dh = 166 * sc;
+              ctx.save();
+              ctx.translate(uPos, vPos);
+              ctx.rotate(-frostAngle);
+              if (h1 > 0.5) ctx.scale(-1, 1);
+              ctx.drawImage(frostBankImg, -dw * 0.5, -dh * 0.58, dw, dh);
+              ctx.restore();
+            }
+          }
+        }
+
+        // Ręcznie malowane lodowo-kamienne mosty obrócone prostopadle do lokalnego biegu szczeliny!
         for (let bi = bMin; bi <= bMax; bi++) {
           const bu = bi * 480;
           const bv = frostCrevasseCenterV(bu, band);
-          const bw = 184;
-          const bh = 192;
+          const bAng = Math.atan2(frostCrevasseSlope(bu, band), 1);
+          const bw = 204;
+          const bh = 316;
 
-          const bg = ctx.createLinearGradient(bu - bw * 0.5, bv, bu + bw * 0.5, bv);
-          bg.addColorStop(0, '#88ccf0');
-          bg.addColorStop(0.5, '#e6f9ff');
-          bg.addColorStop(1, '#88ccf0');
-          const icePat = getArchPattern(ctx, 'ice');
-          ctx.fillStyle = 'rgba(8, 20, 44, 0.35)';
-          ctx.fillRect(bu - bw * 0.5 + 8, bv - bh * 0.5 + 10, bw, bh); // cień mostu w szczelinie
-          ctx.fillStyle = icePat || bg;
-          ctx.fillRect(bu - bw * 0.5, bv - bh * 0.5, bw, bh);
-          if (icePat) {
-            const iceShade = ctx.createLinearGradient(bu - bw * 0.5, bv, bu + bw * 0.5, bv);
-            iceShade.addColorStop(0, 'rgba(60, 120, 170, 0.35)');
-            iceShade.addColorStop(0.5, 'rgba(255, 255, 255, 0.10)');
-            iceShade.addColorStop(1, 'rgba(60, 120, 170, 0.35)');
-            ctx.fillStyle = iceShade;
-            ctx.fillRect(bu - bw * 0.5, bv - bh * 0.5, bw, bh);
-          }
-          // Lodowe balustrady (tylko boki — bez szwów)
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 5;
-          ctx.beginPath();
-          ctx.moveTo(bu - bw * 0.5 + 2.5, bv - bh * 0.5); ctx.lineTo(bu - bw * 0.5 + 2.5, bv + bh * 0.5);
-          ctx.moveTo(bu + bw * 0.5 - 2.5, bv - bh * 0.5); ctx.lineTo(bu + bw * 0.5 - 2.5, bv + bh * 0.5);
-          ctx.stroke();
-          ctx.fillStyle = 'rgba(232, 252, 255, 0.95)';
-          for (let pv2 = bv - bh * 0.5 + 12; pv2 < bv + bh * 0.5 - 6; pv2 += 32) {
-            ctx.fillRect(bu - bw * 0.5 - 3, pv2 - 3, 11, 6);
-            ctx.fillRect(bu + bw * 0.5 - 8, pv2 - 3, 11, 6);
-          }
+          ctx.save();
+          ctx.translate(bu, bv);
+          ctx.rotate(bAng);
 
-          // Frost crystal bridge pylons
-          for (const [pu, pv] of [
-            [bu - bw * 0.5, bv - bh * 0.5],
-            [bu + bw * 0.5, bv - bh * 0.5],
-            [bu - bw * 0.5, bv + bh * 0.5],
-            [bu + bw * 0.5, bv + bh * 0.5]
-          ]) {
-            drawSoftGlow(ctx, pu, pv, 30, '#9ef6ff', 0.48, 'lighter');
-            ctx.fillStyle = '#e8fcff';
-            ctx.beginPath();
-            ctx.arc(pu, pv, 7, 0, TAU);
+          ctx.fillStyle = 'rgba(4, 12, 30, 0.45)';
+          drawRoundedRectPath(ctx, -bw * 0.40 + 8, -64 + 10, bw * 0.80, 128, 14);
+          ctx.fill();
+
+          if (isImageReady(frostBridgeImg)) {
+            ctx.drawImage(frostBridgeImg, -bw * 0.5, -bh * 0.5, bw, bh);
+          } else {
+            ctx.fillStyle = '#bfeaff';
+            drawRoundedRectPath(ctx, -74, -116, 148, 232, 12);
             ctx.fill();
           }
+
+          for (const [pu, pv] of [[-70, -105], [70, -105], [-70, 105], [70, 105]]) {
+            drawSoftGlow(ctx, pu, pv, 28, '#9ef6ff', 0.36, 'lighter');
+          }
+          ctx.restore();
         }
       }
       ctx.restore();
     } else if (biome === 'sky') {
-      // Floating Circular Marble Temple Islands (880x880) over a Twilight Star-Cloud Abyss + Radiant Golden Bridges!
+      // Latające marmurowe wyspy (880x880) + malowane chmury Studio Ghibli + marmurowo-złote mosty gwiazd!
       const CELL = 880;
       const HALF = 440;
       const ISLAND_R = 332;
@@ -6849,8 +6748,10 @@
       const cMaxX = Math.ceil((right + HALF) / CELL) + 1;
       const cMinY = Math.floor((top + HALF) / CELL) - 1;
       const cMaxY = Math.ceil((bottom + HALF) / CELL) + 1;
+      const skyBridgeImg = A.arch_bridge_sky;
+      const skyCloudImg = A.arch_cloud_sky;
 
-      // PASS 1: jedna globalna, bezszwowa ścieżka otchłani (4 ćwiartki na komórkę: kwadrat minus dysk wyspy i mosty)
+      // PASS 1: jedna globalna, bezszwowa ścieżka otchłani
       const yOnCircle = Math.sqrt(ISLAND_R * ISLAND_R - BR * BR);
       ctx.save();
       ctx.beginPath();
@@ -6867,7 +6768,6 @@
               ctx.lineTo(ox + qx * yOnCircle, oy + qy * BR);
               const a0 = Math.atan2(qy * BR, qx * yOnCircle);
               const a1 = Math.atan2(qy * yOnCircle, qx * BR);
-              // Krótszy łuk między punktami (kierunek zależny od ćwiartki)
               const ccw = (qx * qy) < 0;
               ctx.arc(ox, oy, ISLAND_R, a0, a1, ccw);
               ctx.closePath();
@@ -6877,7 +6777,7 @@
       }
       ctx.clip();
 
-      // PASS 2a: zmierzchowe niebo — gradient radialny od środka każdej wyspy (cache kafelka, ciągły na granicach komórek)
+      // PASS 2a: zmierzchowe niebo
       const skyVoidTile = getSkyVoidTile(CELL, ISLAND_R, HALF);
       for (let cy = cMinY; cy <= cMaxY; cy++) {
         for (let cx = cMinX; cx <= cMaxX; cx++) {
@@ -6886,21 +6786,17 @@
           if (skyVoidTile) {
             ctx.drawImage(skyVoidTile, ox - HALF, oy - HALF);
           } else {
-            const g = ctx.createRadialGradient(ox, oy, ISLAND_R * 0.95, ox, oy, HALF * 1.42);
-            g.addColorStop(0, '#8a74c4');
-            g.addColorStop(0.45, '#6a58aa');
-            g.addColorStop(1, '#40397f');
-            ctx.fillStyle = g;
+            ctx.fillStyle = '#4e4490';
             ctx.fillRect(ox - HALF, oy - HALF, CELL, CELL);
           }
         }
       }
-      // PASS 2b: cień spodu wysp na chmurach (wyspy „unoszą się”)
-      ctx.fillStyle = 'rgba(36, 22, 80, 0.30)';
+      // PASS 2b: cień spodu wysp
+      ctx.fillStyle = 'rgba(28, 18, 66, 0.34)';
       for (let cy = cMinY; cy <= cMaxY; cy++) {
         for (let cx = cMinX; cx <= cMaxX; cx++) {
           ctx.beginPath();
-          ctx.ellipse(cx * CELL + 20, cy * CELL + 38, ISLAND_R + 24, ISLAND_R + 16, 0, 0, TAU);
+          ctx.ellipse(cx * CELL + 20, cy * CELL + 38, ISLAND_R + 26, ISLAND_R + 18, 0, 0, TAU);
           ctx.fill();
         }
       }
@@ -6919,7 +6815,7 @@
           }
         }
       }
-      // PASS 2d: duże chmury dryfujące pod wyspami (parallaksa 0.3) — bez szwów dzięki globalnemu clipowi
+      // PASS 2d: malowane obłoki Studio Ghibli dryfujące pod wyspami (parallaksa 0.3)
       for (let cy = cMinY; cy <= cMaxY; cy++) {
         for (let cx = cMinX; cx <= cMaxX; cx++) {
           const ox = cx * CELL;
@@ -6928,100 +6824,228 @@
             const sxk = k % 2 === 0 ? -1 : 1;
             const syk = k < 2 ? -1 : 1;
             const drift = ((t * 9 + k * 140 + cx * 60) % 260 + 260) % 260 - 130;
-            const clx = ox + sxk * 400 + drift + (camX - ox) * 0.3;
-            const cly = oy + syk * 400 + (camY - oy) * 0.3;
-            drawSoftCloud(ctx, clx, cly, 250, 80, '#efe4ff', 0.34);
-            drawSoftCloud(ctx, clx + 46, cly + 20, 180, 56, '#ffd9ec', 0.24);
+            const clx = ox + sxk * 395 + drift + (camX - ox) * 0.3;
+            const cly = oy + syk * 395 + (camY - oy) * 0.3;
+            drawSoftCloud(ctx, clx, cly, 255, 165, '#efe4ff', 0.52, skyCloudImg, ((cx + cy + k) & 1) === 1);
+            drawSoftCloud(ctx, clx + 74, cly + 32, 175, 115, '#ffd9ec', 0.34, skyCloudImg, ((cx + k) & 1) === 0);
           }
         }
       }
-      // PASS 2e: bliska mgiełka przelatująca szybciej niż kamera (parallaksa -0.15)
+      // PASS 2e: bliższe obłoki przelatujące pod mostami (parallaksa -0.15)
       for (let cy = cMinY; cy <= cMaxY; cy++) {
         for (let cx = cMinX; cx <= cMaxX; cx++) {
           const ox = cx * CELL;
           const oy = cy * CELL;
-          const drift = ((t * 22 + cy * 90 + cx * 37) % 880 + 880) % 880 - 440;
-          drawSoftCloud(ctx, ox + drift - (camX - ox) * 0.15, oy + 400 - (camY - oy) * 0.15, 320, 64, '#ffffff', 0.18);
+          const drift = ((t * 20 + cy * 90 + cx * 37) % 880 + 880) % 880 - 440;
+          drawSoftCloud(ctx, ox + drift - (camX - ox) * 0.15, oy + 405 - (camY - oy) * 0.15, 290, 185, '#ffffff', 0.30, skyCloudImg, (cy & 1) === 1);
         }
       }
       ctx.restore();
 
-      // PASS 3: dekoracje wysp i mosty
+      // PASS 3a: Rzeźbiony marmurowo-złoty gzyms każdej latającej wyspy
       for (let cy = cMinY; cy <= cMaxY; cy++) {
         for (let cx = cMinX; cx <= cMaxX; cx++) {
           const ox = cx * CELL;
           const oy = cy * CELL;
-
-          // Ornate golden marble rim around the circular floating island
           ctx.save();
-          ctx.strokeStyle = 'rgba(255, 224, 138, 0.78)';
-          ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.arc(ox, oy, ISLAND_R + 2, 0, TAU);
+          ctx.strokeStyle = 'rgba(26, 20, 52, 0.62)';
+          ctx.lineWidth = 15;
+          ctx.stroke();
+
           ctx.beginPath();
           ctx.arc(ox, oy, ISLAND_R, 0, TAU);
+          ctx.strokeStyle = '#e5dcc8';
+          ctx.lineWidth = 10;
           ctx.stroke();
 
-          ctx.strokeStyle = 'rgba(255, 246, 214, 0.34)';
-          ctx.lineWidth = 2.5;
           ctx.beginPath();
-          ctx.arc(ox, oy, ISLAND_R - 22, 0, TAU);
+          ctx.arc(ox, oy, ISLAND_R + 4.5, 0, TAU);
+          ctx.strokeStyle = 'rgba(218, 174, 88, 0.85)';
+          ctx.lineWidth = 2.2;
           ctx.stroke();
 
-          // Golden star-compass medallion in island center
-          ctx.strokeStyle = 'rgba(255, 224, 140, 0.28)';
-          ctx.lineWidth = 2.5;
           ctx.beginPath();
-          ctx.arc(ox, oy, 118, 0, TAU);
+          ctx.arc(ox, oy, ISLAND_R - 4.5, 0, TAU);
+          ctx.strokeStyle = 'rgba(232, 192, 108, 0.78)';
+          ctx.lineWidth = 2.0;
           ctx.stroke();
-
-          // Radiant golden starlight bridge decks & seamless side railings
-          const drawStarBridge = (rx, ry, rw, rh, horiz) => {
-            const marblePat = getArchPattern(ctx, 'marble');
-            ctx.fillStyle = 'rgba(30, 20, 60, 0.30)';
-            ctx.fillRect(rx + 10, ry + 12, rw, rh); // cień mostu na chmurach
-            ctx.fillStyle = marblePat || 'rgba(255, 228, 156, 0.22)';
-            ctx.fillRect(rx, ry, rw, rh);
-            if (marblePat) {
-              const mShade = horiz
-                ? ctx.createLinearGradient(0, ry, 0, ry + rh)
-                : ctx.createLinearGradient(rx, 0, rx + rw, 0);
-              mShade.addColorStop(0, 'rgba(120, 90, 40, 0.30)');
-              mShade.addColorStop(0.5, 'rgba(255, 248, 220, 0.10)');
-              mShade.addColorStop(1, 'rgba(120, 90, 40, 0.30)');
-              ctx.fillStyle = mShade;
-              ctx.fillRect(rx, ry, rw, rh);
-            }
-            // Złote słupki balustrady
-            ctx.fillStyle = 'rgba(255, 214, 110, 0.95)';
-            if (horiz) {
-              for (let px2 = rx + 10; px2 < rx + rw - 4; px2 += 28) {
-                ctx.beginPath(); ctx.arc(px2, ry + 2, 4, 0, TAU); ctx.arc(px2, ry + rh - 2, 4, 0, TAU); ctx.fill();
-              }
-            } else {
-              for (let py2 = ry + 10; py2 < ry + rh - 4; py2 += 28) {
-                ctx.beginPath(); ctx.arc(rx + 2, py2, 4, 0, TAU); ctx.arc(rx + rw - 2, py2, 4, 0, TAU); ctx.fill();
-              }
-            }
-            ctx.strokeStyle = 'rgba(255, 222, 130, 0.88)';
-            ctx.lineWidth = 4;
-            ctx.beginPath();
-            if (horiz) {
-              ctx.moveTo(rx, ry + 2); ctx.lineTo(rx + rw, ry + 2);
-              ctx.moveTo(rx, ry + rh - 2); ctx.lineTo(rx + rw, ry + rh - 2);
-            } else {
-              ctx.moveTo(rx + 2, ry); ctx.lineTo(rx + 2, ry + rh);
-              ctx.moveTo(rx + rw - 2, ry); ctx.lineTo(rx + rw - 2, ry + rh);
-            }
-            ctx.stroke();
-          };
-          drawStarBridge(ox - BR, oy - HALF, BR * 2, HALF - ISLAND_R + 12, false);
-          drawStarBridge(ox - BR, oy + ISLAND_R - 12, BR * 2, HALF - ISLAND_R + 12, false);
-          drawStarBridge(ox - HALF, oy - BR, HALF - ISLAND_R + 12, BR * 2, true);
-          drawStarBridge(ox + ISLAND_R - 12, oy - BR, HALF - ISLAND_R + 12, BR * 2, true);
           ctx.restore();
+        }
+      }
+
+      // PASS 3b: Pełne ręcznie malowane marmurowo-złote mosty gwiazd
+      const drawFullSkyBridge = (bx, by, horiz) => {
+        const bw = 204;
+        const bh = 344;
+        ctx.save();
+        ctx.translate(bx, by);
+        if (horiz) ctx.rotate(Math.PI * 0.5);
+        ctx.fillStyle = 'rgba(24, 16, 54, 0.34)';
+        drawRoundedRectPath(ctx, -bw * 0.42 + 10, -112 + 12, bw * 0.84, 224, 16);
+        ctx.fill();
+        if (isImageReady(skyBridgeImg)) {
+          ctx.drawImage(skyBridgeImg, -bw * 0.5, -bh * 0.5, bw, bh);
+        } else {
+          ctx.fillStyle = '#efe6d2';
+          drawRoundedRectPath(ctx, -BR, -124, BR * 2, 248, 14);
+          ctx.fill();
+        }
+        for (const [gx, gy] of [[-70, -144], [70, -144], [-70, 144], [70, 144]]) {
+          drawSoftGlow(ctx, gx, gy, 32, '#ffe494', 0.42, 'lighter');
+        }
+        ctx.restore();
+      };
+
+      for (let cy = cMinY; cy <= cMaxY; cy++) {
+        for (let cx = cMinX; cx <= cMaxX; cx++) {
+          const ox = cx * CELL;
+          const oy = cy * CELL;
+          drawFullSkyBridge(ox, oy + HALF, false);
+          drawFullSkyBridge(ox + HALF, oy, true);
         }
       }
     }
 
+    ctx.restore();
+  }
+
+  // 3/4 Y-sorted Biome Architecture (Autumn mossy ruin boulder walls & glowing lantern gateway pillars!)
+  function collectBiomeYItems(biomeStyle, camX, camY, viewW, viewH, assets, ySorted, lights) {
+    const biome = normalizeBiome(biomeStyle);
+    if (biome !== 'autumn' || !Array.isArray(ySorted)) return;
+    const A = assets || {};
+    const wallH = A.arch_wall_autumn_h;
+    const wallV = A.arch_wall_autumn_v;
+    const pillar = A.arch_pillar_autumn;
+
+    const CELL = 860;
+    const HALF = 430;
+    const left = camX - viewW * 0.5 - 260;
+    const right = camX + viewW * 0.5 + 260;
+    const top = camY - viewH * 0.5 - 260;
+    const bottom = camY + viewH * 0.5 + 260;
+
+    const cMinX = Math.floor((left + HALF) / CELL) - 1;
+    const cMaxX = Math.ceil((right + HALF) / CELL);
+    const cMinY = Math.floor((top + HALF) / CELL) - 1;
+    const cMaxY = Math.ceil((bottom + HALF) / CELL);
+
+    for (let cy = cMinY; cy <= cMaxY; cy++) {
+      const oy = cy * CELL;
+      const wy = oy + HALF;
+
+      for (let cx = cMinX; cx <= cMaxX; cx++) {
+        const ox = cx * CELL;
+        const wx = ox + HALF;
+
+        // 1. Poziome odcinki omszałego muru wzdłuż y = wy (po obu stronach bramy N/S w ox)
+        ySorted.push({
+          kind: 'arch', sub: 'wall_h', img: wallH,
+          x: ox - 270, y: wy + 52, w: 336, h: 164, flipX: false, sortY: wy + 48
+        });
+        ySorted.push({
+          kind: 'arch', sub: 'wall_h', img: wallH,
+          x: ox + 270, y: wy + 52, w: 336, h: 164, flipX: true, sortY: wy + 48
+        });
+
+        // Dwa filary z latarnią przy bramie N/S (ox ± 128, wy — poza światłem przejścia [-104..+104])
+        for (const sg of [-1, 1]) {
+          const px = ox + sg * 128;
+          ySorted.push({
+            kind: 'arch', sub: 'pillar', img: pillar,
+            x: px, y: wy + 52, w: 82, h: 166, flipX: sg > 0, sortY: wy + 53
+          });
+          if (Array.isArray(lights) && Math.abs(px - camX) < viewW * 0.65 && Math.abs(wy - camY) < viewH * 0.65) {
+            lights.push({ x: px, y: wy - 92, r: 155, color: '#ffb84d', intensity: 0.86 });
+          }
+        }
+
+        // 2. Pionowe odcinki omszałego muru wzdłuż x = wx (powyżej i poniżej bramy E/W w oy)
+        ySorted.push({
+          kind: 'arch', sub: 'wall_v', img: wallV,
+          x: wx, y: oy - 266, w: 146, h: 342, flipX: ((cx + cy) & 1) === 1, sortY: oy - 96
+        });
+        ySorted.push({
+          kind: 'arch', sub: 'wall_v', img: wallV,
+          x: wx, y: oy + 266, w: 146, h: 342, flipX: ((cx + cy) & 1) === 0, sortY: oy + 422
+        });
+
+        // Dwa filary z latarnią przy bramie E/W (wx, oy ± 114)
+        ySorted.push({
+          kind: 'arch', sub: 'pillar', img: pillar,
+          x: wx, y: oy - 96, w: 82, h: 166, flipX: false, sortY: oy - 94
+        });
+        ySorted.push({
+          kind: 'arch', sub: 'pillar', img: pillar,
+          x: wx, y: oy + 134, w: 82, h: 166, flipX: true, sortY: oy + 132
+        });
+        if (Array.isArray(lights) && Math.abs(wx - camX) < viewW * 0.65) {
+          if (Math.abs(oy - 114 - camY) < viewH * 0.65) {
+            lights.push({ x: wx, y: oy - 238, r: 155, color: '#ffb84d', intensity: 0.86 });
+          }
+          if (Math.abs(oy + 114 - camY) < viewH * 0.65) {
+            lights.push({ x: wx, y: oy - 8, r: 155, color: '#ffb84d', intensity: 0.86 });
+          }
+        }
+
+        // 3. Narożny omszały filar z latarnią spinający skrzyżowanie 4 murów (wx, wy)
+        ySorted.push({
+          kind: 'arch', sub: 'pillar', img: pillar,
+          x: wx, y: wy + 54, w: 90, h: 182, flipX: (cx & 1) === 1, sortY: wy + 55
+        });
+      }
+    }
+  }
+
+  function drawBiomeYItem(ctx, item) {
+    if (!item) return;
+    const { sub, img, x, y, w, h, flipX } = item;
+    ctx.save();
+    if (sub === 'wall_h') {
+      ctx.fillStyle = 'rgba(18, 10, 4, 0.30)';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 14, w * 0.48, 28, 0, 0, TAU);
+      ctx.fill();
+      if (isImageReady(img)) {
+        ctx.translate(x, y);
+        if (flipX) ctx.scale(-1, 1);
+        ctx.drawImage(img, -w * 0.5, -h, w, h);
+      } else {
+        ctx.fillStyle = '#6c5a49';
+        ctx.fillRect(x - w * 0.5, y - 96, w, 96);
+      }
+    } else if (sub === 'wall_v') {
+      ctx.fillStyle = 'rgba(18, 10, 4, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(x + 4, y, w * 0.38, h * 0.47, 0, 0, TAU);
+      ctx.fill();
+      if (isImageReady(img)) {
+        ctx.translate(x, y);
+        if (flipX) ctx.scale(-1, 1);
+        ctx.drawImage(img, -w * 0.5, -h * 0.5, w, h);
+      } else {
+        ctx.fillStyle = '#6c5a49';
+        ctx.fillRect(x - 48, y - h * 0.5, 96, h);
+      }
+    } else if (sub === 'pillar') {
+      ctx.fillStyle = 'rgba(16, 8, 4, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 8, w * 0.44, 18, 0, 0, TAU);
+      ctx.fill();
+      if (isImageReady(img)) {
+        ctx.translate(x, y);
+        if (flipX) ctx.scale(-1, 1);
+        ctx.drawImage(img, -w * 0.5, -h, w, h);
+        drawSoftGlow(ctx, 0, -h * 0.84, 34, '#ffca68', 0.38, 'lighter');
+      } else {
+        ctx.fillStyle = '#5c4b3c';
+        ctx.beginPath();
+        ctx.arc(x, y - 24, 24, 0, TAU);
+        ctx.fill();
+      }
+    }
     ctx.restore();
   }
 
@@ -7140,6 +7164,8 @@
     drawMeadow,
     evalBiomeArchitecture,
     drawBiomeArchitecture,
+    collectBiomeYItems,
+    drawBiomeYItem,
     drawSpriteEntity,
     drawProp,
     drawSpellFirefly,

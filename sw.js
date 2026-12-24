@@ -1,6 +1,6 @@
 /* Lisek i Zaczarowana Polana — Kroniki | PWA Service Worker */
 /* Aby wysłać aktualizację graczom, podbij APP_VERSION poniżej (np. '1.2.1') i wgraj pliki na serwer! */
-const APP_VERSION = '3.2.0';
+const APP_VERSION = '3.3.0';
 const CACHE_NAME = 'lisek-kroniki-v' + APP_VERSION;
 
 const PRECACHE_URLS = [
@@ -15,6 +15,20 @@ const PRECACHE_URLS = [
   "./lisek_audio.js",
   "./lisek_vfx.js",
   "./lisek_game.js",
+  "./assets/arch_abyss_frost.jpg",
+  "./assets/arch_bank_frost.webp",
+  "./assets/arch_bank_meadow.webp",
+  "./assets/arch_bridge_crystal.webp",
+  "./assets/arch_bridge_frost.webp",
+  "./assets/arch_bridge_meadow.webp",
+  "./assets/arch_bridge_sky.webp",
+  "./assets/arch_cloud_sky.webp",
+  "./assets/arch_pillar_autumn.webp",
+  "./assets/arch_plaza_autumn.webp",
+  "./assets/arch_stepping_autumn.webp",
+  "./assets/arch_wall_autumn_h.webp",
+  "./assets/arch_wall_autumn_v.webp",
+  "./assets/arch_water_meadow.jpg",
   "./assets/bg_autumn.jpg",
   "./assets/bg_crystal.jpg",
   "./assets/bg_frost.jpg",

@@ -148,7 +148,23 @@
     boss_mushroom_king_anim: 'assets/boss_mushroom_king_anim.webp',
     boss_autumn_ent_anim: 'assets/boss_autumn_ent_anim.webp',
     boss_aurora_queen_anim: 'assets/boss_aurora_queen_anim.webp',
-    boss_astral_phoenix_anim: 'assets/boss_astral_phoenix_anim.webp'
+    boss_astral_phoenix_anim: 'assets/boss_astral_phoenix_anim.webp',
+
+    // 12 ręcznie malowanych elementów architektury biomów (mosty, omszałe ruiny, brzegi, chmury)
+    arch_bridge_meadow: 'assets/arch_bridge_meadow.webp',
+    arch_bridge_frost: 'assets/arch_bridge_frost.webp',
+    arch_bridge_crystal: 'assets/arch_bridge_crystal.webp',
+    arch_bridge_sky: 'assets/arch_bridge_sky.webp',
+    arch_wall_autumn_h: 'assets/arch_wall_autumn_h.webp',
+    arch_wall_autumn_v: 'assets/arch_wall_autumn_v.webp',
+    arch_pillar_autumn: 'assets/arch_pillar_autumn.webp',
+    arch_plaza_autumn: 'assets/arch_plaza_autumn.webp',
+    arch_bank_meadow: 'assets/arch_bank_meadow.webp',
+    arch_stepping_autumn: 'assets/arch_stepping_autumn.webp',
+    arch_bank_frost: 'assets/arch_bank_frost.webp',
+    arch_cloud_sky: 'assets/arch_cloud_sky.webp',
+    arch_water_meadow: 'assets/arch_water_meadow.jpg',
+    arch_abyss_frost: 'assets/arch_abyss_frost.jpg'
   };
 
   /* ==========================================================================

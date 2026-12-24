@@ -6823,7 +6823,7 @@
 
       // 1B. Unikalna architektura biomu (rzeka & mostki, ruiny & bramy, sale jaskiń, tarasy lodowca, latające wyspy!)
       if (typeof vfx.drawBiomeArchitecture === 'function') {
-        vfx.drawBiomeArchitecture(ctx, biome, camX, camY, W, H, this.time);
+        vfx.drawBiomeArchitecture(ctx, biome, camX, camY, W, H, this.time, this.assets);
       }
 
       // 2. Stawy / oczka wodne (płaskie elementy podłoża) + świetliste kręgi na wodzie!
@@ -6963,12 +6963,17 @@
         }
       }
       ySorted.push({ kind: 'player', sortY: pl.y });
+      if (typeof vfx.collectBiomeYItems === 'function') {
+        vfx.collectBiomeYItems(biome, camX, camY, W, H, this.assets, ySorted, lights, this.time);
+      }
 
       ySorted.sort((a, b) => a.sortY - b.sortY);
 
       for (let i = 0; i < ySorted.length; i++) {
         const item = ySorted[i];
-        if (item.kind === 'prop') {
+        if (item.kind === 'arch' && typeof vfx.drawBiomeYItem === 'function') {
+          vfx.drawBiomeYItem(ctx, item);
+        } else if (item.kind === 'prop') {
           const pr = item.prop;
           if (TALL_TREE_TYPES.has(pr.type)) {
             const s = pr.scale || 1;
