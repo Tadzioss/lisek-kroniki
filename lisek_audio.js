@@ -1822,6 +1822,7 @@
       const ctx = this._ensureSfx();
       if (!ctx) return;
       if (!this._canPlay('level_up', 220)) return;
+      this.duckMusic(1.0, 0.34);
 
       const t = ctx.currentTime;
       // D major 9th uplifting harp flourish
@@ -1842,6 +1843,7 @@
       const ctx = this._ensureSfx();
       if (!ctx) return;
       if (!this._canPlay('evolution', 350)) return;
+      this.duckMusic(1.8, 0.18);
 
       const t = ctx.currentTime;
 
@@ -2688,6 +2690,7 @@
 
       const rawTier = Number(tier);
       const level = !Number.isFinite(rawTier) ? 1 : rawTier >= 5 ? 5 : rawTier >= 3 ? 3 : 1;
+      this.duckMusic(level >= 5 ? 2.1 : level >= 3 ? 1.5 : 1.1, level >= 5 ? 0.16 : 0.26);
       const t = ctx.currentTime;
 
       // Cozy wooden chest latch pop shared across tiers
@@ -3040,8 +3043,46 @@
 
     // Helpful extras
     heal: () => instance.heal(),
-    magnet: () => instance.magnet()
+    magnet: () => instance.magnet(),
+    duckMusic: (durationSec = 1.3, depth = 0.24) => instance.duckMusic(durationSec, depth),
+    footstep: (biomeStyle = 'meadow') => instance.footstep(biomeStyle)
   };
+
+  // v1.3.0 polish methods attached cleanly onto instance prototype
+  Object.assign(Object.getPrototypeOf(instance), {
+    duckMusic(durationSec = 1.3, depth = 0.24) {
+      if (!this.ctx || !this.musicBus || this.musicMuted) return;
+      const t = this.ctx.currentTime;
+      const dur = Math.max(0.25, Math.min(4.0, Number(durationSec) || 1.3));
+      const d = Math.max(0.08, Math.min(0.85, Number(depth) || 0.24));
+      try {
+        this.musicBus.gain.cancelScheduledValues(t);
+        this.musicBus.gain.setTargetAtTime(MUSIC_TARGET_GAIN * d, t, 0.06);
+        this.musicBus.gain.setTargetAtTime(MUSIC_TARGET_GAIN, t + dur, 0.28);
+      } catch (_) {}
+    },
+    footstep(biomeStyle = 'meadow') {
+      const ctx = this._ensureSfx();
+      if (!ctx) return;
+      if (!this._canPlay('footstep', 190)) return;
+      const t = ctx.currentTime;
+      const jitter = 0.9 + Math.random() * 0.22;
+      if (biomeStyle === 'autumn') {
+        // Crisp dry autumn leaf rustle
+        this._playNoise({ startTime: t, dur: 0.055, vol: 0.022, attack: 0.005, filterType: 'bandpass', freqStart: 2200 * jitter, freqEnd: 1400 * jitter, q: 1.6 });
+      } else if (biomeStyle === 'crystal') {
+        // Gentle stone-crystal tap
+        this._playTone({ freq: 520 * jitter, freqEnd: 340 * jitter, dur: 0.04, type: 'triangle', vol: 0.015, attack: 0.003, time: t });
+        this._playNoise({ startTime: t, dur: 0.032, vol: 0.012, attack: 0.003, filterType: 'highpass', freqStart: 1800, freqEnd: 2400, q: 1.0 });
+      } else if (biomeStyle === 'frost') {
+        // Soft powdery snow crunch
+        this._playNoise({ startTime: t, dur: 0.068, vol: 0.024, attack: 0.008, filterType: 'bandpass', freqStart: 1650 * jitter, freqEnd: 950 * jitter, q: 1.1 });
+      } else {
+        // Soft dewy grass brush
+        this._playNoise({ startTime: t, dur: 0.045, vol: 0.016, attack: 0.006, filterType: 'bandpass', freqStart: 1400 * jitter, freqEnd: 900 * jitter, q: 1.2 });
+      }
+    }
+  });
 
   if (typeof window !== 'undefined') {
     window.LisekAudio = LisekAudio;

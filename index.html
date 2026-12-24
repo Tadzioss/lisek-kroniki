@@ -4954,9 +4954,9 @@
 
   function renderModes() {
     const modeUI = {
-      quick:   { icon: '⚡', label: 'Szybka (6 min)',     note: 'Szybkie tempo • 1 Mini-Boss' },
-      classic: { icon: '🌿', label: 'Klasyczna (12 min)', note: 'Zbalansowana • Ewolucje' },
-      epic:    { icon: '👑', label: 'Epicka (18 min)',    note: '2 Mini-Bossy • Wielkie fale' }
+      quick:   { icon: '⚡', label: 'Szybka (6 min)',     note: '1 Mini-Boss' },
+      classic: { icon: '🌿', label: 'Klasyczna (12 min)', note: 'Pełne ewolucje' },
+      epic:    { icon: '👑', label: 'Epicka (18 min)',    note: '2 Mini-Bossy' }
     };
     el.modesBar.innerHTML = Data.SESSION_MODES.map((m) => {
       const cfg = modeUI[m.id] || { icon: m.icon, label: m.name + ' (' + m.badge + ')', note: m.description };
@@ -6296,7 +6296,21 @@
     const baseEarned = Math.floor(Number(summary.stardustEarned ?? metaRes.stardustEarned ?? 0) || 0);
     const totalDisplayed = baseEarned + dailyBonus;
     const vaultTotal = Store ? Store.getState().stardust : (metaRes.totalStardust || 0);
-    el.summaryDustTotal.textContent = '+' + formatNumber(totalDisplayed) + ' ✨';
+    (function animateDustCountUp(targetVal) {
+      if (targetVal <= 0) {
+        el.summaryDustTotal.textContent = '+0 ✨';
+        return;
+      }
+      const startTs = performance.now();
+      const dur = 750;
+      function tick(now) {
+        const p = Math.min(1, (now - startTs) / dur);
+        const eased = 1 - Math.pow(1 - p, 3);
+        el.summaryDustTotal.textContent = '+' + formatNumber(Math.round(targetVal * eased)) + ' ✨';
+        if (p < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })(totalDisplayed);
     el.summaryVaultDust.textContent = formatNumber(vaultTotal);
 
     const bonuses = Store ? Store.getMetaBonuses() : { stardustMult: 1 };
@@ -7005,7 +7019,7 @@
 <script>
 (function(){
   'use strict';
-  var APP_VERSION = '1.2.0';
+  var APP_VERSION = '1.3.0';
   window.__LISEK_APP_VERSION__ = APP_VERSION;
 
   var versionBadge = document.getElementById('pwaVersionBadge');

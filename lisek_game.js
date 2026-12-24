@@ -2407,8 +2407,9 @@
         }
       }
 
-      // Ślady łapek Liska co ~28 px podczas biegu (max 45, czas życia 2.6s)
+      // Ślady łapek Liska + ciche kroki i mikro-efekty podłoża (liście / śnieg / para oddechu)
       if (!this.headless) {
+        const biome = r.stage ? r.stage.biomeStyle : 'meadow';
         const moved = Math.hypot(pl.x - prevX, pl.y - prevY);
         if (moved > 0.5) {
           pl.pawDistAccum += moved;
@@ -2423,6 +2424,48 @@
               maxLife: 2.6
             });
             if (r.pawprints.length > 45) r.pawprints.shift();
+            if (this.audio && typeof this.audio.footstep === 'function') {
+              this.audio.footstep(biome);
+            }
+            // Subtelne podrywane drobinki spod łapek (liście jesieni / puch śniegu / kryształowy pyłek / rosa)
+            if (r.particles.length < 180) {
+              const kickColor = biome === 'autumn'
+                ? (Math.random() < 0.5 ? '#ff9d3b' : '#e04f26')
+                : biome === 'frost'
+                  ? '#dff4ff'
+                  : biome === 'crystal'
+                    ? '#72f0eb'
+                    : '#c8f59c';
+              r.particles.push({
+                x: pl.x - Math.cos(moveAng) * 10 + randRange(-6, 6),
+                y: pl.y + 6 + randRange(-3, 3),
+                vx: -Math.cos(moveAng) * randRange(16, 42) + randRange(-14, 14),
+                vy: -randRange(14, 34),
+                size: biome === 'autumn' ? randRange(2.4, 3.8) : randRange(1.6, 2.8),
+                color: kickColor,
+                life: 0.42,
+                maxLife: 0.42
+              });
+            }
+          }
+        }
+        // Chmurka pary oddechu na Gwiezdnym Szczycie (mróz)
+        if (biome === 'frost') {
+          pl._breathTimer = (pl._breathTimer || 0) - dt;
+          if (pl._breathTimer <= 0) {
+            pl._breathTimer = 1.65 + Math.random() * 0.7;
+            if (r.particles.length < 180) {
+              r.particles.push({
+                x: pl.x + pl.facing * 14,
+                y: pl.y - 20,
+                vx: pl.facing * 16 + randRange(-5, 5),
+                vy: -14 - Math.random() * 8,
+                size: 4.2,
+                color: 'rgba(230, 246, 255, 0.55)',
+                life: 0.75,
+                maxLife: 0.75
+              });
+            }
           }
         }
         for (let i = r.pawprints.length - 1; i >= 0; i--) {
@@ -4700,6 +4743,27 @@
 
     _spawnPickup(type, x, y, value, tier) {
       const r = this.run;
+      // Inteligentne łączenie bliskich kryształków XP (płynne 60 FPS na telefonie i czystsza plansza!)
+      if (type === 'xp' && r.pickups.length >= 42) {
+        let best = null;
+        let bestD2 = 165 * 165;
+        for (let i = r.pickups.length - 1; i >= 0; i--) {
+          const pk = r.pickups[i];
+          if (pk.type !== 'xp' || pk.magnetized) continue;
+          const d2 = distSq(pk.x, pk.y, x, y);
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            best = pk;
+            if (d2 < 40 * 40) break;
+          }
+        }
+        if (best) {
+          best.value += value;
+          best.tier = best.value >= 12 ? 2 : best.value >= 4 ? 1 : 0;
+          best.life = Math.max(best.life, 60);
+          return;
+        }
+      }
       if (r.pickups.length >= MAX_PICKUPS) {
         // Połącz najstarszy XP zamiast porzucać wartość
         if (type === 'xp') {
@@ -5835,8 +5899,36 @@
     _renderPlayer(ctx, vfx) {
       const r = this.run;
       const pl = r.player;
-      const img = this.assets[r.fox.asset];
+      const moving = Math.hypot(pl.vx, pl.vy) > 15;
+      const baseImg = this.assets[r.fox.asset];
+      let img = baseImg;
+      if (moving || pl.dashTimer > 0) {
+        // Prawdziwa 4-taktowa animacja klatkowa biegu: run1 -> idle -> run2 -> idle
+        const stepIdx = Math.floor(pl.walkPhase * 1.15) & 3;
+        const runKey = stepIdx === 0 ? `${r.fox.asset}_run1` : stepIdx === 2 ? `${r.fox.asset}_run2` : r.fox.asset;
+        if (this.assets[runKey] && this.assets[runKey].complete && this.assets[runKey].naturalWidth > 0) {
+          img = this.assets[runKey];
+        }
+      }
       const sz = fitSpriteSize(img, 76);
+
+      // Subtelny złoty wskaźnik kierunku (pomaga celować Sierpami i Bumerangiem)
+      const aimAng = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
+      ctx.save();
+      ctx.translate(pl.x + Math.cos(aimAng) * 34, pl.y + 4 + Math.sin(aimAng) * 24);
+      ctx.rotate(aimAng);
+      ctx.fillStyle = 'rgba(255, 232, 148, 0.55)';
+      ctx.strokeStyle = 'rgba(20, 14, 6, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(6, 0);
+      ctx.lineTo(-3, -4.5);
+      ctx.lineTo(-1, 0);
+      ctx.lineTo(-3, 4.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
 
       // Powidoki Magicznego Susu
       for (let i = 0; i < pl.afterimages.length; i++) {
@@ -5851,22 +5943,21 @@
         });
       }
 
-      const moving = Math.hypot(pl.vx, pl.vy) > 15;
-      const hopY = moving ? Math.abs(Math.sin(pl.walkPhase)) * 7.5 : Math.sin(this.time * 3.0) * 1.5;
-      const sq = moving ? 1 + Math.sin(pl.walkPhase * 2) * 0.045 : 1 + Math.sin(this.time * 3.0) * 0.02;
+      const hopY = moving ? Math.abs(Math.sin(pl.walkPhase)) * 6.5 : Math.sin(this.time * 3.0) * 1.5;
+      const sq = moving ? 1 + Math.sin(pl.walkPhase * 2) * 0.038 : 1 + Math.sin(this.time * 3.0) * 0.02;
       const invulnBlink = pl.invulnTimer > 0 && pl.dashTimer <= 0 && !(r.ult && r.ult.active && r.fox.id === 'moon') && Math.floor(this.time * 16) % 2 === 0;
 
       vfx.drawSpriteEntity(ctx, img, pl.x, pl.y, sz.w, sz.h, {
         facing: pl.facing,
         hopY,
-        scaleX: pl.dashTimer > 0 ? 1.16 : sq,
-        scaleY: pl.dashTimer > 0 ? 0.88 : (2 - sq),
-        tilt: moving ? pl.facing * Math.sin(pl.walkPhase) * 0.06 : 0,
+        scaleX: pl.dashTimer > 0 ? 1.15 : sq,
+        scaleY: pl.dashTimer > 0 ? 0.89 : (2 - sq),
+        tilt: moving ? pl.facing * Math.sin(pl.walkPhase) * 0.045 : 0,
         flash: pl.hitFlash,
-        shadowRadius: 25,
-        shadowAlpha: 0.36,
+        shadowRadius: 26,
+        shadowAlpha: 0.42,
         glowColor: r.fox.palette.lightColor,
-        glowRadius: r.ult && r.ult.active ? 54 : 38,
+        glowRadius: r.ult && r.ult.active ? 54 : 36,
         alpha: invulnBlink ? 0.62 : (r.ult && r.ult.active && r.fox.id === 'moon' ? 0.82 : 1),
         time: this.time
       });
@@ -5901,7 +5992,19 @@
     }
 
     _renderEnemy(ctx, vfx, e) {
-      const img = this.assets[e.def.asset];
+      let img = this.assets[e.def.asset];
+      const hasBossWingFrames = e.id === 'moon_owl' || e.id === 'crystal_dragon';
+      if (hasBossWingFrames) {
+        const flapWave = Math.sin(e.animPhase * 1.15);
+        const frameKey = flapWave > 0.34
+          ? `${e.def.asset}_up`
+          : flapWave < -0.34
+            ? `${e.def.asset}_down`
+            : e.def.asset;
+        if (this.assets[frameKey] && this.assets[frameKey].complete && this.assets[frameKey].naturalWidth > 0) {
+          img = this.assets[frameKey];
+        }
+      }
       const sz = fitSpriteSize(img, e.spriteSize);
       const wingIds = e.id === 'moth' || e.id === 'bat' || e.id === 'lantern' ||
                       e.id === 'moon_owl' || e.id === 'crystal_dragon' || e.id === 'aurora_queen';
@@ -5917,12 +6020,17 @@
         : Math.sin(e.animPhase) * 0.05;
 
       if (e.isElite) {
+        const pulse = 1 + 0.07 * Math.sin(this.time * 6.5);
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.strokeStyle = 'rgba(255, 198, 72, 0.72)';
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = 'rgba(26, 8, 12, 0.72)';
+        ctx.lineWidth = 5.2;
         ctx.beginPath();
-        ctx.ellipse(e.x, e.y + 4, e.radius * 1.15, e.radius * 0.55, 0, 0, TAU);
+        ctx.ellipse(e.x, e.y + 4, e.radius * 1.24 * pulse, e.radius * 0.60 * pulse, 0, 0, TAU);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffcf54';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(e.x, e.y + 4, e.radius * 1.24 * pulse, e.radius * 0.60 * pulse, 0, 0, TAU);
         ctx.stroke();
         ctx.restore();
       }
@@ -5932,8 +6040,8 @@
         hopY,
         tilt,
         flash: e.hitFlash,
-        shadowRadius: e.isBoss ? 48 : Math.max(16, e.radius * 1.05),
-        shadowAlpha: 0.34,
+        shadowRadius: e.isBoss ? 50 : Math.max(17, e.radius * 1.12),
+        shadowAlpha: 0.42,
         glowColor: e.freezeTimer > 0
           ? '#8ce8ff'
           : e.burnTimer > 0
@@ -5942,7 +6050,7 @@
               ? '#ffbe42'
               : (e.isBoss || e.id === 'scarab' || e.id === 'lantern') ? e.def.color : null,
         glowRadius: e.isBoss ? 72 : e.isElite ? 48 : (e.freezeTimer > 0 || e.burnTimer > 0 ? 36 : 32),
-        wingFlap: wingIds ? (e.id === 'bat' ? 1.25 : 0.88) : 0,
+        wingFlap: hasBossWingFrames ? 0.25 : (wingIds ? (e.id === 'bat' ? 1.25 : 0.88) : 0),
         time: this.time + e.animPhase * 0.2
       });
 

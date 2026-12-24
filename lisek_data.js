@@ -77,7 +77,25 @@
 
     // 2 specjalne obiekty spotkań: Borsuk-Alchemik i Ołtarz Paktu (2)
     npc_badger_merchant: 'assets/npc_badger_merchant.png',
-    prop_pact_altar: 'assets/prop_pact_altar.png'
+    prop_pact_altar: 'assets/prop_pact_altar.png',
+
+    // 16 klatek animacji biegu Lisków (12) i machania skrzydeł Bossów (4)
+    hero_star_run1: 'assets/hero_star_run1.png',
+    hero_star_run2: 'assets/hero_star_run2.png',
+    hero_autumn_run1: 'assets/hero_autumn_run1.png',
+    hero_autumn_run2: 'assets/hero_autumn_run2.png',
+    hero_frost_run1: 'assets/hero_frost_run1.png',
+    hero_frost_run2: 'assets/hero_frost_run2.png',
+    hero_flame_run1: 'assets/hero_flame_run1.png',
+    hero_flame_run2: 'assets/hero_flame_run2.png',
+    hero_moon_run1: 'assets/hero_moon_run1.png',
+    hero_moon_run2: 'assets/hero_moon_run2.png',
+    hero_royal_run1: 'assets/hero_royal_run1.png',
+    hero_royal_run2: 'assets/hero_royal_run2.png',
+    boss_moon_owl_up: 'assets/boss_moon_owl_up.png',
+    boss_moon_owl_down: 'assets/boss_moon_owl_down.png',
+    boss_crystal_dragon_up: 'assets/boss_crystal_dragon_up.png',
+    boss_crystal_dragon_down: 'assets/boss_crystal_dragon_down.png'
   };
 
   /* ==========================================================================
@@ -259,11 +277,11 @@
       perkDesc: 'Każdy Magiczny Sus pozostawia w miejscu startu lśniącego klona, który po chwili wybucha falą gwiezdnej energii.',
       lore: 'Mówią, że narodził się z odbicia pełni w leśnym stawie. Potrafi być w dwóch miejscach naraz przez mgnienie oka.',
       bonuses: {
-        maxHpBonus: 12,
-        speedMult: 1.07,
-        dmgMult: 1.10,
-        dashCdMult: 0.85,
-        critBonus: 0.08,
+        maxHpBonus: 22,
+        speedMult: 1.08,
+        dmgMult: 1.12,
+        dashCdMult: 0.82,
+        critBonus: 0.10,
         luckBonus: 0.0,
         stardustMult: 1.0,
         extraRerolls: 0,
@@ -271,9 +289,9 @@
         slowOnHit: false,
         critBurn: false,
         dashStarClone: true,
-        cloneDamage: 72,
-        cloneRadius: 128,
-        cloneDelay: 0.72
+        cloneDamage: 92,
+        cloneRadius: 145,
+        cloneDelay: 0.65
       },
       palette: {
         fur: '#8c94db',
@@ -693,11 +711,11 @@
         '4 wielkie lampiony tworzące płonące morze żaru z wybuchem przy uderzeniu!'
       ],
       stats: [
-        { count: 1, impactDamage: 22, tickDamage: 11, cooldown: 2.35, poolRadius: 68, poolDuration: 3.0 },
-        { count: 2, impactDamage: 27, tickDamage: 14, cooldown: 2.2, poolRadius: 74, poolDuration: 3.2 },
-        { count: 2, impactDamage: 34, tickDamage: 18, cooldown: 2.05, poolRadius: 90, poolDuration: 4.0 },
-        { count: 3, impactDamage: 42, tickDamage: 23, cooldown: 1.85, poolRadius: 98, poolDuration: 4.2 },
-        { count: 4, impactDamage: 56, tickDamage: 30, cooldown: 1.68, poolRadius: 112, poolDuration: 4.8 }
+        { count: 1, impactDamage: 19, tickDamage: 9, cooldown: 2.45, poolRadius: 64, poolDuration: 2.8 },
+        { count: 2, impactDamage: 24, tickDamage: 12, cooldown: 2.28, poolRadius: 72, poolDuration: 3.1 },
+        { count: 2, impactDamage: 31, tickDamage: 16, cooldown: 2.12, poolRadius: 86, poolDuration: 3.8 },
+        { count: 3, impactDamage: 39, tickDamage: 21, cooldown: 1.92, poolRadius: 96, poolDuration: 4.1 },
+        { count: 4, impactDamage: 52, tickDamage: 27, cooldown: 1.74, poolRadius: 108, poolDuration: 4.6 }
       ]
     },
 
@@ -713,18 +731,18 @@
       evolutionId: null,
       shortDesc: 'Tnie wrogów przed i za Liskiem lśniącymi półksiężycami o wysokiej szansie kryta.',
       levelDescs: [
-        'Wystrzeliwuje srebrny półksiężyc przeszywający wrogów przed liskiem (+10% kryt).',
+        'Wystrzeliwuje srebrny półksiężyc przeszywający wrogów przed liskiem (+12% kryt).',
         'Tnie jednocześnie przed i za liskiem (+25% obrażeń).',
         'Szersze ostrza księżyca, większa przebijalność i szybsze cięcia.',
         'Wypuszcza po 2 sierpne fale w każdą stronę (+28% obrażeń).',
-        'Księżycowe zaćmienie: potężna seria 6 wielkich sierpów o +25% szansie na kryt!'
+        'Księżycowe zaćmienie: potężna seria 6 wielkich sierpów o +28% szansie na kryt!'
       ],
       stats: [
-        { count: 1, bidirectional: false, damage: 21, cooldown: 1.55, speed: 520, radius: 34, critBonus: 0.10 },
-        { count: 2, bidirectional: true, damage: 26, cooldown: 1.46, speed: 545, radius: 38, critBonus: 0.12 },
-        { count: 2, bidirectional: true, damage: 33, cooldown: 1.32, speed: 580, radius: 44, critBonus: 0.15 },
-        { count: 4, bidirectional: true, damage: 42, cooldown: 1.22, speed: 610, radius: 50, critBonus: 0.18 },
-        { count: 6, bidirectional: true, damage: 54, cooldown: 1.10, speed: 650, radius: 56, critBonus: 0.25 }
+        { count: 1, bidirectional: false, damage: 26, cooldown: 1.38, speed: 540, radius: 40, critBonus: 0.12 },
+        { count: 2, bidirectional: true, damage: 32, cooldown: 1.30, speed: 565, radius: 44, critBonus: 0.15 },
+        { count: 2, bidirectional: true, damage: 39, cooldown: 1.22, speed: 590, radius: 48, critBonus: 0.18 },
+        { count: 4, bidirectional: true, damage: 47, cooldown: 1.15, speed: 620, radius: 54, critBonus: 0.22 },
+        { count: 6, bidirectional: true, damage: 58, cooldown: 1.06, speed: 660, radius: 58, critBonus: 0.28 }
       ]
     },
 
@@ -1561,16 +1579,16 @@
       icon: '🔥',
       color: '#ff6e3b',
       glowColor: 'rgba(255, 110, 59, 0.82)',
-      chargeKills: 38,
+      chargeKills: 44,
       duration: 3.0,
-      shortDesc: 'Fale płomieni feniksa podpalające cały ekran + leczy 25% HP.',
-      description: 'Wzywa skrzydła Ognistego Feniksa — 3 fale płomieni podpalają cały ekran, niszczą wrogie pociski i leczą 25% maks. HP!',
+      shortDesc: 'Fale płomieni feniksa podpalające cały ekran + leczy 10% HP.',
+      description: 'Wzywa skrzydła Ognistego Feniksa — 3 fale płomieni podpalają cały ekran, niszczą wrogie pociski i leczą 10% maks. HP!',
       params: {
         waves: 3,
-        waveDamage: 145,
-        burnDps: 42,
-        burnDuration: 4.5,
-        healPct: 0.25,
+        waveDamage: 105,
+        burnDps: 28,
+        burnDuration: 4.0,
+        healPct: 0.10,
         clearProjectilesInWave: true
       }
     },

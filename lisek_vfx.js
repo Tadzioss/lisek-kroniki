@@ -210,16 +210,16 @@
       bloomBoost = Math.max(bloomBoost * 1.24, 1.38);
       nightness = Math.max(nightness, 0.52);
     } else if (biome === 'frost') {
-      const frostAmbDay = [208, 228, 248];
-      const frostAmbNight = [86, 120, 178];
-      ambient = lerpRGB(frostAmbDay, frostAmbNight, clamp(0.18 + nightness * 0.82, 0, 1));
+      const frostAmbDay = [166, 196, 232];
+      const frostAmbNight = [74, 108, 166];
+      ambient = lerpRGB(frostAmbDay, frostAmbNight, clamp(0.20 + nightness * 0.80, 0, 1));
       ray = lerpRGB([176, 242, 255], [140, 236, 224], nightness);
-      rayAlpha = 0.072; // kept gentle so Aurora Borealis takes center stage
+      rayAlpha = 0.068; // kept gentle so Aurora Borealis takes center stage
       cloudAlpha = 0.068;
-      sunPoolAlpha = 0.03;
-      vignette = lerpRGB([24, 48, 86], [12, 24, 54], nightness);
-      vignetteAlpha = Math.max(vignetteAlpha, 0.32 + nightness * 0.14);
-      bloomBoost = Math.max(bloomBoost * 1.15, 1.22);
+      sunPoolAlpha = 0.025;
+      vignette = lerpRGB([22, 46, 84], [12, 24, 54], nightness);
+      vignetteAlpha = Math.max(vignetteAlpha, 0.34 + nightness * 0.14);
+      bloomBoost = Math.min(bloomBoost * 0.62, 0.68);
     }
 
     if (bossActive) {
@@ -739,6 +739,17 @@
         for (let x = startX; x < viewW; x += tileW) {
           ctx.drawImage(bgImg, Math.floor(x), Math.floor(y), tileW + 1, tileH + 1);
         }
+      }
+      // Subtle readability veil: gently softens ground micro-contrast (~15%) so sprites & shots pop cleanly
+      if (biome === 'autumn') {
+        ctx.fillStyle = 'rgba(28, 18, 10, 0.17)';
+        ctx.fillRect(0, 0, viewW, viewH);
+      } else if (biome === 'frost') {
+        ctx.fillStyle = 'rgba(22, 42, 74, 0.18)';
+        ctx.fillRect(0, 0, viewW, viewH);
+      } else if (biome === 'meadow') {
+        ctx.fillStyle = 'rgba(14, 30, 18, 0.09)';
+        ctx.fillRect(0, 0, viewW, viewH);
       }
     } else {
       // Rich multi-tone biome fallback while image loads
@@ -4094,6 +4105,17 @@
 
     ctx.save();
     ctx.translate(x, y);
+
+    // Universal high-contrast danger halo so enemy shots never blend with player spells or bright snow
+    ctx.fillStyle = 'rgba(22, 6, 14, 0.52)';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.24, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 72, 104, 0.88)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.18, 0, TAU);
+    ctx.stroke();
 
     if (kind === 'thorn') {
       // Zielono-złoty cierń (sharp curved emerald-gold thorn barb)
