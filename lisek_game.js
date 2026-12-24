@@ -883,6 +883,22 @@
         pawprints: [],
         coverSparks: [],
         flashingProps: [],
+        waterRipples: [],
+        rustlingProps: [],
+
+        // Filmowy Slow-Mo, Combo i Boss Rush (5 Bossów pod rząd!)
+        slowMoTimer: 0,
+        slowMoDur: 0.45,
+        combo: 0,
+        comboTimer: 0,
+        maxCombo: 0,
+        lastComboTier: 0,
+        bossRush: mode.isBossRush ? {
+          queue: ['mushroom_king', 'moon_owl', 'autumn_ent', 'crystal_dragon', 'aurora_queen'],
+          index: 0,
+          nextSpawnAt: 10,
+          total: 5
+        } : null,
 
         // Wydarzenia, bossowie, kapliczki, spotkania
         spawnTimer: 0.6,
@@ -922,21 +938,37 @@
       this.modeState = 'playing';
 
       this._audio('unlock');
-      this._audio('startMusic', stage.biomeStyle || 'meadow');
-      this._audio('setIntensity', 0.15);
+      this._audio('startMusic', mode.isBossRush ? 'boss' : (stage.biomeStyle || 'meadow'));
+      this._audio('setIntensity', mode.isBossRush ? 0.35 : 0.15);
 
       // Początkowa lekka grupka przyjaznych celów na start
       this._spawnInitialWave();
       this._pushHudUpdate(true);
-      this._emit('onToast', daily ? `📅 Wyzwanie Dnia: ${daily.title}!` : `🗺️ Rozpoczynasz wyprawę: ${stage.name}!`, daily ? 'gold' : 'info');
+      this._emit('onToast',
+        mode.isBossRush
+          ? '⚔️ Polowanie na Bossów: Zbierz startowy krąg XP i pokonaj 5 Bossów!'
+          : daily
+            ? `📅 Wyzwanie Dnia: ${daily.title}!`
+            : `🗺️ Rozpoczynasz wyprawę: ${stage.name}!`,
+        (daily || mode.isBossRush) ? 'gold' : 'info'
+      );
     }
 
     _spawnInitialWave() {
       if (!this.run) return;
-      const pool = this.run.stage.enemyPool;
+      const r = this.run;
+      if (r.bossRush) {
+        // Startowy krąg kryształów XP (natychmiastowe 3 awanse przed 1. Bossem!)
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * TAU;
+          this._spawnPickup('xp', Math.cos(a) * 76, Math.sin(a) * 76, 14, 2);
+        }
+      }
+      const pool = r.stage.enemyPool;
       const firstType = pool[0] || 'slime';
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * TAU + randRange(-0.2, 0.2);
+      const cnt = r.bossRush ? 4 : 6;
+      for (let i = 0; i < cnt; i++) {
+        const a = (i / cnt) * TAU + randRange(-0.2, 0.2);
         const dist = randRange(340, 460);
         this._spawnEnemy(firstType, Math.cos(a) * dist, Math.sin(a) * dist);
       }
@@ -1996,6 +2028,7 @@
       r.bannerTimer = 4.2;
       r.evoBannerAnim = { evo, timer: 0, dur: 2.2 };
       this._triggerFoxAnim('celebrate');
+      this._triggerSlowMo(0.42);
 
       this._audio('evolution');
       this._spawnBurst(r.player.x, r.player.y, evo.color || '#ffe066', 32, 260);
@@ -2311,9 +2344,42 @@
       this._stepCore(safeDt);
     }
 
-    _stepCore(safeDt) {
+    _triggerSlowMo(durSec) {
+      if (this.headless || !this.run) return;
+      const d = Math.max(0.15, Number(durSec) || 0.45);
+      this.run.slowMoTimer = Math.max(this.run.slowMoTimer || 0, d);
+      this.run.slowMoDur = Math.max(this.run.slowMoDur || 0.45, d);
+    }
+
+    _audioPan(worldX) {
+      if (this.headless || !this.run || !this.audio || typeof this.audio.setPan !== 'function') return;
+      const halfW = Math.max(260, (this.viewW || 900) * 0.5);
+      const pan = clamp((worldX - this.run.camX) / halfW, -0.82, 0.82);
+      this.audio.setPan(pan);
+    }
+
+    _kickPropRustle(prop, impulse) {
+      if (this.headless || !this.run || !prop) return;
+      prop._rustle = prop._rustle || 0;
+      prop._rustleVel = clamp((prop._rustleVel || 0) + impulse, -2.6, 2.6);
+      if (!this.run.rustlingProps.includes(prop)) {
+        this.run.rustlingProps.push(prop);
+      }
+    }
+
+    _stepCore(rawDt) {
       const r = this.run;
       if (!r || this.modeState !== 'playing') return;
+
+      // Filmowe zwolnione tempo (Slow-Mo) przy pokonaniu Bossa i Legendarnej Ewolucji!
+      let safeDt = rawDt;
+      if (!this.headless && r.slowMoTimer > 0) {
+        r.slowMoTimer = Math.max(0, r.slowMoTimer - rawDt);
+        const tNorm = 1 - r.slowMoTimer / Math.max(0.01, r.slowMoDur || 0.45);
+        // Płynny powrót z 0.28× do 1.0× (cubic ease-in)
+        const timeScale = 0.28 + 0.72 * (tNorm * tNorm);
+        safeDt = rawDt * timeScale;
+      }
 
       r.elapsed += safeDt;
       if (r.bannerTimer > 0) {
@@ -2327,6 +2393,34 @@
       if (r.phoenixAnim) {
         r.phoenixAnim.t += safeDt;
         if (r.phoenixAnim.t >= r.phoenixAnim.dur) r.phoenixAnim = null;
+      }
+
+      // Licznik serii COMBO (wygasa po 3.2 s bez zabójstwa)
+      if (r.comboTimer > 0) {
+        r.comboTimer = Math.max(0, r.comboTimer - safeDt);
+        if (r.comboTimer <= 0) {
+          r.combo = 0;
+          r.lastComboTier = 0;
+        }
+      }
+
+      // Kręgi na wodzie i sprężyste kołysanie paproci/drzew
+      if (!this.headless) {
+        for (let i = r.waterRipples.length - 1; i >= 0; i--) {
+          r.waterRipples[i].t += safeDt;
+          if (r.waterRipples[i].t >= r.waterRipples[i].dur) r.waterRipples.splice(i, 1);
+        }
+        for (let i = r.rustlingProps.length - 1; i >= 0; i--) {
+          const pr = r.rustlingProps[i];
+          const acc = -95 * (pr._rustle || 0) - 9.5 * (pr._rustleVel || 0);
+          pr._rustleVel = (pr._rustleVel || 0) + acc * safeDt;
+          pr._rustle = clamp((pr._rustle || 0) + pr._rustleVel * safeDt, -0.24, 0.24);
+          if (Math.abs(pr._rustle) < 0.002 && Math.abs(pr._rustleVel) < 0.01) {
+            pr._rustle = 0;
+            pr._rustleVel = 0;
+            r.rustlingProps.splice(i, 1);
+          }
+        }
       }
 
       // Wstrząs ekranu
@@ -2363,15 +2457,16 @@
       r.camX = lerp(r.camX, r.player.x, camLerp);
       r.camY = lerp(r.camY, r.player.y, camLerp);
 
-      // Dynamiczna intensywność muzyki warstwowej (~4 Hz, pomijana w headless)
+      // Dynamiczna intensywność muzyki warstwowej (~4 Hz, uwzględnia też COMBO!)
       if (!this.headless) {
         r.musicIntensityTimer += safeDt;
         if (r.musicIntensityTimer >= 0.25) {
           r.musicIntensityTimer = 0;
-          const enemyPressure = clamp(r.enemies.length / 65, 0, 0.72);
-          const lowHpBoost = (r.player.hp / Math.max(1, r.player.maxHp)) < 0.30 ? 0.30 : 0;
+          const enemyPressure = clamp(r.enemies.length / 65, 0, 0.65);
+          const lowHpBoost = (r.player.hp / Math.max(1, r.player.maxHp)) < 0.30 ? 0.28 : 0;
           const bossBoost = (r.activeBoss && r.activeBoss.hp > 0) ? 0.45 : 0;
-          this._audio('setIntensity', clamp(enemyPressure + lowHpBoost + bossBoost, 0, 1));
+          const comboBoost = r.combo >= 15 ? clamp((r.combo - 10) / 80, 0, 0.28) : 0;
+          this._audio('setIntensity', clamp(enemyPressure + lowHpBoost + bossBoost + comboBoost, 0, 1));
         }
       }
 
@@ -2489,20 +2584,30 @@
         pl.y += pl.vy * dt;
 
         // Magiczny Sus przeskakuje nad stawami/jeziorami, ale płynnie omija solidne pnie i głazy!
-        this._resolveTerrainCollisions(pl, pl.radius - 2, { allowWater: true });
+        const dashCol = this._resolveTerrainCollisions(pl, pl.radius - 2, { allowWater: true });
+        if (!this.headless && dashCol.hitTree) {
+          this._shakeTreeProp(dashCol.hitTree, pl.facing);
+        }
 
-        // Iskrzące kropelki wody pod łapkami, gdy Lisek przeskakuje Sus-em nad jeziorem!
-        if (!this.headless && r.particles.length < 180 && this._isOverWater(pl.x, pl.y, 10)) {
-          r.particles.push({
-            x: pl.x + randRange(-8, 8),
-            y: pl.y + 4 + randRange(-4, 4),
-            vx: randRange(-38, 38),
-            vy: -randRange(20, 48),
-            size: randRange(2.2, 3.6),
-            color: '#9cf4ff',
-            life: 0.36,
-            maxLife: 0.36
-          });
+        // Iskrzące kropelki wody + świetliste kręgi na powierzchni jeziora podczas Susu nad wodą!
+        if (!this.headless && this._isOverWater(pl.x, pl.y, 10)) {
+          if (r.particles.length < 180) {
+            r.particles.push({
+              x: pl.x + randRange(-8, 8),
+              y: pl.y + 4 + randRange(-4, 4),
+              vx: randRange(-38, 38),
+              vy: -randRange(20, 48),
+              size: randRange(2.2, 3.6),
+              color: '#9cf4ff',
+              life: 0.36,
+              maxLife: 0.36
+            });
+          }
+          if (r.waterRipples.length < 24 && (!pl._lastRippleAt || this.time - pl._lastRippleAt >= 0.09)) {
+            pl._lastRippleAt = this.time;
+            r.waterRipples.push({ x: pl.x, y: pl.y + 4, t: 0, dur: 0.72 });
+            this._audio('waterSplash');
+          }
         }
 
         // Powidok susu (z dokładnie tą samą klatką poziomego skoku)
@@ -2530,7 +2635,11 @@
         pl.x += pl.vx * dt;
         pl.y += pl.vy * dt;
         // Płynne ślizganie wzdłuż jezior, pni drzew, pieńków, głazów i kryształów (zero zacinania!)
-        this._resolveTerrainCollisions(pl, pl.radius - 2, { allowWater: false });
+        const walkCol = this._resolveTerrainCollisions(pl, pl.radius - 2, { allowWater: false });
+        if (!this.headless) {
+          if (walkCol.hitTree) this._shakeTreeProp(walkCol.hitTree, pl.facing);
+          if (move.len > 0.15) this._checkFoliageRustle(pl.x, pl.y, pl.vx);
+        }
         if (move.len > 0.08) {
           pl.lastDirX = move.x / (move.len || 1);
           pl.lastDirY = move.y / (move.len || 1);
@@ -2862,28 +2971,39 @@
       const dm = r.darkMoon;
       const scarabRate = (r.dailyMods && r.dailyMods.scarabRateMult) || 1;
 
-      // Mini-boss 1
-      if (!r.miniBoss1Spawned && mode.miniBossFrac && prog >= mode.miniBossFrac) {
-        r.miniBoss1Spawned = true;
-        this._spawnBoss(stage.miniBossId, false);
-      }
-      // Mini-boss 2 (tryb Epicki)
-      if (!r.miniBoss2Spawned && mode.secondMiniBossFrac && prog >= mode.secondMiniBossFrac) {
-        r.miniBoss2Spawned = true;
-        this._spawnBoss(stage.secondMiniBossId || stage.miniBossId, false);
-      }
-      // Finałowy Boss
-      if (!r.finalBossSpawned && prog >= 1.0) {
-        r.finalBossSpawned = true;
-        this._spawnBoss(stage.finalBossId, true);
-      }
-      // Bossowie w trybie Nieskończonym
-      if (r.endless && !r.activeBoss && r.elapsed >= r.nextEndlessBossAt) {
-        const data = getData();
-        const list = data.BOSSES_LIST;
-        const pick = list[randInt(0, list.length - 1)];
-        this._spawnBoss(pick.id, false);
-        r.nextEndlessBossAt = r.elapsed + 145;
+      // Tryb Boss Rush: 5 Bossów jeden po drugim!
+      if (r.bossRush) {
+        const br = r.bossRush;
+        if (!r.activeBoss && br.index < br.queue.length && r.elapsed >= br.nextSpawnAt) {
+          const bId = br.queue[br.index];
+          const isFinal = br.index === br.queue.length - 1;
+          br.index++;
+          this._spawnBoss(bId, isFinal);
+        }
+      } else {
+        // Mini-boss 1
+        if (!r.miniBoss1Spawned && mode.miniBossFrac && prog >= mode.miniBossFrac) {
+          r.miniBoss1Spawned = true;
+          this._spawnBoss(stage.miniBossId, false);
+        }
+        // Mini-boss 2 (tryb Epicki)
+        if (!r.miniBoss2Spawned && mode.secondMiniBossFrac && prog >= mode.secondMiniBossFrac) {
+          r.miniBoss2Spawned = true;
+          this._spawnBoss(stage.secondMiniBossId || stage.miniBossId, false);
+        }
+        // Finałowy Boss
+        if (!r.finalBossSpawned && prog >= 1.0) {
+          r.finalBossSpawned = true;
+          this._spawnBoss(stage.finalBossId, true);
+        }
+        // Bossowie w trybie Nieskończonym
+        if (r.endless && !r.activeBoss && r.elapsed >= r.nextEndlessBossAt) {
+          const data = getData();
+          const list = data.BOSSES_LIST;
+          const pick = list[randInt(0, list.length - 1)];
+          this._spawnBoss(pick.id, false);
+          r.nextEndlessBossAt = r.elapsed + 145;
+        }
       }
 
       // Okresowe Wydarzenia Falowe (co ~85s: Krąg Stworów lub Złota Gorączka 3 Żuczków)
@@ -3127,9 +3247,10 @@
       const prog = r.elapsed / Math.max(1, r.targetDuration);
       const dmLvl = dm.level || 0;
       const endlessScale = r.endless ? (1.7 + (r.elapsed - r.targetDuration) / 190) : 1.0;
-      const miniFactor = isFinalBoss ? 1.0 : 0.65;
+      const brMult = r.bossRush ? (r.mode.bossHpMult || 0.72) * (0.68 + (r.bossRush.index - 1) * 0.17) : 1.0;
+      const miniFactor = r.bossRush ? 1.0 : (isFinalBoss ? 1.0 : 0.65);
       const evoScale = 1 + r.evolutionIds.length * 0.35;
-      const hpMult = Math.pow(r.stage.difficultyMult || 1, 0.72) * miniFactor * endlessScale * evoScale * (0.95 + prog * 0.25) * (dm.bossHpMult || 1) * (1 + dmLvl * 0.24);
+      const hpMult = Math.pow(r.stage.difficultyMult || 1, 0.72) * miniFactor * brMult * endlessScale * evoScale * (0.95 + prog * 0.25) * (dm.bossHpMult || 1) * (1 + dmLvl * 0.24);
 
       const ang = Math.random() * TAU;
       const dist = 420;
@@ -3175,14 +3296,27 @@
 
       r.enemies.push(boss);
       r.activeBoss = boss;
+      const brTag = r.bossRush ? ` (${r.bossRush.index}/${r.bossRush.total})` : '';
       r.bannerText = isFinalBoss
-        ? `👑 FINAŁOWY BOSS: ${def.name}!`
-        : `⚠️ MINI-BOSS: ${def.name}!`;
-      r.bannerTimer = 4.5;
+        ? `👑 FINAŁOWY BOSS${brTag}: ${def.name}!`
+        : `⚠️ BOSS${brTag}: ${def.name}!`;
+      r.bannerTimer = 4.2;
 
+      const useFinaleMusic = isFinalBoss || (r.bossRush && r.bossRush.index >= 4);
+      this._audioPan(boss.x);
       this._audio('bossWarn');
-      this._audio('setBiome', 'boss');
-      this._addShake(0.4, 9);
+      this._audio('setBiome', useFinaleMusic ? 'finale' : 'boss');
+      this._addShake(0.42, 9);
+      this._emit('onBossIntro', {
+        id: def.id,
+        name: def.name,
+        title: def.title || '',
+        imgSrc: def.imgSrc || '',
+        color: def.color || '#ffe066',
+        isFinal: Boolean(isFinalBoss),
+        bossNum: r.bossRush ? r.bossRush.index : null,
+        totalBosses: r.bossRush ? r.bossRush.total : null
+      });
       this._emit('onToast', `${isFinalBoss ? '👑' : '⚠️'} Nadciąga ${def.name} — ${def.title}!`, 'danger');
       this._pushHudUpdate(true);
       return boss;
@@ -4234,6 +4368,7 @@
         e.knockVy += (dy / d) * o.knockback * resist;
       }
 
+      this._audioPan(e.x);
       this._audio('hit', isCrit);
 
       if (!this.headless) {
@@ -4265,7 +4400,18 @@
       if (sourceId) {
         r.weaponKillsMap[sourceId] = (r.weaponKillsMap[sourceId] || 0) + 1;
       }
-      r.score += (e.def.score || 15) * (e.isElite ? 4 : 1);
+
+      // Dynamiczny system COMBO (wygasa po 3.2 s bez zabójstwa, premia punktowa + fanfary progów!)
+      r.combo = (r.combo || 0) + (e.isBoss ? 10 : e.isElite ? 3 : 1);
+      r.comboTimer = 3.2;
+      if (r.combo > (r.maxCombo || 0)) r.maxCombo = r.combo;
+      const comboTier = r.combo >= 100 ? 4 : r.combo >= 50 ? 3 : r.combo >= 25 ? 2 : r.combo >= 10 ? 1 : 0;
+      if (comboTier > (r.lastComboTier || 0)) {
+        r.lastComboTier = comboTier;
+        this._audio('comboMilestone', comboTier);
+      }
+      const comboBonusMult = 1 + Math.min(1.0, Math.floor(r.combo / 10) * 0.08);
+      r.score += Math.round((e.def.score || 15) * (e.isElite ? 4 : 1) * comboBonusMult);
 
       // Ładowanie Wielkiego Czaru (Ult) z zabójstw (2× szybciej przy regule dziennej 'ult_storm'!)
       if (r.ult && !r.ult.active && !r.ult.ready) {
@@ -4280,9 +4426,10 @@
         }
       }
 
-      // Hit-Stop przy zabójstwie Elity (0.032s) i Bossa (0.065s)
+      // Hit-Stop + filmowy Slow-Mo przy zabójstwie Bossa!
       if (e.isBoss) {
         this._triggerHitStop(0.065, true);
+        this._triggerSlowMo(0.52);
       } else if (e.isElite) {
         this._triggerHitStop(0.032, true);
       }
@@ -4375,17 +4522,27 @@
           this._spawnPickup('xp', e.x + Math.cos(a) * 38, e.y + Math.sin(a) * 38, Math.ceil((e.def.xp || 40) / 6), 2);
         }
         const cpt = this._findClearGroundPoint(e.x, e.y, 24);
-        r.chests.push({ x: cpt.x, y: cpt.y, stardust: 10, seed: Math.random() * 100 });
+        r.chests.push({ x: cpt.x, y: cpt.y, stardust: r.bossRush ? 14 : 10, seed: Math.random() * 100 });
+
+        // W Boss Rush: uleczenie +35% HP i szybkie nadejście kolejnego Bossa (za 7.5 s)!
+        if (r.bossRush && !e.isFinalBoss) {
+          const healAmt = Math.round(r.player.maxHp * 0.35);
+          r.player.hp = Math.min(r.player.maxHp, r.player.hp + healAmt);
+          this._addFloatText(r.player.x, r.player.y - 42, `+${healAmt} HP`, '#78f5ad', 1.25);
+          r.bossRush.nextSpawnAt = r.elapsed + 7.5;
+        }
 
         this._addShake(0.45, 11);
-        this._audio('setBiome', r.stage.biomeStyle || 'meadow');
+        this._audio('setBiome', r.bossRush ? 'boss' : (r.stage.biomeStyle || 'meadow'));
 
         if (e.isFinalBoss && !r.endless) {
           this._finishRun(true);
         } else {
-          r.bannerText = `🏆 Pokonano: ${e.def.name}! Otwórz Skrzynię Skarbów!`;
+          r.bannerText = r.bossRush
+            ? `🏆 Boss ${r.bossRush.index}/${r.bossRush.total} pokonany! Zbierz Skrzynię — kolejny za chwilę!`
+            : `🏆 Pokonano: ${e.def.name}! Otwórz Skrzynię Skarbów!`;
           r.bannerTimer = 4.0;
-          this._emit('onToast', `🏆 ${e.def.name} pokonany! (+${e.def.stardustDrop || 35} ✨ i Skrzynia!)`, 'gold');
+          this._emit('onToast', `🏆 ${e.def.name} pokonany! (+${e.def.stardustDrop || 14} ✨ i Skrzynia!)`, 'gold');
           this._pushHudUpdate(true);
         }
       }
@@ -4956,6 +5113,7 @@
       let hit = false;
       let hitWater = false;
       let hitSolid = false;
+      let hitTree = null;
 
       // 2 lekkie przebiegi relaksacji -> płynne ślizganie nawet w ciasnych przejściach między dwoma obiektami
       for (let pass = 0; pass < 2; pass++) {
@@ -5005,17 +5163,18 @@
                 hit = true;
                 passHit = true;
                 if (prop.colKind === 'water') hitWater = true;
-                else hitSolid = true;
+                else {
+                  hitSolid = true;
+                  if (!hitTree && TALL_TREE_TYPES.has(prop.type)) hitTree = prop;
+                }
 
                 // Delikatny poślizg styczny dla wrogów (żeby płynnie opływali jeziora i pnie zamiast utknąć!)
                 if (slideStrength > 0 && pass === 0) {
-                  // Normalna powierzchni elipsy
                   const snx = px / rx;
                   const sny = py / ry;
                   const snLen = Math.hypot(snx, sny) || 1;
                   const unx = snx / snLen;
                   const uny = sny / snLen;
-                  // Dwie styczne do elipsy
                   const tx = -uny;
                   const ty = unx;
                   const dot = slideX * tx + slideY * ty;
@@ -5030,7 +5189,70 @@
         if (!passHit) break;
       }
 
-      return { hit, hitWater, hitSolid };
+      return { hit, hitWater, hitSolid, hitTree };
+    }
+
+    _shakeTreeProp(tree, dir) {
+      const r = this.run;
+      if (!r || !tree) return;
+      if (tree._lastShakeAt && this.time - tree._lastShakeAt < 0.55) return;
+      tree._lastShakeAt = this.time;
+      this._kickPropRustle(tree, (dir || 1) * 1.15);
+      this._audio('foliageRustle');
+      const biome = r.stage ? r.stage.biomeStyle : 'meadow';
+      const leafCol = biome === 'autumn'
+        ? (Math.random() < 0.5 ? '#ff9438' : '#e34824')
+        : biome === 'frost'
+          ? '#dff6ff'
+          : '#8ce06c';
+      for (let i = 0; i < 5 && r.particles.length < 185; i++) {
+        r.particles.push({
+          x: tree.x + randRange(-52, 52),
+          y: tree.y - randRange(78, 155),
+          vx: randRange(-26, 26),
+          vy: randRange(18, 48),
+          size: biome === 'frost' ? randRange(2.2, 3.6) : randRange(2.8, 4.4),
+          color: leafCol,
+          life: randRange(0.55, 0.95),
+          maxLife: 0.95
+        });
+      }
+    }
+
+    _checkFoliageRustle(x, y, vx) {
+      const r = this.run;
+      if (!r) return;
+      const biome = r.stage.biomeStyle || 'meadow';
+      const cx = Math.floor(x / CHUNK_SIZE);
+      const cy = Math.floor(y / CHUNK_SIZE);
+      const props = this._getChunkProps(cx, cy, biome);
+      for (let j = 0; j < props.length; j++) {
+        const p = props[j];
+        if (p.colRx > 0) continue; // tylko miękkie paprocie i grzybki
+        if (p._lastRustleAt && this.time - p._lastRustleAt < 0.36) continue;
+        if (distSq(x, y, p.x, p.y) < 36 * 36) {
+          p._lastRustleAt = this.time;
+          this._kickPropRustle(p, (vx >= 0 ? 1 : -1) * 1.45);
+          this._audio('foliageRustle');
+          const sporeCol = p.type === 'crystal_mushrooms' || p.type === 'mushrooms'
+            ? '#64f6ff'
+            : p.type === 'autumn_mushrooms'
+              ? '#ffc966'
+              : '#b8f584';
+          for (let k = 0; k < 3 && r.particles.length < 185; k++) {
+            r.particles.push({
+              x: p.x + randRange(-14, 14),
+              y: p.y - randRange(6, 22),
+              vx: randRange(-24, 24),
+              vy: -randRange(18, 42),
+              size: randRange(1.8, 3.0),
+              color: sporeCol,
+              life: 0.48,
+              maxLife: 0.48
+            });
+          }
+        }
+      }
     }
 
     _isOverWater(x, y, radius) {
@@ -5094,9 +5316,13 @@
             if (!r.flashingProps.includes(coverProp)) {
               r.flashingProps.push(coverProp);
             }
+            if (TALL_TREE_TYPES.has(coverProp.type)) {
+              this._shakeTreeProp(coverProp, p.vx >= 0 ? 1 : -1);
+            }
             if (r.coverSparks.length >= 24) r.coverSparks.shift();
             r.coverSparks.push({ x: p.x, y: p.y, t: 0, dur: 0.34 });
           }
+          this._audioPan(p.x);
           this._audio('projectileBlock');
           continue;
         }
@@ -5359,7 +5585,8 @@
         dailyDateKey: r.dailyChallenge ? r.dailyChallenge.dateKey : null,
         merchantPurchases: deltaMerchant,
         pactsAccepted: deltaPacts,
-        ultimatesUsed: deltaUlts
+        ultimatesUsed: deltaUlts,
+        maxCombo: r.maxCombo || 0
       };
 
       const metaResult = ms.recordRunEnd(payload);
@@ -5648,6 +5875,10 @@
         level: pl.level,
         score: Math.round(r.score),
         kills: r.kills,
+        combo: r.combo || 0,
+        comboTimer: +(r.comboTimer || 0).toFixed(2),
+        maxCombo: r.maxCombo || 0,
+        bossRush: r.bossRush ? { index: r.bossRush.index, total: r.bossRush.total, defeated: r.bossesDefeated.length } : null,
         elapsed: r.elapsed,
         targetDuration: r.targetDuration,
         endless: r.endless,
@@ -6031,9 +6262,15 @@
       ctx.save();
       ctx.translate(W * 0.5 - camX, H * 0.5 - camY);
 
-      // 2. Stawy / oczka wodne (płaskie elementy podłoża)
+      // 2. Stawy / oczka wodne (płaskie elementy podłoża) + świetliste kręgi na wodzie!
       for (let i = 0; i < groundProps.length; i++) {
         vfx.drawProp(ctx, this.assets, groundProps[i], this.time);
+      }
+      if (typeof vfx.drawWaterRipple === 'function') {
+        for (let i = 0; i < r.waterRipples.length; i++) {
+          const wr = r.waterRipples[i];
+          vfx.drawWaterRipple(ctx, wr.x, wr.y, clamp(wr.t / wr.dur, 0, 1), biome);
+        }
       }
 
       // 2B. Ślady łapek Liska dopasowane do biomu
@@ -6500,8 +6737,38 @@
 
     _renderEnemy(ctx, vfx, e) {
       let img = this.assets[e.def.asset];
-      const hasBossWingFrames = e.id === 'moon_owl' || e.id === 'crystal_dragon';
-      if (hasBossWingFrames) {
+      let srcRect = null;
+      let anchorY = 0.78;
+      let sz = null;
+      const wingIds = e.id === 'moth' || e.id === 'bat' || e.id === 'lantern' ||
+                      e.id === 'moon_owl' || e.id === 'crystal_dragon' || e.id === 'aurora_queen';
+      const flyerAtlasIds = e.id === 'moth' || e.id === 'bat' || e.id === 'lantern';
+
+      const animAtlas = this.assets[`${e.def.asset}_anim`];
+      const has4x1Atlas = !!(animAtlas && animAtlas.complete && animAtlas.naturalWidth >= 512 && animAtlas.naturalHeight > 0);
+      const hasBossWingFrames = !has4x1Atlas && (e.id === 'moon_owl' || e.id === 'crystal_dragon');
+
+      if (has4x1Atlas) {
+        const cell = animAtlas.naturalHeight;
+        let col = 0;
+        if (e.isBoss) {
+          // Klatka 3 to dramatyczny atak Bossa (slam zarodników / wzniesione konary / rozpostarte skrzydła zorzy!)
+          const attacking = Boolean(e.leapState || e.dashState || (e.patternTimer !== undefined && e.patternTimer < 0.45));
+          col = attacking ? 3 : [0, 1, 2, 1][Math.floor(e.animPhase * 1.05) & 3];
+        } else if (e.id === 'hedgehog') {
+          const rolling = Math.sin(e.animPhase * 0.45) > 0.62;
+          col = rolling ? 3 : [0, 1, 2, 1][Math.floor(e.animPhase * 1.25) & 3];
+        } else if (flyerAtlasIds) {
+          col = Math.floor(e.animPhase * 1.45) & 3;
+        } else {
+          col = Math.floor(e.animPhase * 1.2) & 3;
+        }
+        img = animAtlas;
+        srcRect = { sx: col * cell, sy: 0, sw: cell, sh: cell };
+        const box = e.spriteSize * (e.isBoss ? 1.15 : 1.16);
+        sz = { w: box, h: box };
+        anchorY = flyerAtlasIds ? 0.56 : 0.92;
+      } else if (hasBossWingFrames) {
         const flapWave = Math.sin(e.animPhase * 1.15);
         const frameKey = flapWave > 0.34
           ? `${e.def.asset}_up`
@@ -6511,20 +6778,20 @@
         if (this.assets[frameKey] && this.assets[frameKey].complete && this.assets[frameKey].naturalWidth > 0) {
           img = this.assets[frameKey];
         }
+        sz = fitSpriteSize(img, e.spriteSize);
+      } else {
+        sz = fitSpriteSize(img, e.spriteSize);
       }
-      const sz = fitSpriteSize(img, e.spriteSize);
-      const wingIds = e.id === 'moth' || e.id === 'bat' || e.id === 'lantern' ||
-                      e.id === 'moon_owl' || e.id === 'crystal_dragon' || e.id === 'aurora_queen';
 
       let hopY = 0;
       if (e.leapState) hopY = e.leapState.hopY;
-      else if (e.def.behavior === 'hop') hopY = Math.abs(Math.sin(e.animPhase)) * 12;
-      else if (wingIds) hopY = 12 + Math.sin(e.animPhase) * 6;
-      else hopY = Math.abs(Math.sin(e.animPhase)) * 3.5;
+      else if (e.def.behavior === 'hop') hopY = Math.abs(Math.sin(e.animPhase)) * (has4x1Atlas ? 7 : 12);
+      else if (wingIds) hopY = 12 + Math.sin(e.animPhase) * (has4x1Atlas ? 4.5 : 6);
+      else hopY = Math.abs(Math.sin(e.animPhase)) * (has4x1Atlas ? 2.0 : 3.5);
 
       const tilt = e.def.behavior === 'roll'
-        ? e.facing * Math.sin(e.animPhase * 1.4) * 0.25
-        : Math.sin(e.animPhase) * 0.05;
+        ? e.facing * Math.sin(e.animPhase * 1.4) * (has4x1Atlas ? 0.14 : 0.25)
+        : Math.sin(e.animPhase) * (has4x1Atlas ? 0.03 : 0.05);
 
       if (e.isElite) {
         const pulse = 1 + 0.07 * Math.sin(this.time * 6.5);
@@ -6543,6 +6810,8 @@
       }
 
       vfx.drawSpriteEntity(ctx, img, e.x, e.y, sz.w, sz.h, {
+        srcRect,
+        anchorY,
         facing: e.facing,
         hopY,
         tilt,
@@ -6557,7 +6826,7 @@
               ? '#ffbe42'
               : (e.isBoss || e.id === 'scarab' || e.id === 'lantern') ? e.def.color : null,
         glowRadius: e.isBoss ? 72 : e.isElite ? 48 : (e.freezeTimer > 0 || e.burnTimer > 0 ? 36 : 32),
-        wingFlap: hasBossWingFrames ? 0.25 : (wingIds ? (e.id === 'bat' ? 1.25 : 0.88) : 0),
+        wingFlap: (has4x1Atlas || hasBossWingFrames) ? (wingIds ? 0.22 : 0) : (wingIds ? (e.id === 'bat' ? 1.25 : 0.88) : 0),
         time: this.time + e.animPhase * 0.2
       });
 

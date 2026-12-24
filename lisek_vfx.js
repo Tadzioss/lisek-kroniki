@@ -1520,11 +1520,16 @@
     // Main prop image (with gentle wind sway, organic NPC breathing, and coverFlash recoil)
     ctx.save();
     ctx.translate(x, y);
+    const rustle = prop._rustle || 0;
     if (type === 'fern' || type === 'tree' || type === 'autumn_tree' || type === 'frost_pine') {
       const swayAmp = type === 'fern' ? 0.068 : type === 'frost_pine' ? 0.022 : 0.030;
       const sway = Math.sin(t * 1.55 + seed * 3.7 + x * 0.004) * swayAmp
-        + Math.sin(t * 0.72 + y * 0.003) * (swayAmp * 0.45);
+        + Math.sin(t * 0.72 + y * 0.003) * (swayAmp * 0.45)
+        + rustle;
       ctx.transform(1, 0, sway, 1, 0, 0);
+    } else if ((type === 'mushrooms' || type === 'autumn_mushrooms' || type === 'crystal_mushrooms') && Math.abs(rustle) > 0.002) {
+      ctx.transform(1, 0, rustle * 0.85, 1, 0, 0);
+      ctx.scale(1 + Math.abs(rustle) * 0.14, 1 - Math.abs(rustle) * 0.12);
     } else if (type === 'chest' && !prop.opened) {
       const breath = 1 + Math.sin(t * 3.2 + seed) * 0.025;
       ctx.scale(breath, 2 - breath);
@@ -5753,8 +5758,33 @@
     ctx.restore();
   }
 
+  function drawWaterRipple(ctx, x, y, progress, biome) {
+    const p = clamp(progress || 0, 0, 1);
+    const alpha = (1 - p) * (1 - p) * 0.72;
+    if (alpha <= 0.01) return;
+    const rx = 10 + p * 44;
+    const ry = rx * 0.52;
+    const col = biome === 'crystal' ? '120, 248, 255' : biome === 'frost' ? '210, 244, 255' : '195, 242, 255';
+    ctx.save();
+    ctx.strokeStyle = `rgba(${col}, ${alpha.toFixed(3)})`;
+    ctx.lineWidth = Math.max(0.8, 2.4 * (1 - p * 0.65));
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+    ctx.stroke();
+    if (p > 0.18) {
+      const p2 = (p - 0.18) / 0.82;
+      const rx2 = 6 + p2 * 28;
+      ctx.strokeStyle = `rgba(${col}, ${(alpha * 0.65).toFixed(3)})`;
+      ctx.lineWidth = Math.max(0.6, 1.5 * (1 - p2 * 0.6));
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx2, rx2 * 0.52, 0, 0, TAU);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // ---------------------------------------------------------------------------
-  // Public API Export (24 original + 5 Collector's Edition = 29 methods)
+  // Public API Export (30 methods)
   // ---------------------------------------------------------------------------
   global.LisekVFX = {
     init,
@@ -5785,6 +5815,7 @@
     drawPhoenixRevive,
     drawPawprint,
     drawCoverBlockSpark,
-    drawUltimate
+    drawUltimate,
+    drawWaterRipple
   };
 })(typeof window !== 'undefined' ? window : globalThis);

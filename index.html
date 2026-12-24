@@ -659,12 +659,166 @@
     cursor: not-allowed;
   }
 
-  /* 3 Session Mode Toggles */
+  /* 4 Session Mode Toggles (2x2 on phone/tablet, 4-col on wide desktop) */
   .modes-bar {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
+  @media (min-width: 1120px) {
+    .modes-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  .mode-btn.boss-rush-btn {
+    border-color: rgba(255, 130, 118, 0.42);
+    background: linear-gradient(135deg, rgba(56, 20, 34, 0.88), rgba(24, 18, 34, 0.92));
+  }
+  .mode-btn.boss-rush-btn.selected {
+    border-color: #ff9c6e;
+    box-shadow: 0 0 18px rgba(255, 116, 102, 0.35);
+  }
+
+  /* v2.0.0 Dynamic COMBO HUD Badge */
+  #hudComboBadge {
+    display: none;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    background: rgba(34, 22, 10, 0.88);
+    border: 1.5px solid #ffd866;
+    color: #ffe885;
+    box-shadow: 0 0 14px rgba(255, 212, 92, 0.35);
+    transition: transform 0.12s ease;
+  }
+  #hudComboBadge.visible { display: inline-flex; }
+  #hudComboBadge.tier-2 { border-color: #ff9e4a; color: #ffbe78; box-shadow: 0 0 16px rgba(255, 154, 68, 0.48); }
+  #hudComboBadge.tier-3 { border-color: #ff69b4; color: #ff9ed2; box-shadow: 0 0 20px rgba(255, 96, 180, 0.56); }
+  #hudComboBadge.tier-4 {
+    border-color: #82f7ff;
+    color: #ffffff;
+    background: linear-gradient(135deg, rgba(44, 24, 82, 0.94), rgba(18, 72, 96, 0.94));
+    box-shadow: 0 0 24px rgba(122, 244, 255, 0.65);
+  }
+
+  /* v2.0.0 Cinematic Boss Intro Crest Banner */
+  #bossIntroBanner {
+    position: fixed;
+    top: 74px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-22px) scale(0.94);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 34;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 20px 10px 12px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(24, 14, 30, 0.94), rgba(14, 22, 34, 0.94));
+    border: 2px solid var(--boss-col, #ffcf66);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72), 0 0 28px rgba(255, 180, 90, 0.28);
+    transition: opacity 0.32s ease, transform 0.36s cubic-bezier(0.2, 0.85, 0.25, 1);
+    max-width: min(92vw, 440px);
+  }
+  #bossIntroBanner.visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  #bossIntroBanner img {
+    width: 56px;
+    height: 56px;
+    object-fit: contain;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.32);
+    border: 1px solid rgba(255, 225, 150, 0.3);
+    flex-shrink: 0;
+  }
+  .boss-intro-tag {
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--boss-col, #ffcf66);
+  }
+  .boss-intro-name {
+    font-size: 17px;
+    font-weight: 900;
+    color: #fff8e6;
+    line-height: 1.15;
+  }
+  .boss-intro-sub {
+    font-size: 11.5px;
+    color: rgba(235, 226, 206, 0.78);
+  }
+
+  /* v2.0.0 Hall of Fame TOP 10 Leaderboard */
+  .leaderboard-panel {
+    margin-bottom: 14px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: rgba(13, 21, 31, 0.84);
+    border: 1.5px solid rgba(246, 207, 120, 0.26);
+  }
+  .lb-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .lb-title {
+    font-size: 14px;
+    font-weight: 900;
+    color: var(--gold);
+  }
+  .lb-filters {
+    display: flex;
+    gap: 6px;
+  }
+  .lb-filter-btn {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(246, 207, 120, 0.25);
+    color: var(--text-soft);
+    cursor: pointer;
+  }
+  .lb-filter-btn.active {
+    background: rgba(246, 207, 120, 0.22);
+    border-color: var(--gold);
+    color: #fff6d6;
+  }
+  .lb-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .lb-row {
+    display: grid;
+    grid-template-columns: 32px 30px minmax(0, 1.4fr) auto auto;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    font-size: 12px;
+  }
+  .lb-row.top-1 { background: rgba(255, 212, 92, 0.11); border-color: rgba(255, 212, 92, 0.32); }
+  .lb-rank { font-weight: 900; text-align: center; color: var(--gold); }
+  .lb-fox-img { width: 28px; height: 28px; object-fit: contain; }
+  .lb-main { min-width: 0; }
+  .lb-name { font-weight: 800; color: #fff7e6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lb-meta { font-size: 10.5px; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lb-score { font-weight: 900; color: #ffe078; text-align: right; }
+  .lb-time { font-size: 11px; color: var(--text-soft); text-align: right; min-width: 44px; }
+  .lb-empty { font-size: 12px; color: var(--text-soft); text-align: center; padding: 10px 4px; }
   .mode-btn {
     position: relative;
     display: flex;
@@ -4089,6 +4243,16 @@
         <button type="button" id="claimAllAchBtn" class="btn-primary-gold" disabled>✨ Odbierz wszystkie nagrody</button>
       </div>
       <div class="hub-scroll-pane">
+        <div id="leaderboardPanel" class="leaderboard-panel">
+          <div class="lb-head">
+            <div class="lb-title">🏅 Tablica Rekordów (TOP 10)</div>
+            <div class="lb-filters">
+              <button type="button" class="lb-filter-btn active" data-lb-filter="all">Wszystkie</button>
+              <button type="button" class="lb-filter-btn" data-lb-filter="boss_rush">⚔️ Boss Rush</button>
+            </div>
+          </div>
+          <div id="leaderboardList" class="lb-list"></div>
+        </div>
         <div id="achievementsGrid" class="ach-grid"></div>
       </div>
     </section>
@@ -4112,6 +4276,16 @@
     <span id="hudDarkMoonTag" class="darkmoon-tag">🌙 1</span>
     <span id="hudDailyTag" class="daily-tag">📅 Dzień</span>
     <span id="hudEndlessTag" class="endless-tag">∞ Nieskończony</span>
+  </div>
+
+  <!-- Cinematic Boss Intro Banner -->
+  <div id="bossIntroBanner">
+    <img id="bossIntroImg" src="assets/boss_moon_owl.png" alt="Boss">
+    <div>
+      <div id="bossIntroTag" class="boss-intro-tag">⚠️ BOSS NADCHODZI</div>
+      <div id="bossIntroName" class="boss-intro-name">Król Grzybów</div>
+      <div id="bossIntroSub" class="boss-intro-sub">Władca Polany</div>
+    </div>
   </div>
 
   <!-- Boss HP Bar -->
@@ -4151,6 +4325,7 @@
       <span class="stat-chip dust">✨ <span id="hudDustRun">0</span></span>
       <span class="stat-chip">⚔️ <span id="hudKills">0</span></span>
       <span class="stat-chip">⭐ <span id="hudScore">0</span></span>
+      <span id="hudComboBadge">🔥 ×0</span>
     </div>
 
     <div id="hudWeaponsRow" class="hud-gear-row"></div>
@@ -4964,15 +5139,17 @@
 
   function renderModes() {
     const modeUI = {
-      quick:   { icon: '⚡', label: 'Szybka (6 min)',     note: '1 Mini-Boss' },
-      classic: { icon: '🌿', label: 'Klasyczna (12 min)', note: 'Pełne ewolucje' },
-      epic:    { icon: '👑', label: 'Epicka (18 min)',    note: '2 Mini-Bossy' }
+      quick:     { icon: '⚡', label: 'Szybka (6 min)',     note: '1 Mini-Boss' },
+      classic:   { icon: '🌿', label: 'Klasyczna (12 min)', note: 'Pełne ewolucje' },
+      epic:      { icon: '👑', label: 'Epicka (18 min)',    note: '2 Mini-Bossy' },
+      boss_rush: { icon: '⚔️', label: 'Boss Rush (5 min)',  note: '5 Bossów pod rząd' }
     };
     el.modesBar.innerHTML = Data.SESSION_MODES.map((m) => {
       const cfg = modeUI[m.id] || { icon: m.icon, label: m.name + ' (' + m.badge + ')', note: m.description };
       const selected = ui.selectedModeId === m.id;
+      const brCls = m.id === 'boss_rush' ? ' boss-rush-btn' : '';
       return (
-        '<button type="button" class="mode-btn' + (selected ? ' selected' : '') + '" data-select-mode="' + esc(m.id) + '">' +
+        '<button type="button" class="mode-btn' + brCls + (selected ? ' selected' : '') + '" data-select-mode="' + esc(m.id) + '">' +
           '<div class="mode-left">' +
             '<span class="mode-icon">' + cfg.icon + '</span>' +
             '<div style="min-width:0;">' +
@@ -5286,7 +5463,42 @@
     el.bestiaryCountTxt.textContent = seenTotal + '/' + allTotal;
   }
 
+  let activeLbFilter = 'all';
+
+  function renderLeaderboard() {
+    const listEl = document.getElementById('leaderboardList');
+    if (!listEl || typeof Store.getLeaderboard !== 'function') return;
+    const rows = Store.getLeaderboard(activeLbFilter);
+    if (!rows || rows.length === 0) {
+      listEl.innerHTML = '<div class="lb-empty">Brak zapisanych wyników w tej kategorii — ukończ wyprawę, aby wpisać się do Kroniki! ✨</div>';
+      return;
+    }
+    const modeNames = { quick: 'Szybka', classic: 'Klasyczna', epic: 'Epicka', boss_rush: '⚔️ Boss Rush' };
+    listEl.innerHTML = rows.map((r, idx) => {
+      const fox = Data.FOXES_BY_ID ? Data.FOXES_BY_ID[r.foxId] : null;
+      const stage = Data.STAGES_BY_ID ? Data.STAGES_BY_ID[r.stageId] : null;
+      const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : ('#' + (idx + 1));
+      const modeLbl = modeNames[r.modeId] || r.modeId;
+      const badge = r.victory ? '🏆 ' : '';
+      const comboTxt = r.maxCombo >= 10 ? (' • 🔥×' + r.maxCombo) : '';
+      const bossTxt = r.bossKills > 0 ? (' • 👑' + r.bossKills) : '';
+      return (
+        '<div class="lb-row' + (idx === 0 ? ' top-1' : '') + '">' +
+          '<div class="lb-rank">' + medal + '</div>' +
+          '<img class="lb-fox-img" src="' + esc(fox ? fox.imgSrc : 'assets/hero_star.png') + '" alt="">' +
+          '<div class="lb-main">' +
+            '<div class="lb-name">' + badge + esc(fox ? fox.name : 'Lisek') + ' • ' + esc(modeLbl) + '</div>' +
+            '<div class="lb-meta">' + esc(stage ? stage.name : '') + ' • Poz. ' + r.level + ' • ⚔️' + formatNumber(r.kills) + bossTxt + comboTxt + '</div>' +
+          '</div>' +
+          '<div class="lb-score">⭐ ' + formatNumber(r.score) + '</div>' +
+          '<div class="lb-time">' + formatTime(r.durationSec) + '</div>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
   function renderAchievements() {
+    renderLeaderboard();
     const state = Store.getState();
     const unclaimedList = Store.getUnclaimedAchievements();
     const totalUnclaimedDust = unclaimedList.reduce((acc, a) => acc + (a.reward || 0), 0);
@@ -5727,10 +5939,23 @@
     el.hudRevivesChip.classList.toggle('visible', revives > 0);
     if (revives > 0) el.hudRevivesChip.textContent = '🔥 ×' + revives;
 
-    // Run stats
+    // Run stats & v2.0.0 Dynamic COMBO Badge
     el.hudDustRun.textContent = formatNumber(h.stardustInRun || 0);
     el.hudKills.textContent = formatNumber(h.kills || 0);
     el.hudScore.textContent = formatNumber(h.score || 0);
+    if (h.bossRush) {
+      el.hudPhaseTxt.textContent = '⚔️ Boss ' + Math.min(h.bossRush.total, Math.max(1, h.bossRush.index || 1)) + '/' + h.bossRush.total;
+    }
+    const comboEl = document.getElementById('hudComboBadge');
+    if (comboEl) {
+      const c = Math.floor(Number(h.combo) || 0);
+      if (c >= 5) {
+        comboEl.textContent = '🔥 COMBO ×' + c;
+        comboEl.className = 'visible' + (c >= 100 ? ' tier-4' : c >= 50 ? ' tier-3' : c >= 25 ? ' tier-2' : '');
+      } else {
+        comboEl.className = '';
+      }
+    }
 
     // Weapons Strip (diffed)
     const weapons = Array.isArray(h.weapons) ? h.weapons : [];
@@ -7009,6 +7234,38 @@
     renderAllHub();
     bindEvents();
 
+    const lbPanel = document.getElementById('leaderboardPanel');
+    if (lbPanel) {
+      lbPanel.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-lb-filter]');
+        if (!btn) return;
+        activeLbFilter = btn.dataset.lbFilter || 'all';
+        lbPanel.querySelectorAll('[data-lb-filter]').forEach((b) => b.classList.toggle('active', b === btn));
+        renderLeaderboard();
+      });
+    }
+
+    let bossIntroHideTimer = null;
+    function showBossIntro(info) {
+      const box = document.getElementById('bossIntroBanner');
+      if (!box || !info) return;
+      const img = document.getElementById('bossIntroImg');
+      const tag = document.getElementById('bossIntroTag');
+      const name = document.getElementById('bossIntroName');
+      const sub = document.getElementById('bossIntroSub');
+      if (img && info.imgSrc) img.src = info.imgSrc;
+      if (tag) {
+        const numTxt = info.bossNum ? (' ' + info.bossNum + '/' + info.totalBosses) : '';
+        tag.textContent = info.isFinal ? ('👑 FINAŁOWY BOSS' + numTxt) : ('⚠️ BOSS NADCHODZI' + numTxt);
+      }
+      if (name) name.textContent = info.name || 'Pradawny Boss';
+      if (sub) sub.textContent = info.title || '';
+      box.style.setProperty('--boss-col', info.color || '#ffcf66');
+      box.classList.add('visible');
+      if (bossIntroHideTimer) clearTimeout(bossIntroHideTimer);
+      bossIntroHideTimer = setTimeout(() => { box.classList.remove('visible'); }, 2800);
+    }
+
     // Initialize LisekGame engine
     if (window.LisekGame && typeof window.LisekGame.init === 'function') {
       window.LisekGame.init(el.canvas, {
@@ -7027,6 +7284,7 @@
           const icon = evoObj && evoObj.icon ? evoObj.icon : '✨';
           showBanner('✨ EWOLUCJA! ' + icon + ' ' + name + '!', 'evo', 4200);
         },
+        onBossIntro: showBossIntro,
         onChestOpen,
         onMerchantOpen,
         onPactOpen,
@@ -7065,7 +7323,7 @@
 <script>
 (function(){
   'use strict';
-  var APP_VERSION = '1.5.0';
+  var APP_VERSION = '2.0.0';
   window.__LISEK_APP_VERSION__ = APP_VERSION;
 
   var versionBadge = document.getElementById('pwaVersionBadge');

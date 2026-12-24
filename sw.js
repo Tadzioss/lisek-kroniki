@@ -1,6 +1,6 @@
 /* Lisek i Zaczarowana Polana — Kroniki | PWA Service Worker */
 /* Aby wysłać aktualizację graczom, podbij APP_VERSION poniżej (np. '1.2.1') i wgraj pliki na serwer! */
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '2.0.0';
 const CACHE_NAME = 'lisek-kroniki-v' + APP_VERSION;
 
 const PRECACHE_URLS = [
@@ -20,7 +20,9 @@ const PRECACHE_URLS = [
   "./assets/bg_frost.jpg",
   "./assets/bg_meadow.jpg",
   "./assets/boss_aurora_queen.png",
+  "./assets/boss_aurora_queen_anim.png",
   "./assets/boss_autumn_ent.png",
+  "./assets/boss_autumn_ent_anim.png",
   "./assets/boss_crystal_dragon.png",
   "./assets/boss_crystal_dragon_down.png",
   "./assets/boss_crystal_dragon_up.png",
@@ -28,17 +30,29 @@ const PRECACHE_URLS = [
   "./assets/boss_moon_owl_down.png",
   "./assets/boss_moon_owl_up.png",
   "./assets/boss_mushroom_king.png",
+  "./assets/boss_mushroom_king_anim.png",
   "./assets/enemy_acorn.png",
+  "./assets/enemy_acorn_anim.png",
   "./assets/enemy_bat.png",
+  "./assets/enemy_bat_anim.png",
   "./assets/enemy_golem.png",
+  "./assets/enemy_golem_anim.png",
   "./assets/enemy_hedgehog.png",
+  "./assets/enemy_hedgehog_anim.png",
   "./assets/enemy_lantern.png",
+  "./assets/enemy_lantern_anim.png",
   "./assets/enemy_moth.png",
+  "./assets/enemy_moth_anim.png",
   "./assets/enemy_mushroom.png",
+  "./assets/enemy_mushroom_anim.png",
   "./assets/enemy_pinecone.png",
+  "./assets/enemy_pinecone_anim.png",
   "./assets/enemy_scarab.png",
+  "./assets/enemy_scarab_anim.png",
   "./assets/enemy_slime.png",
+  "./assets/enemy_slime_anim.png",
   "./assets/enemy_spider.png",
+  "./assets/enemy_spider_anim.png",
   "./assets/hero_autumn.png",
   "./assets/hero_autumn_anim.png",
   "./assets/hero_flame.png",

@@ -274,6 +274,49 @@
           melody: [69, 73, 74, 76, 79, 81]
         }
       ]
+    },
+
+    // Finał Kronik — Heroiczny 98 BPM motyw ostatecznego starcia i Boss Rush
+    finale: {
+      bpm: 98,
+      padCutoff: 640,
+      padGain: 0.54,
+      harpGain: 0.78,
+      celestaGain: 0.44,
+      celestaChance: 0.56,
+      drumPulse: true,
+      arpPatterns: [
+        [0, 2, 4, 5, 3, 4, 2, 1],
+        [0, 3, 5, 4, 2, 5, 3, 1],
+        [0, 1, 4, 5, 4, 2, 3, 5],
+        [0, 2, 5, 3, 5, 4, 2, 1]
+      ],
+      chords: [
+        // Em9 heroic
+        {
+          pad: [40, 52, 59, 64],
+          arp: [52, 59, 62, 64, 67, 71],
+          melody: [71, 74, 76, 78, 79, 83]
+        },
+        // Cmaj9 soaring
+        {
+          pad: [36, 48, 55, 60],
+          arp: [55, 59, 60, 64, 67, 71],
+          melody: [71, 72, 76, 79, 83, 84]
+        },
+        // Dadd9 radiant
+        {
+          pad: [38, 50, 57, 62],
+          arp: [57, 62, 64, 66, 69, 74],
+          melody: [74, 76, 78, 81, 83, 86]
+        },
+        // B7sus4 dramatic lift
+        {
+          pad: [35, 47, 54, 59],
+          arp: [54, 57, 59, 63, 66, 71],
+          melody: [71, 75, 76, 78, 81, 83]
+        }
+      ]
     }
   };
 
@@ -629,7 +672,7 @@
       q = 0.8
     }) {
       const ctx = this.ctx;
-      const dest = bus || this.sfxBus;
+      const dest = bus || this._resolveSfxDest();
       if (!ctx || !dest) return;
 
       const t = (time !== null ? time : ctx.currentTime) + delay;
@@ -822,7 +865,7 @@
       bus = null
     }) {
       const ctx = this.ctx;
-      const dest = bus || this.sfxBus;
+      const dest = bus || this._resolveSfxDest();
       if (!ctx || !dest || !this.noiseBuffer) return;
 
       const t = (startTime !== null ? startTime : ctx.currentTime) + delay;
@@ -3045,11 +3088,41 @@
     heal: () => instance.heal(),
     magnet: () => instance.magnet(),
     duckMusic: (durationSec = 1.3, depth = 0.24) => instance.duckMusic(durationSec, depth),
-    footstep: (biomeStyle = 'meadow') => instance.footstep(biomeStyle)
+    footstep: (biomeStyle = 'meadow') => instance.footstep(biomeStyle),
+    setPan: (pan = 0) => instance.setPan(pan),
+    foliageRustle: () => instance.foliageRustle(),
+    waterSplash: () => instance.waterSplash(),
+    comboMilestone: (tier = 1) => instance.comboMilestone(tier)
   };
 
-  // v1.3.0 polish methods attached cleanly onto instance prototype
+  // v1.3.0 & v2.0.0 Audio 2.0 methods attached cleanly onto instance prototype
   Object.assign(Object.getPrototypeOf(instance), {
+    setPan(pan = 0) {
+      this._activePan = clamp(Number(pan) || 0, -0.85, 0.85);
+      this._panExpiryMs = nowMs() + 45;
+    },
+    _resolveSfxDest() {
+      if (!this.ctx || !this.sfxBus) return this.sfxBus;
+      const pan = (this._activePan && nowMs() <= (this._panExpiryMs || 0)) ? this._activePan : 0;
+      if (Math.abs(pan) < 0.04 || typeof this.ctx.createStereoPanner !== 'function') {
+        return this.sfxBus;
+      }
+      // Cache a small 9-bucket stereo panner pool (-0.8..+0.8) -> ZERO node GC churn at 60 FPS!
+      if (!this._panPool) this._panPool = Object.create(null);
+      const bucket = Math.round(pan * 5) / 5;
+      const key = String(bucket);
+      if (!this._panPool[key]) {
+        try {
+          const pNode = this.ctx.createStereoPanner();
+          pNode.pan.value = bucket;
+          pNode.connect(this.sfxBus);
+          this._panPool[key] = pNode;
+        } catch (_) {
+          return this.sfxBus;
+        }
+      }
+      return this._panPool[key];
+    },
     duckMusic(durationSec = 1.3, depth = 0.24) {
       if (!this.ctx || !this.musicBus || this.musicMuted) return;
       const t = this.ctx.currentTime;
@@ -3068,19 +3141,50 @@
       const t = ctx.currentTime;
       const jitter = 0.9 + Math.random() * 0.22;
       if (biomeStyle === 'autumn') {
-        // Crisp dry autumn leaf rustle
         this._playNoise({ startTime: t, dur: 0.055, vol: 0.022, attack: 0.005, filterType: 'bandpass', freqStart: 2200 * jitter, freqEnd: 1400 * jitter, q: 1.6 });
       } else if (biomeStyle === 'crystal') {
-        // Gentle stone-crystal tap
         this._playTone({ freq: 520 * jitter, freqEnd: 340 * jitter, dur: 0.04, type: 'triangle', vol: 0.015, attack: 0.003, time: t });
         this._playNoise({ startTime: t, dur: 0.032, vol: 0.012, attack: 0.003, filterType: 'highpass', freqStart: 1800, freqEnd: 2400, q: 1.0 });
       } else if (biomeStyle === 'frost') {
-        // Soft powdery snow crunch
         this._playNoise({ startTime: t, dur: 0.068, vol: 0.024, attack: 0.008, filterType: 'bandpass', freqStart: 1650 * jitter, freqEnd: 950 * jitter, q: 1.1 });
       } else {
-        // Soft dewy grass brush
         this._playNoise({ startTime: t, dur: 0.045, vol: 0.016, attack: 0.006, filterType: 'bandpass', freqStart: 1400 * jitter, freqEnd: 900 * jitter, q: 1.2 });
       }
+    },
+    foliageRustle() {
+      const ctx = this._ensureSfx();
+      if (!ctx) return;
+      if (!this._canPlay('foliageRustle', 210)) return;
+      const t = ctx.currentTime;
+      const jitter = 0.88 + Math.random() * 0.26;
+      this._playNoise({ startTime: t, dur: 0.095, vol: 0.026, attack: 0.012, filterType: 'bandpass', freqStart: 2400 * jitter, freqEnd: 1300 * jitter, q: 1.4 });
+    },
+    waterSplash() {
+      const ctx = this._ensureSfx();
+      if (!ctx) return;
+      if (!this._canPlay('waterSplash', 160)) return;
+      const t = ctx.currentTime;
+      const jitter = 0.92 + Math.random() * 0.2;
+      this._playNoise({ startTime: t, dur: 0.13, vol: 0.036, attack: 0.006, filterType: 'bandpass', freqStart: 1800 * jitter, freqEnd: 3600 * jitter, q: 1.5 });
+      this._playTone({ freq: 620 * jitter, freqEnd: 1180 * jitter, dur: 0.09, type: 'sine', vol: 0.024, attack: 0.004, time: t });
+    },
+    comboMilestone(tier = 1) {
+      const ctx = this._ensureSfx();
+      if (!ctx) return;
+      if (!this._canPlay('comboMilestone', 420)) return;
+      const t = ctx.currentTime;
+      const base = tier >= 4 ? 78 : tier >= 3 ? 74 : tier >= 2 ? 71 : 69;
+      [0, 4, 7, 12].forEach((semi, idx) => {
+        this._playTone({
+          freq: midiToHz(base + semi),
+          dur: 0.16,
+          type: 'triangle',
+          vol: 0.034,
+          attack: 0.004,
+          delay: idx * 0.04,
+          time: t
+        });
+      });
     }
   });
 

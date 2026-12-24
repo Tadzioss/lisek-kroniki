@@ -89,7 +89,23 @@
     boss_moon_owl_up: 'assets/boss_moon_owl_up.png',
     boss_moon_owl_down: 'assets/boss_moon_owl_down.png',
     boss_crystal_dragon_up: 'assets/boss_crystal_dragon_up.png',
-    boss_crystal_dragon_down: 'assets/boss_crystal_dragon_down.png'
+    boss_crystal_dragon_down: 'assets/boss_crystal_dragon_down.png',
+
+    // 14 pełnych 4-klatkowych arkuszy animacji 11 wrogów i 3 bossów (56 nowych klatek!)
+    enemy_slime_anim: 'assets/enemy_slime_anim.png',
+    enemy_pinecone_anim: 'assets/enemy_pinecone_anim.png',
+    enemy_moth_anim: 'assets/enemy_moth_anim.png',
+    enemy_mushroom_anim: 'assets/enemy_mushroom_anim.png',
+    enemy_scarab_anim: 'assets/enemy_scarab_anim.png',
+    enemy_acorn_anim: 'assets/enemy_acorn_anim.png',
+    enemy_hedgehog_anim: 'assets/enemy_hedgehog_anim.png',
+    enemy_golem_anim: 'assets/enemy_golem_anim.png',
+    enemy_lantern_anim: 'assets/enemy_lantern_anim.png',
+    enemy_spider_anim: 'assets/enemy_spider_anim.png',
+    enemy_bat_anim: 'assets/enemy_bat_anim.png',
+    boss_mushroom_king_anim: 'assets/boss_mushroom_king_anim.png',
+    boss_autumn_ent_anim: 'assets/boss_autumn_ent_anim.png',
+    boss_aurora_queen_anim: 'assets/boss_aurora_queen_anim.png'
   };
 
   /* ==========================================================================
@@ -514,6 +530,21 @@
       miniBossFrac: 0.35,
       secondMiniBossFrac: 0.68,
       description: 'Wielka 18-minutowa próba z dwoma mini-bossami, gęstymi falami i ogromną premią Gwiezdnego Pyłu.'
+    },
+    {
+      id: 'boss_rush',
+      name: 'Polowanie na Bossów',
+      badge: '5 Bossów',
+      icon: '⚔️',
+      durationSec: 300,
+      xpRateMult: 2.25,
+      spawnRateMult: 1.10,
+      stardustMult: 2.0,
+      bossHpMult: 0.72,
+      isBossRush: true,
+      miniBossFrac: null,
+      secondMiniBossFrac: null,
+      description: 'Intensywny 5-minutowy Boss Rush! Wszyscy 5 Bossów jeden po drugim z gwarantowaną skrzynią po każdym pokonaniu.'
     }
   ];
 
@@ -2381,6 +2412,7 @@
       activeDarkMoonIds: [],
       bestDarkMoonByStage: {},
       completedDailies: {},
+      leaderboard: [],
       stats: {
         totalRuns: 0,
         totalVictories: 0,
@@ -2391,6 +2423,8 @@
         bestLevel: 0,
         bestScore: 0,
         bestKillsInRun: 0,
+        bestMaxCombo: 0,
+        bossRushVictories: 0,
         totalStardustEarned: 0,
         totalStardustSpent: 0,
         shrinesCleared: 0,
@@ -2481,6 +2515,28 @@
           state.completedDailies[dateKey] = true;
         }
       }
+    }
+
+    if (Array.isArray(raw.leaderboard)) {
+      state.leaderboard = raw.leaderboard
+        .filter((e) => e && typeof e === 'object' && Number.isFinite(Number(e.score)))
+        .slice(0, 20)
+        .map((e) => ({
+          score: Math.max(0, Math.floor(Number(e.score) || 0)),
+          victory: Boolean(e.victory),
+          foxId: FOXES_BY_ID[e.foxId] ? e.foxId : 'star',
+          stageId: STAGES_BY_ID[e.stageId] ? e.stageId : 'meadow',
+          modeId: SESSION_MODES_BY_ID[e.modeId] ? e.modeId : 'classic',
+          durationSec: Math.max(0, Math.floor(Number(e.durationSec) || 0)),
+          level: Math.max(1, Math.floor(Number(e.level) || 1)),
+          kills: Math.max(0, Math.floor(Number(e.kills) || 0)),
+          bossKills: Math.max(0, Math.floor(Number(e.bossKills) || 0)),
+          maxCombo: Math.max(0, Math.floor(Number(e.maxCombo) || 0)),
+          evolutions: Array.isArray(e.evolutions) ? e.evolutions.filter((id) => Boolean(EVOLUTIONS[id])).slice(0, 6) : [],
+          darkMoonLevel: Math.max(0, Math.floor(Number(e.darkMoonLevel) || 0)),
+          date: typeof e.date === 'string' ? e.date.slice(0, 20) : ''
+        }))
+        .sort((a, b) => b.score - a.score);
     }
 
     if (raw.stats && typeof raw.stats === 'object') {
@@ -2824,13 +2880,52 @@
       state.stats.totalTimeSec += durationSec;
       state.stats.bestSurvivalSec = Math.max(state.stats.bestSurvivalSec, durationSec);
       state.stats.bestLevel = Math.max(state.stats.bestLevel, level);
+      const maxCombo = Math.max(0, Math.floor(Number(s.maxCombo) || 0));
       state.stats.bestScore = Math.max(state.stats.bestScore, score);
       state.stats.bestKillsInRun = Math.max(state.stats.bestKillsInRun, kills);
+      state.stats.bestMaxCombo = Math.max(state.stats.bestMaxCombo || 0, maxCombo);
+      if (victory && modeId === 'boss_rush') {
+        state.stats.bossRushVictories = (state.stats.bossRushVictories || 0) + 1;
+      }
       state.stats.totalStardustEarned += stardustEarned;
       state.stats.shrinesCleared += shrinesCleared;
       state.stats.merchantPurchases += merchantPurchases;
       state.stats.pactsAccepted += pactsAccepted;
       state.stats.ultimatesUsed += ultimatesUsed;
+
+      // Tablica Rekordów (TOP 10 ogólne + TOP 10 Boss Rush)
+      if (score > 0 || kills > 0) {
+        const entry = {
+          score,
+          victory,
+          foxId,
+          stageId,
+          modeId,
+          durationSec: Math.round(durationSec),
+          level,
+          kills,
+          bossKills: bossKillsInRun,
+          maxCombo,
+          evolutions: Array.isArray(s.evolutions) ? s.evolutions.filter((id) => Boolean(EVOLUTIONS[id])).slice(0, 6) : [],
+          darkMoonLevel,
+          date: new Date().toISOString().slice(0, 10)
+        };
+        if (!Array.isArray(state.leaderboard)) state.leaderboard = [];
+        state.leaderboard.push(entry);
+        state.leaderboard.sort((a, b) => (b.score - a.score) || (b.bossKills - a.bossKills));
+        // Zachowaj TOP 10 ogólnych + TOP 10 z Boss Rush (bez duplikatów)
+        const kept = [];
+        let brCount = 0;
+        let genCount = 0;
+        for (const item of state.leaderboard) {
+          if (item.modeId === 'boss_rush') {
+            if (brCount < 10) { kept.push(item); brCount++; }
+          } else if (genCount < 10) {
+            kept.push(item); genCount++;
+          }
+        }
+        state.leaderboard = kept;
+      }
 
       // Zapamiętaj ostatni wybór (jeśli nie była to wymuszona próba Wyzwania Dnia z nieodblokowanym Liskiem/etapem)
       if (!dailyDateKey) {
@@ -3078,6 +3173,14 @@
       };
     }
 
+    function getLeaderboard(filterMode) {
+      const list = Array.isArray(state.leaderboard) ? state.leaderboard : [];
+      const filtered = filterMode && filterMode !== 'all'
+        ? list.filter((e) => e.modeId === filterMode)
+        : list;
+      return filtered.slice(0, 10);
+    }
+
     function getMemorySnapshot() {
       return memoryBackup;
     }
@@ -3097,6 +3200,7 @@
       getUnclaimedAchievements,
       checkAchievements,
       getAchievementProgress,
+      getLeaderboard,
       recordRunEnd,
       updateSettings,
       setVfxOpacity,
