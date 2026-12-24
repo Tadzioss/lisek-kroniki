@@ -13,22 +13,29 @@
   ========================================================================== */
 
   const ASSET_PATHS = {
-    // Tła biomów i ilustracja tytułowa (5)
+    // Tła biomów i ilustracja tytułowa (6)
     bg_meadow: 'assets/bg_meadow.jpg',
     bg_autumn: 'assets/bg_autumn.jpg',
     bg_crystal: 'assets/bg_crystal.jpg',
     bg_frost: 'assets/bg_frost.jpg',
+    bg_sky: 'assets/bg_sky.jpg',
     keyart: 'assets/keyart.jpg',
 
-    // 6 grywalnych Lisków (6)
+    // 6 grywalnych Lisków + 6 klatek obrotu frontowego (12)
     hero_star: 'assets/hero_star.png',
     hero_autumn: 'assets/hero_autumn.png',
     hero_frost: 'assets/hero_frost.png',
     hero_flame: 'assets/hero_flame.png',
     hero_moon: 'assets/hero_moon.png',
     hero_royal: 'assets/hero_royal.png',
+    hero_star_turn: 'assets/hero_star_turn.png',
+    hero_autumn_turn: 'assets/hero_autumn_turn.png',
+    hero_frost_turn: 'assets/hero_frost_turn.png',
+    hero_flame_turn: 'assets/hero_flame_turn.png',
+    hero_moon_turn: 'assets/hero_moon_turn.png',
+    hero_royal_turn: 'assets/hero_royal_turn.png',
 
-    // 11 wrogów + skrzynia skarbów (12)
+    // 25 wrogów + skrzynia skarbów (26)
     enemy_slime: 'assets/enemy_slime.png',
     enemy_pinecone: 'assets/enemy_pinecone.png',
     enemy_moth: 'assets/enemy_moth.png',
@@ -40,14 +47,29 @@
     enemy_lantern: 'assets/enemy_lantern.png',
     enemy_spider: 'assets/enemy_spider.png',
     enemy_bat: 'assets/enemy_bat.png',
+    enemy_wasp: 'assets/enemy_wasp.png',
+    enemy_toad: 'assets/enemy_toad.png',
+    enemy_briar: 'assets/enemy_briar.png',
+    enemy_crow: 'assets/enemy_crow.png',
+    enemy_pumpkin: 'assets/enemy_pumpkin.png',
+    enemy_boar: 'assets/enemy_boar.png',
+    enemy_crystal_wisp: 'assets/enemy_crystal_wisp.png',
+    enemy_beetle_tank: 'assets/enemy_beetle_tank.png',
+    enemy_yeti_cub: 'assets/enemy_yeti_cub.png',
+    enemy_ice_spirit: 'assets/enemy_ice_spirit.png',
+    enemy_star_hound: 'assets/enemy_star_hound.png',
+    enemy_sun_construct: 'assets/enemy_sun_construct.png',
+    enemy_sky_seraph: 'assets/enemy_sky_seraph.png',
+    enemy_sky_sentinel: 'assets/enemy_sky_sentinel.png',
     prop_chest: 'assets/prop_chest.png',
 
-    // 5 bossów (5)
+    // 6 bossów (6)
     boss_mushroom_king: 'assets/boss_mushroom_king.png',
     boss_moon_owl: 'assets/boss_moon_owl.png',
     boss_autumn_ent: 'assets/boss_autumn_ent.png',
     boss_crystal_dragon: 'assets/boss_crystal_dragon.png',
     boss_aurora_queen: 'assets/boss_aurora_queen.png',
+    boss_astral_phoenix: 'assets/boss_astral_phoenix.png',
 
     // 6 rekwizytów środowiska — Zaczarowana Polana (6)
     prop_mushrooms: 'assets/prop_mushrooms.png',
@@ -75,11 +97,17 @@
     prop_frost_lantern: 'assets/prop_frost_lantern.png',
     prop_frost_pond: 'assets/prop_frost_pond.png',
 
+    // 4 rekwizyty — Podniebna Cytadela Gwiazd (4)
+    prop_sky_tree: 'assets/prop_sky_tree.png',
+    prop_sky_pillar: 'assets/prop_sky_pillar.png',
+    prop_sky_pool: 'assets/prop_sky_pool.png',
+    prop_sky_blossoms: 'assets/prop_sky_blossoms.png',
+
     // 2 specjalne obiekty spotkań: Borsuk-Alchemik i Ołtarz Paktu (2)
     npc_badger_merchant: 'assets/npc_badger_merchant.png',
     prop_pact_altar: 'assets/prop_pact_altar.png',
 
-    // 6 pełnych 16-klatkowych arkuszy animacji Lisków (96 klatek: Bieg, Oddech/Mruganie, Zaklęcie, Sus, Ultimate, Trafienie, Triumf) + 4 klatki skrzydeł Bossów
+    // 6 pełnych 16-klatkowych arkuszy animacji Lisków (96 klatek) + 4 klatki skrzydeł Bossów
     hero_star_anim: 'assets/hero_star_anim.png',
     hero_autumn_anim: 'assets/hero_autumn_anim.png',
     hero_frost_anim: 'assets/hero_frost_anim.png',
@@ -91,7 +119,7 @@
     boss_crystal_dragon_up: 'assets/boss_crystal_dragon_up.png',
     boss_crystal_dragon_down: 'assets/boss_crystal_dragon_down.png',
 
-    // 14 pełnych 4-klatkowych arkuszy animacji 11 wrogów i 3 bossów (56 nowych klatek!)
+    // 29 pełnych 4-klatkowych arkuszy animacji 25 wrogów i 4 bossów
     enemy_slime_anim: 'assets/enemy_slime_anim.png',
     enemy_pinecone_anim: 'assets/enemy_pinecone_anim.png',
     enemy_moth_anim: 'assets/enemy_moth_anim.png',
@@ -103,9 +131,24 @@
     enemy_lantern_anim: 'assets/enemy_lantern_anim.png',
     enemy_spider_anim: 'assets/enemy_spider_anim.png',
     enemy_bat_anim: 'assets/enemy_bat_anim.png',
+    enemy_wasp_anim: 'assets/enemy_wasp_anim.png',
+    enemy_toad_anim: 'assets/enemy_toad_anim.png',
+    enemy_briar_anim: 'assets/enemy_briar_anim.png',
+    enemy_crow_anim: 'assets/enemy_crow_anim.png',
+    enemy_pumpkin_anim: 'assets/enemy_pumpkin_anim.png',
+    enemy_boar_anim: 'assets/enemy_boar_anim.png',
+    enemy_crystal_wisp_anim: 'assets/enemy_crystal_wisp_anim.png',
+    enemy_beetle_tank_anim: 'assets/enemy_beetle_tank_anim.png',
+    enemy_yeti_cub_anim: 'assets/enemy_yeti_cub_anim.png',
+    enemy_ice_spirit_anim: 'assets/enemy_ice_spirit_anim.png',
+    enemy_star_hound_anim: 'assets/enemy_star_hound_anim.png',
+    enemy_sun_construct_anim: 'assets/enemy_sun_construct_anim.png',
+    enemy_sky_seraph_anim: 'assets/enemy_sky_seraph_anim.png',
+    enemy_sky_sentinel_anim: 'assets/enemy_sky_sentinel_anim.png',
     boss_mushroom_king_anim: 'assets/boss_mushroom_king_anim.png',
     boss_autumn_ent_anim: 'assets/boss_autumn_ent_anim.png',
-    boss_aurora_queen_anim: 'assets/boss_aurora_queen_anim.png'
+    boss_aurora_queen_anim: 'assets/boss_aurora_queen_anim.png',
+    boss_astral_phoenix_anim: 'assets/boss_astral_phoenix_anim.png'
   };
 
   /* ==========================================================================
@@ -359,7 +402,7 @@
   const FOXES_BY_ID = Object.fromEntries(FOXES.map((f) => [f.id, f]));
 
   /* ==========================================================================
-     3. 4 ETAPY / BIOMY (KRAINY KRONIK)
+     3. 5 ETAPÓW / BIOMÓW (KRAINY KRONIK — PO 8 PRZECIWNIKÓW + UNIKALNA ARCHITEKTURA!)
   ========================================================================== */
 
   const STAGES = [
@@ -368,9 +411,10 @@
       index: 0,
       roman: 'I',
       name: 'Zaczarowana Polana',
-      subtitle: 'Słoneczna łąka pierwszych zaklęć',
-      description: 'Miękki mech, świetliki tańczące między paprociami i spokojne leśne oczka. Idealne miejsce na rozpoczęcie bajkowej kroniki.',
+      subtitle: 'Błękitna rzeka, drewniane mostki i słoneczne polanki',
+      description: 'Wije się tędy turkusowy strumień z bajkowymi mostkami, a między polanami kryje się aż 8 gatunków leśnych stworków.',
       biomeStyle: 'meadow',
+      archName: 'Rzeka & Drewniane Mostki',
       bgAsset: 'bg_meadow',
       bgSrc: ASSET_PATHS.bg_meadow,
       unlockedByDefault: true,
@@ -383,11 +427,11 @@
       difficultyMult: 1.24,
       stardustMult: 1.0,
       xpMult: 1.0,
-      enemyPool: ['slime', 'pinecone', 'moth', 'mushroom', 'hedgehog'],
+      enemyPool: ['slime', 'pinecone', 'moth', 'mushroom', 'wasp', 'toad', 'briar', 'acorn'],
       rareEnemyId: 'scarab',
       accentColor: '#7be08a',
       phaseLabels: [
-        '☀️ Poranek na Polanie',
+        '☀️ Poranek nad Rzeką',
         '🌅 Złoty Zachód',
         '🌙 Księżycowa Noc',
         '🔮 Poświata Sowy'
@@ -398,9 +442,10 @@
       index: 1,
       roman: 'II',
       name: 'Bursztynowa Knieja',
-      subtitle: 'Złoty las szepczących liści i pradawnych dębów',
-      description: 'Ciepłe promienie przebijają się przez czerwone korony klonów. Pośród korzeni budzą się kolczaste jeżyki, błędne lampiony i stary Ent.',
+      subtitle: 'Kamienne dziedzińce ruin i brukowane trakty klonów',
+      description: 'Starożytne brukowane drogi łączą omszałe ruiny z czterema bramami. Pośród klonów polują dziki, kruki i dyniowe duszki.',
       biomeStyle: 'autumn',
+      archName: 'Dziedzińce Ruin & Bramy',
       bgAsset: 'bg_autumn',
       bgSrc: ASSET_PATHS.bg_autumn,
       unlockedByDefault: false,
@@ -413,11 +458,11 @@
       difficultyMult: 2.18,
       stardustMult: 1.32,
       xpMult: 1.06,
-      enemyPool: ['pinecone', 'acorn', 'hedgehog', 'mushroom', 'moth', 'lantern'],
+      enemyPool: ['acorn', 'hedgehog', 'pinecone', 'crow', 'pumpkin', 'boar', 'lantern', 'mushroom'],
       rareEnemyId: 'scarab',
       accentColor: '#f5a142',
       phaseLabels: [
-        '🍂 Złote Południe',
+        '🍂 Złote Ruiny',
         '🌇 Miedziany Zmierzch',
         '🏮 Noc Lampionów',
         '🌳 Przebudzenie Enta'
@@ -428,9 +473,10 @@
       index: 2,
       roman: 'III',
       name: 'Kryształowa Grota Świetlików',
-      subtitle: 'Podziemne pieczary lśniące turkusowym blaskiem',
-      description: 'Śpiewające kryształy odbijają tysiące iskier nad podziemnym jeziorem. Głębi strzegą kamienne golemy oraz sam Kryształowy Smok.',
+      subtitle: 'Podziemne sale jaskiń połączone mostami kryształów',
+      description: 'Sieć podziemnych komnat oddzielonych ametystowymi rozpadlinami i świetlistymi korytarzami. W głębi czeka Kryształowy Smok.',
       biomeStyle: 'crystal',
+      archName: 'Sale Jaskiń & Korytarze',
       bgAsset: 'bg_crystal',
       bgSrc: ASSET_PATHS.bg_crystal,
       unlockedByDefault: false,
@@ -443,12 +489,12 @@
       difficultyMult: 2.58,
       stardustMult: 1.65,
       xpMult: 1.12,
-      enemyPool: ['slime', 'moth', 'golem', 'lantern', 'bat', 'acorn'],
+      enemyPool: ['golem', 'lantern', 'bat', 'spider', 'crystal_wisp', 'beetle_tank', 'moth', 'toad'],
       rareEnemyId: 'scarab',
       accentColor: '#5be6ff',
       phaseLabels: [
-        '💎 Lśnienie Kryształów',
-        '🌊 Turkusowy Przypływ',
+        '💎 Sale Kryształów',
+        '🌊 Turkusowe Mosty',
         '✨ Głębia Świetlików',
         '🐉 Ryk Smoka'
       ]
@@ -458,29 +504,61 @@
       index: 3,
       roman: 'IV',
       name: 'Gwiezdny Szczyt Księżyca',
-      subtitle: 'Śnieżna korona pod wstęgami zorzy polarnej',
-      description: 'Najwyższa góra krainy, gdzie niebo spływa szmaragdową zorzą. Tylko najdzielniejszy Lisek sprosta Królowej Zorzy Polarnej.',
+      subtitle: 'Śnieżne tarasy i lodowe mosty nad gwiezdną przepaścią',
+      description: 'Wysokogórskie półki skalne rozdzielają bezdenne szczeliny lodowca spięte łukami szronu. Na szczycie włada Królowa Zorzy.',
       biomeStyle: 'frost',
+      archName: 'Lodowcowe Tarasy & Mosty',
       bgAsset: 'bg_frost',
       bgSrc: ASSET_PATHS.bg_frost,
       unlockedByDefault: false,
       unlockCost: 480,
       unlockByClearingStageId: 'crystal',
-      nextStageId: null,
+      nextStageId: 'sky_citadel',
       miniBossId: 'crystal_dragon',
       secondMiniBossId: 'autumn_ent',
       finalBossId: 'aurora_queen',
       difficultyMult: 3.15,
       stardustMult: 2.00,
       xpMult: 1.18,
-      enemyPool: ['spider', 'bat', 'golem', 'moth', 'lantern', 'acorn'],
+      enemyPool: ['spider', 'bat', 'yeti_cub', 'ice_spirit', 'golem', 'crystal_wisp', 'crow', 'beetle_tank'],
       rareEnemyId: 'scarab',
       accentColor: '#8dffdc',
       phaseLabels: [
-        '❄️ Śnieżny Świt',
+        '❄️ Lodowe Tarasy',
         '🌌 Blask Zorzy',
         '🌠 Gwiezdna Zamieć',
         '👑 Tron Królowej Zorzy'
+      ]
+    },
+    {
+      id: 'sky_citadel',
+      index: 4,
+      roman: 'V',
+      name: 'Podniebna Cytadela Gwiazd',
+      subtitle: 'Latające marmurowe wyspy i złote mosty nad chmurami',
+      description: 'Endgame ponad obłokami! Starożytne świątynne wyspy połączone mostami ze światła gwiazd. Na końcu strzeże ich sam Astralny Feniks.',
+      biomeStyle: 'sky',
+      archName: 'Latające Wyspy & Mosty Gwiazd',
+      bgAsset: 'bg_sky',
+      bgSrc: ASSET_PATHS.bg_sky,
+      unlockedByDefault: false,
+      unlockCost: 680,
+      unlockByClearingStageId: 'frost',
+      nextStageId: null,
+      miniBossId: 'crystal_dragon',
+      secondMiniBossId: 'aurora_queen',
+      finalBossId: 'astral_phoenix',
+      difficultyMult: 3.75,
+      stardustMult: 2.40,
+      xpMult: 1.25,
+      enemyPool: ['sky_seraph', 'sky_sentinel', 'star_hound', 'sun_construct', 'crystal_wisp', 'ice_spirit', 'bat', 'golem'],
+      rareEnemyId: 'scarab',
+      accentColor: '#ffd978',
+      phaseLabels: [
+        '🏛️ Marmurowe Wyspy',
+        '🌠 Złote Mosty Chmur',
+        '✨ Zmierzch Konstelacji',
+        '🔥 Przebudzenie Feniksa'
       ]
     }
   ];
@@ -488,7 +566,7 @@
   const STAGES_BY_ID = Object.fromEntries(STAGES.map((s) => [s.id, s]));
 
   /* ==========================================================================
-     4. TRYBY DŁUGOŚCI WYPRAWY (6 / 12 / 18 MINUT)
+     4. TRYBY DŁUGOŚCI WYPRAWY (6 / 12 / 18 MINUT + BOSS RUSH)
   ========================================================================== */
 
   const SESSION_MODES = [
@@ -534,17 +612,17 @@
     {
       id: 'boss_rush',
       name: 'Polowanie na Bossów',
-      badge: '5 Bossów',
+      badge: '6 Bossów',
       icon: '⚔️',
-      durationSec: 300,
-      xpRateMult: 2.25,
+      durationSec: 360,
+      xpRateMult: 2.35,
       spawnRateMult: 1.10,
-      stardustMult: 2.0,
+      stardustMult: 2.25,
       bossHpMult: 0.72,
       isBossRush: true,
       miniBossFrac: null,
       secondMiniBossFrac: null,
-      description: 'Intensywny 5-minutowy Boss Rush! Wszyscy 5 Bossów jeden po drugim z gwarantowaną skrzynią po każdym pokonaniu.'
+      description: 'Intensywny 6-minutowy Boss Rush! Wszyscy 6 Bossów jeden po drugim (aż po Astralnego Feniksa!) z gwarantowaną skrzynią po każdym pokonaniu.'
     }
   ];
 
@@ -823,10 +901,181 @@
         { count: 8, damage: 26, cooldown: 0.76, speed: 465, duration: 5.5, honeySlow: true },
         { count: 11, damage: 34, cooldown: 0.68, speed: 510, duration: 6.2, honeySlow: true }
       ]
+    },
+
+    comet: {
+      id: 'comet',
+      name: 'Kometa Przeznaczenia',
+      icon: '☄️',
+      color: '#ff9666',
+      glowColor: 'rgba(255, 150, 102, 0.62)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: 'powercrystal',
+      evolutionId: 'supernova_comet',
+      shortDesc: 'Przyzywa potężną ognistą kometę z warkoczem gwiazd, która wybucha z falą uderzeniową.',
+      levelDescs: [
+        'Ciska ognistą kometę z gwiezdnym warkoczem w najgęstsze skupisko wrogów.',
+        'Większy promień wybuchu, krótszy CD i +26% obrażeń kosmicznych.',
+        'Wzywa 2 komety naraz, pozostawiające za sobą pas płonącego pyłu.',
+        'Szybszy lot, potężna fala odrzutu i +28% obrażeń.',
+        '3 gigantyczne komety przeznaczenia rozrywające hordy w kaskadzie meteorów!'
+      ],
+      stats: [
+        { count: 1, damage: 46, cooldown: 2.35, speed: 470, radius: 74, trailDamage: 14 },
+        { count: 1, damage: 58, cooldown: 2.15, speed: 500, radius: 86, trailDamage: 18 },
+        { count: 2, damage: 68, cooldown: 1.98, speed: 530, radius: 96, trailDamage: 22 },
+        { count: 2, damage: 86, cooldown: 1.78, speed: 565, radius: 108, trailDamage: 28 },
+        { count: 3, damage: 108, cooldown: 1.56, speed: 610, radius: 124, trailDamage: 36 }
+      ]
+    },
+
+    prism: {
+      id: 'prism',
+      name: 'Pryzmat Światła',
+      icon: '🌈',
+      color: '#8af5ff',
+      glowColor: 'rgba(138, 245, 255, 0.64)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: 'tome',
+      evolutionId: 'celestial_beam',
+      shortDesc: 'Rozszczepia światło na przebijające tęczowe promienie przecinające wrogów na wylot.',
+      levelDescs: [
+        'Wystrzeliwuje 2 przebijające tęczowe promienie w stronę najbliższego wroga.',
+        'Rozszczepia wiązkę na 3 promienie i zwiększa obrażenia o +24%.',
+        'Szersze wiązki pryzmatu o większym zasięgu i szybszym ładowaniu.',
+        '4 promienie odbijające się światłem gwiazd (+28% obrażeń).',
+        '5 potężnych wiązek pryzmatu przeszywających całą arenę na wskroś!'
+      ],
+      stats: [
+        { beams: 2, damage: 26, cooldown: 1.85, range: 340, width: 22 },
+        { beams: 3, damage: 32, cooldown: 1.72, range: 375, width: 25 },
+        { beams: 3, damage: 40, cooldown: 1.58, range: 420, width: 29 },
+        { beams: 4, damage: 51, cooldown: 1.44, range: 460, width: 32 },
+        { beams: 5, damage: 64, cooldown: 1.28, range: 510, width: 36 }
+      ]
     }
   };
 
   const WEAPONS_LIST = Object.values(WEAPONS);
+
+  /* ==========================================================================
+     5B. SYSTEM ODBLOKOWYWANIA BRONI ZA OSIĄGNIĘCIA (4 STARTOWE + 8 DO ODKRYCIA)
+  ========================================================================== */
+
+  const DEFAULT_UNLOCKED_WEAPONS = ['fireflies', 'boomerang', 'dewnova', 'acorns'];
+
+  const WEAPON_UNLOCK_RULES = {
+    starfall: {
+      weaponId: 'starfall',
+      requirementText: 'Osiągnij Poz. 8 w wyprawie lub pokonaj łącznie 100 wrogów',
+      shortReq: 'Poz. 8 lub 100 zabójstw',
+      progress: (s, live) => {
+        const bestLvl = Math.max(Number(s?.stats?.bestLevel) || 0, Number(live?.level) || 0);
+        const kills = (Number(s?.stats?.totalKills) || 0) + (Number(live?.kills) || 0);
+        if (bestLvl >= 8 || kills >= 100) return { current: 100, target: 100, label: 'Odblokowano!' };
+        const pctLvl = bestLvl / 8;
+        const pctKills = kills / 100;
+        return pctLvl >= pctKills
+          ? { current: bestLvl, target: 8, label: `Poz. ${bestLvl}/8` }
+          : { current: kills, target: 100, label: `${kills}/100 wrogów` };
+      },
+      check: (s, live) =>
+        Math.max(Number(s?.stats?.bestLevel) || 0, Number(live?.level) || 0) >= 8 ||
+        (Number(s?.stats?.totalKills) || 0) + (Number(live?.kills) || 0) >= 100
+    },
+    lightning: {
+      weaponId: 'lightning',
+      requirementText: 'Osiągnij serię COMBO ×25 podczas wyprawy',
+      shortReq: 'COMBO ×25',
+      progress: (s, live) => {
+        const best = Math.max(Number(s?.stats?.bestMaxCombo) || 0, Number(live?.maxCombo) || 0);
+        return { current: Math.min(25, best), target: 25, label: `COMBO ×${Math.min(25, best)}/25` };
+      },
+      check: (s, live) => Math.max(Number(s?.stats?.bestMaxCombo) || 0, Number(live?.maxCombo) || 0) >= 25
+    },
+    lanterns: {
+      weaponId: 'lanterns',
+      requirementText: 'Pokonaj swojego pierwszego Bossa (lub Mini-Bossa)',
+      shortReq: 'Pokonaj 1 Bossa',
+      progress: (s, live) => {
+        const n = (Number(s?.stats?.totalBossKills) || 0) + (Number(live?.bossKills) || 0);
+        return { current: Math.min(1, n), target: 1, label: `${Math.min(1, n)}/1 Boss` };
+      },
+      check: (s, live) => (Number(s?.stats?.totalBossKills) || 0) + (Number(live?.bossKills) || 0) >= 1
+    },
+    crescents: {
+      weaponId: 'crescents',
+      requirementText: 'Przetrwaj 5 minut w jednej wyprawie lub pokonaj 2 Bossów',
+      shortReq: '5 min lub 2 Bossów',
+      progress: (s, live) => {
+        const bestSec = Math.max(Number(s?.stats?.bestSurvivalSec) || 0, Number(live?.timeSec) || 0);
+        const bosses = (Number(s?.stats?.totalBossKills) || 0) + (Number(live?.bossKills) || 0);
+        if (bestSec >= 300 || bosses >= 2) return { current: 300, target: 300, label: 'Odblokowano!' };
+        return (bestSec / 300) >= (bosses / 2)
+          ? { current: Math.floor(bestSec), target: 300, label: `${Math.floor(bestSec / 60)}m ${Math.floor(bestSec % 60)}s / 5m` }
+          : { current: bosses, target: 2, label: `${bosses}/2 Bossów` };
+      },
+      check: (s, live) =>
+        Math.max(Number(s?.stats?.bestSurvivalSec) || 0, Number(live?.timeSec) || 0) >= 300 ||
+        (Number(s?.stats?.totalBossKills) || 0) + (Number(live?.bossKills) || 0) >= 2
+    },
+    harp: {
+      weaponId: 'harp',
+      requirementText: 'Otwórz łącznie 3 Skrzynie Skarbów (z bossów lub żuczków)',
+      shortReq: '3 Skrzynie Skarbów',
+      progress: (s, live) => {
+        const n = (Number(s?.stats?.chestsOpened) || 0) + (Number(live?.chestsOpened) || 0);
+        return { current: Math.min(3, n), target: 3, label: `${Math.min(3, n)}/3 skrzynie` };
+      },
+      check: (s, live) => (Number(s?.stats?.chestsOpened) || 0) + (Number(live?.chestsOpened) || 0) >= 3
+    },
+    bees: {
+      weaponId: 'bees',
+      requirementText: 'Oczyść 2 Kapliczki Runiczne lub kup 2 towary u Borsuka',
+      shortReq: '2 Kapliczki lub zakupy',
+      progress: (s, live) => {
+        const n =
+          (Number(s?.stats?.shrinesCleared) || 0) + (Number(live?.shrinesCleared) || 0) +
+          (Number(s?.stats?.merchantPurchases) || 0) + (Number(live?.merchantPurchases) || 0);
+        return { current: Math.min(2, n), target: 2, label: `${Math.min(2, n)}/2 spotkania` };
+      },
+      check: (s, live) =>
+        (Number(s?.stats?.shrinesCleared) || 0) + (Number(live?.shrinesCleared) || 0) +
+        (Number(s?.stats?.merchantPurchases) || 0) + (Number(live?.merchantPurchases) || 0) >= 2
+    },
+    comet: {
+      weaponId: 'comet',
+      requirementText: 'Przebudź swoją pierwszą Legendarną Ewolucję broni',
+      shortReq: '1 Legendarna Ewolucja',
+      progress: (s, live) => {
+        const n = Math.max(
+          Array.isArray(s?.discoveredEvolutions) ? s.discoveredEvolutions.length : 0,
+          Number(live?.evolutionsCount) || 0
+        );
+        return { current: Math.min(1, n), target: 1, label: `${Math.min(1, n)}/1 Ewolucja` };
+      },
+      check: (s, live) =>
+        (Array.isArray(s?.discoveredEvolutions) && s.discoveredEvolutions.length >= 1) ||
+        (Number(live?.evolutionsCount) || 0) >= 1
+    },
+    prism: {
+      weaponId: 'prism',
+      requirementText: 'Pokonaj łącznie 3 Bossów lub ukończ Kryształową Grotę / Boss Rush',
+      shortReq: '3 Bossów lub Grota/Rush',
+      progress: (s, live) => {
+        const bosses = (Number(s?.stats?.totalBossKills) || 0) + (Number(live?.bossKills) || 0);
+        const cleared = (Array.isArray(s?.clearedStages) && s.clearedStages.includes('crystal')) || (Number(s?.stats?.bossRushVictories) || 0) >= 1;
+        if (cleared || bosses >= 3) return { current: 3, target: 3, label: 'Odblokowano!' };
+        return { current: bosses, target: 3, label: `${bosses}/3 Bossów` };
+      },
+      check: (s, live) =>
+        (Number(s?.stats?.totalBossKills) || 0) + (Number(live?.bossKills) || 0) >= 3 ||
+        (Array.isArray(s?.clearedStages) && s.clearedStages.includes('crystal')) ||
+        (Number(s?.stats?.bossRushVictories) || 0) >= 1
+    }
+  };
 
   /* ==========================================================================
      6. 8 PASYWNYCH RELIKTÓW (POZ. 1–5)
@@ -1103,10 +1352,92 @@
       kind: 'evolution',
       description: 'Niebiańska symfonia rozlewa się po całym ekranie, zadając ciężkie obrażenia i zamieniając pokonanych wrogów w dodatkowy Pył!',
       stats: { waves: 4, damage: 82, cooldown: 1.32, radius: 300, vulnerabilityPct: 0.25, bonusDustChance: 0.06 }
+    },
+
+    supernova_comet: {
+      id: 'supernova_comet',
+      name: 'Supernowa Galaktyki',
+      icon: '🌌',
+      color: '#ff9654',
+      glowColor: 'rgba(255, 150, 84, 0.84)',
+      weaponId: 'comet',
+      passiveId: 'powercrystal',
+      kind: 'evolution',
+      description: '4 galaktyczne komety spadają z niebios, tworząc płonące kratery i rozbijając się na rój ognistych meteorów!',
+      stats: { count: 4, damage: 170, cooldown: 1.25, speed: 660, radius: 162, trailDamage: 52, meteorShards: 6 }
+    },
+
+    celestial_beam: {
+      id: 'celestial_beam',
+      name: 'Promień Niebios',
+      icon: '🌠',
+      color: '#9bfaff',
+      glowColor: 'rgba(155, 250, 255, 0.86)',
+      weaponId: 'prism',
+      passiveId: 'tome',
+      kind: 'evolution',
+      description: '7 astralnych promieni przecina całą arenę, podpalając i rozszczepiając światło w gwiazdę wybuchów przy każdym trafieniu!',
+      stats: { beams: 7, damage: 102, cooldown: 0.98, range: 640, width: 46, starBurst: true }
     }
   };
 
   const EVOLUTIONS_LIST = Object.values(EVOLUTIONS);
+
+  /* ==========================================================================
+     7B. 4 SYNERGIE ŻYWIOŁÓW (AKTYWNE AUTOMATYCZNIE PO ZDOBYCIU PARY BRONI!)
+  ========================================================================== */
+
+  const SYNERGIES = [
+    {
+      id: 'thermal_shock',
+      name: 'Szok Termiczny',
+      icon: '🔥❄️',
+      weapons: ['lanterns', 'dewnova'],
+      color: '#ff9b70',
+      shortDesc: 'Ogień + Mróz: wybuch pary (+65% dmg AoE) na zmrożonych lub podpalonych wrogach!',
+      description: 'Gdy Lampiony Ognia i Bańka Rosy działają razem, każde trafienie mrozu w płonącego wroga (lub ognia w spowolnionego) wyzwala eksplozję pary zadającą +65% obrażeń obszarowych!'
+    },
+    {
+      id: 'pollen_storm',
+      name: 'Burza Pyłków',
+      icon: '⚡🍃',
+      weapons: ['lightning', 'boomerang'],
+      color: '#b6ff8a',
+      shortDesc: 'Bumerang przy trafieniu wyzwala miniaturowy łańcuch iskier!',
+      description: 'Liściasty Bumerang ładuje się elektrycznością Łańcucha Iskier — trafienie wroga bumerangiem wyzwala przeskok 2 błyskawic w sąsiednie cele!'
+    },
+    {
+      id: 'lunar_ballad',
+      name: 'Księżycowa Ballada',
+      icon: '🌙🎵',
+      weapons: ['crescents', 'harp'],
+      color: '#d4c2ff',
+      shortDesc: 'Fale Harfy wystrzeliwują echa srebrnych sierpów + +15% szansy kryta!',
+      description: 'Akordy Złotej Harfy rezonują z Księżycowymi Sierpami — każda fala muzyczna posyła 2 srebrne echa sierpów i daje Liskowi +15% szansy na kryty!'
+    },
+    {
+      id: 'star_constellation',
+      name: 'Konstelacja Gwiazd',
+      icon: '☄️🌈',
+      weapons: ['comet', 'prism'],
+      color: '#ffe38c',
+      shortDesc: 'Uderzenie Komety rozszczepia się w 4 tęczowe promienie Pryzmatu!',
+      description: 'Każda eksplozja Komety Przeznaczenia załamuje światło Pryzmatu, wystrzeliwując 4 krzyżowe promienie gwiazd z miejsca uderzenia!'
+    }
+  ];
+
+  const SYNERGIES_BY_ID = Object.fromEntries(SYNERGIES.map((s) => [s.id, s]));
+
+  function getActiveSynergies(weaponLevels) {
+    const wMap = weaponLevels || {};
+    const active = [];
+    for (const syn of SYNERGIES) {
+      if (syn.weapons.every((wid) => (Number(wMap[wid]) || 0) >= 1)) {
+        active.push(syn);
+      }
+    }
+    return active;
+  }
 
   /* ==========================================================================
      8. 11 TYPÓW WROGÓW + 5 BOSSÓW (BESTIARIUSZ I PARAMETRY WALKI)
@@ -1310,8 +1641,260 @@
       color: '#9d8cff',
       behavior: 'swoop',
       projectileType: null,
-      stages: ['crystal', 'frost'],
+      stages: ['crystal', 'frost', 'sky_citadel'],
       description: 'Szybki nocny łowca polujący w stadach. Pikuje z ciemności na każdego samotnego wędrowca.'
+    },
+    wasp: {
+      id: 'wasp',
+      name: 'Leśna Osa Miodowa',
+      asset: 'enemy_wasp',
+      imgSrc: ASSET_PATHS.enemy_wasp,
+      hp: 30,
+      speed: 146,
+      dmg: 14,
+      xp: 3,
+      score: 35,
+      size: 16,
+      spriteSize: 54,
+      color: '#ffd94d',
+      behavior: 'swoop',
+      projectileType: null,
+      stages: ['meadow'],
+      description: 'Błyskawiczna mieszkanka słonecznych polan. Pikuje z powietrza znad rzeki w zwartych rojach.'
+    },
+    toad: {
+      id: 'toad',
+      name: 'Ropucha Rosy',
+      asset: 'enemy_toad',
+      imgSrc: ASSET_PATHS.enemy_toad,
+      hp: 62,
+      speed: 78,
+      dmg: 16,
+      xp: 4,
+      score: 45,
+      size: 20,
+      spriteSize: 60,
+      color: '#5ce0a8',
+      behavior: 'hop',
+      projectileType: 'spore',
+      stages: ['meadow', 'crystal'],
+      description: 'Pękata ropucha znad leśnych strumieni. Skacze wielkimi susami i pluje bąbelkami magicznej rosy.'
+    },
+    briar: {
+      id: 'briar',
+      name: 'Ciernisty Chojrak',
+      asset: 'enemy_briar',
+      imgSrc: ASSET_PATHS.enemy_briar,
+      hp: 52,
+      speed: 84,
+      dmg: 15,
+      xp: 3,
+      score: 40,
+      size: 18,
+      spriteSize: 58,
+      color: '#79c964',
+      behavior: 'burst_thorn',
+      projectileType: 'thorn',
+      stages: ['meadow'],
+      description: 'Ożywiony pęd leśnej jeżyny. Gdy poczuje zagrożenie, rozsiewa wokół siebie ostre kolce.'
+    },
+    crow: {
+      id: 'crow',
+      name: 'Kruk Zmierzchu',
+      asset: 'enemy_crow',
+      imgSrc: ASSET_PATHS.enemy_crow,
+      hp: 46,
+      speed: 138,
+      dmg: 17,
+      xp: 4,
+      score: 52,
+      size: 17,
+      spriteSize: 58,
+      color: '#7c82b8',
+      behavior: 'swoop',
+      projectileType: null,
+      stages: ['autumn', 'frost'],
+      description: 'Czarny zwiadowca krążący nad ruinami. Przelatuje nad murami i nurkuje na cel z góry.'
+    },
+    pumpkin: {
+      id: 'pumpkin',
+      name: 'Dyniowy Duszek',
+      asset: 'enemy_pumpkin',
+      imgSrc: ASSET_PATHS.enemy_pumpkin,
+      hp: 58,
+      speed: 98,
+      dmg: 18,
+      xp: 5,
+      score: 60,
+      size: 19,
+      spriteSize: 58,
+      color: '#ff9636',
+      behavior: 'ranged_orb',
+      projectileType: 'orb',
+      stages: ['autumn'],
+      description: 'Śmiejący się jesienny chochlik z płonącym uśmiechem. Rzuca iskrami ognia znad murów ruin.'
+    },
+    boar: {
+      id: 'boar',
+      name: 'Żołędziowy Dzik',
+      asset: 'enemy_boar',
+      imgSrc: ASSET_PATHS.enemy_boar,
+      hp: 112,
+      speed: 112,
+      dmg: 22,
+      xp: 6,
+      score: 75,
+      size: 22,
+      spriteSize: 66,
+      color: '#b86c3b',
+      behavior: 'charge',
+      projectileType: null,
+      stages: ['autumn'],
+      description: 'Twardy mieszkaniec Bursztynowej Kniei. Bierze rozbieg na brukowanym trakcie i szarżuje z impetem!'
+    },
+    crystal_wisp: {
+      id: 'crystal_wisp',
+      name: 'Pryzmatyczny Ogienek',
+      asset: 'enemy_crystal_wisp',
+      imgSrc: ASSET_PATHS.enemy_crystal_wisp,
+      hp: 56,
+      speed: 118,
+      dmg: 18,
+      xp: 5,
+      score: 64,
+      size: 17,
+      spriteSize: 56,
+      color: '#7ff6ff',
+      behavior: 'ranged_orb',
+      projectileType: 'crystal',
+      stages: ['crystal', 'frost', 'sky_citadel'],
+      description: 'Latający kryształ czystego światła. Przelatuje nad rozpadlinami i ciska błyszczącymi odłamkami.'
+    },
+    beetle_tank: {
+      id: 'beetle_tank',
+      name: 'Ametystowy Chrząszcz',
+      asset: 'enemy_beetle_tank',
+      imgSrc: ASSET_PATHS.enemy_beetle_tank,
+      hp: 145,
+      speed: 74,
+      dmg: 24,
+      xp: 7,
+      score: 85,
+      size: 23,
+      spriteSize: 66,
+      color: '#b77dff',
+      behavior: 'charge',
+      projectileType: null,
+      stages: ['crystal', 'frost'],
+      description: 'Opancerzony strażnik jaskiń o lśniącym pancerzu z ametystu. Wolny, ale niezwykle odporny.'
+    },
+    yeti_cub: {
+      id: 'yeti_cub',
+      name: 'Śnieżny Yeti',
+      asset: 'enemy_yeti_cub',
+      imgSrc: ASSET_PATHS.enemy_yeti_cub,
+      hp: 155,
+      speed: 82,
+      dmg: 25,
+      xp: 7,
+      score: 90,
+      size: 24,
+      spriteSize: 70,
+      color: '#d9f4ff',
+      behavior: 'tank_slam',
+      projectileType: 'frost',
+      stages: ['frost'],
+      description: 'Puszysty, lecz silny mieszkaniec lodowcowych tarasów. Ciska lodowymi bryłami i wali łapami w śnieg.'
+    },
+    ice_spirit: {
+      id: 'ice_spirit',
+      name: 'Duszek Sopelków',
+      asset: 'enemy_ice_spirit',
+      imgSrc: ASSET_PATHS.enemy_ice_spirit,
+      hp: 62,
+      speed: 124,
+      dmg: 20,
+      xp: 6,
+      score: 70,
+      size: 18,
+      spriteSize: 58,
+      color: '#9ceeff',
+      behavior: 'skitter_frost',
+      projectileType: 'frost',
+      stages: ['frost', 'sky_citadel'],
+      description: 'Unoszący się duch mrozu utkany z kryształków lodu. Śmiga nad szczelinami i zasypuje gradem szronu.'
+    },
+    star_hound: {
+      id: 'star_hound',
+      name: 'Gwiezdny Ogar',
+      asset: 'enemy_star_hound',
+      imgSrc: ASSET_PATHS.enemy_star_hound,
+      hp: 118,
+      speed: 144,
+      dmg: 24,
+      xp: 7,
+      score: 92,
+      size: 20,
+      spriteSize: 64,
+      color: '#9ec4ff',
+      behavior: 'charge',
+      projectileType: null,
+      stages: ['sky_citadel'],
+      description: 'Szybki strażnik marmurowych mostów utkanym z konstelacji. Poluje w błyskawicznych szarżach.'
+    },
+    sun_construct: {
+      id: 'sun_construct',
+      name: 'Słoneczny Relikt',
+      asset: 'enemy_sun_construct',
+      imgSrc: ASSET_PATHS.enemy_sun_construct,
+      hp: 136,
+      speed: 96,
+      dmg: 25,
+      xp: 8,
+      score: 98,
+      size: 22,
+      spriteSize: 66,
+      color: '#ffd966',
+      behavior: 'ranged_orb',
+      projectileType: 'star',
+      stages: ['sky_citadel'],
+      description: 'Lewitujący pierścień złotej świątyni Podniebnej Cytadeli. Strzela promieniami gwiezdnego światła.'
+    },
+    sky_seraph: {
+      id: 'sky_seraph',
+      name: 'Niebiański Serafin',
+      asset: 'enemy_sky_seraph',
+      imgSrc: ASSET_PATHS.enemy_sky_seraph,
+      hp: 96,
+      speed: 132,
+      dmg: 23,
+      xp: 7,
+      score: 90,
+      size: 19,
+      spriteSize: 62,
+      color: '#ffe89c',
+      behavior: 'flutter',
+      projectileType: 'star',
+      stages: ['sky_citadel'],
+      description: 'Skrzydlaty duch chmur unoszący się ponad złotymi mostami. Zwinny i niebezpieczny w stadach.'
+    },
+    sky_sentinel: {
+      id: 'sky_sentinel',
+      name: 'Strażnik Cytadeli',
+      asset: 'enemy_sky_sentinel',
+      imgSrc: ASSET_PATHS.enemy_sky_sentinel,
+      hp: 210,
+      speed: 68,
+      dmg: 29,
+      xp: 9,
+      score: 115,
+      size: 26,
+      spriteSize: 74,
+      color: '#f2c97d',
+      behavior: 'tank_slam',
+      projectileType: 'star',
+      stages: ['sky_citadel'],
+      description: 'Marmurowy kolos Podniebnej Cytadeli wykuty ze złotego kamienia. Strzeże mostów gwiazd.'
     }
   };
 
@@ -1427,6 +2010,28 @@
       patterns: ['aurora_wave', 'astral_constellation', 'frost_nova', 'star_rain'],
       stageHome: 'frost',
       description: 'Eteryczna władczyni zimowego firmamentu. Tkając wstęgi zorzy, wzywa konstelacje astralnych gwiazd i fale arktycznego mrozu.'
+    },
+    astral_phoenix: {
+      id: 'astral_phoenix',
+      name: 'Astralny Feniks Gwiazd',
+      title: 'Wieczny Strażnik Cytadeli',
+      asset: 'boss_astral_phoenix',
+      imgSrc: ASSET_PATHS.boss_astral_phoenix,
+      isBoss: true,
+      hp: 46000,
+      speed: 130,
+      dmg: 52,
+      xp: 220,
+      stardustDrop: 55,
+      score: 16000,
+      size: 58,
+      spriteSize: 218,
+      color: '#ffd966',
+      behavior: 'boss_astral_phoenix',
+      projectileType: 'star',
+      patterns: ['solar_ring', 'phoenix_dive', 'constellation_burst', 'summon_seraphs'],
+      stageHome: 'sky_citadel',
+      description: 'Sekretny 6. Boss i władca Podniebnej Cytadeli! Szybuje ponad chmurami, ciskając pierścieniami gwiezdnego ognia i pikując w błysku supernowej.'
     }
   };
 
@@ -2261,6 +2866,24 @@
       description: 'Ukończ zwycięsko swoje pierwsze Wyzwanie Dnia.',
       progress: (s) => ({ current: Math.min(1, Object.keys((s && s.completedDailies) || {}).length), target: 1 }),
       check: (s) => Object.keys((s && s.completedDailies) || {}).length >= 1
+    },
+    {
+      id: 'clear_sky_citadel',
+      name: 'Władca Podniebnej Cytadeli',
+      icon: '🏛️',
+      reward: 350,
+      description: 'Pokonaj Astralnego Feniksa na Etapie V: Podniebna Cytadela Gwiazd.',
+      progress: (s) => ({ current: s.clearedStages.includes('sky_citadel') ? 1 : 0, target: 1 }),
+      check: (s) => s.clearedStages.includes('sky_citadel')
+    },
+    {
+      id: 'unlock_all_weapons',
+      name: 'Arsenał Legendy',
+      icon: '✨',
+      reward: 220,
+      description: 'Odblokuj wszystkie 12 broni w Księdze Kronik poprzez wyzwania.',
+      progress: (s) => ({ current: Math.min(WEAPONS_LIST.length, (s.unlockedWeapons || DEFAULT_UNLOCKED_WEAPONS).length), target: WEAPONS_LIST.length }),
+      check: (s) => (s.unlockedWeapons || DEFAULT_UNLOCKED_WEAPONS).length >= WEAPONS_LIST.length
     }
   ];
 
@@ -2399,10 +3022,11 @@
       metaUpgrades[u.id] = 0;
     }
     return {
-      version: 3,
+      version: 4,
       stardust: 0,
       unlockedFoxes: FOXES.filter((f) => f.unlockedByDefault).map((f) => f.id),
       unlockedStages: STAGES.filter((s) => s.unlockedByDefault).map((s) => s.id),
+      unlockedWeapons: DEFAULT_UNLOCKED_WEAPONS.slice(),
       clearedStages: [],
       metaUpgrades,
       unlockedAchievements: [],
@@ -2425,6 +3049,7 @@
         bestKillsInRun: 0,
         bestMaxCombo: 0,
         bossRushVictories: 0,
+        chestsOpened: 0,
         totalStardustEarned: 0,
         totalStardustSpent: 0,
         shrinesCleared: 0,
@@ -2462,6 +3087,25 @@
     return Array.from(set);
   }
 
+  function syncWeaponUnlocksInState(state, liveStats) {
+    if (!Array.isArray(state.unlockedWeapons)) {
+      state.unlockedWeapons = DEFAULT_UNLOCKED_WEAPONS.slice();
+    } else {
+      for (const defW of DEFAULT_UNLOCKED_WEAPONS) {
+        if (!state.unlockedWeapons.includes(defW)) state.unlockedWeapons.push(defW);
+      }
+    }
+    const newlyUnlocked = [];
+    for (const [wid, rule] of Object.entries(WEAPON_UNLOCK_RULES)) {
+      if (state.unlockedWeapons.includes(wid)) continue;
+      if (rule.check(state, liveStats)) {
+        state.unlockedWeapons.push(wid);
+        newlyUnlocked.push(wid);
+      }
+    }
+    return newlyUnlocked;
+  }
+
   function normalizeState(raw) {
     const def = createDefaultState();
     if (!raw || typeof raw !== 'object') return def;
@@ -2470,6 +3114,7 @@
     state.stardust = Math.max(0, Math.floor(Number(raw.stardust) || 0));
     state.unlockedFoxes = uniqueValidIds(raw.unlockedFoxes, FOXES_BY_ID, def.unlockedFoxes);
     state.unlockedStages = uniqueValidIds(raw.unlockedStages, STAGES_BY_ID, def.unlockedStages);
+    state.unlockedWeapons = uniqueValidIds(raw.unlockedWeapons, WEAPONS, DEFAULT_UNLOCKED_WEAPONS);
     state.clearedStages = uniqueValidIds(raw.clearedStages, STAGES_BY_ID, []);
 
     if (raw.metaUpgrades && typeof raw.metaUpgrades === 'object') {
@@ -2493,7 +3138,7 @@
       }
     }
 
-    // Mroczny Księżyc i Wyzwania Dnia (bezpieczna migracja z zapisu v2)
+    // Mroczny Księżyc i Wyzwania Dnia (bezpieczna migracja z zapisu v2/v3)
     state.activeDarkMoonIds = uniqueValidIds(raw.activeDarkMoonIds, DARK_MOON_MODS_BY_ID, []);
 
     let maxStageDarkMoon = 0;
@@ -2547,6 +3192,8 @@
     }
     state.stats.bestDarkMoonLevel = Math.max(state.stats.bestDarkMoonLevel, maxStageDarkMoon);
     state.stats.dailiesCompleted = Math.max(state.stats.dailiesCompleted, Object.keys(state.completedDailies).length);
+    // Retroaktywnie odblokuj bronie, których kamienie milowe już osiągnięto w zapisie!
+    syncWeaponUnlocksInState(state);
 
     if (raw.lastSelection && typeof raw.lastSelection === 'object') {
       if (state.unlockedFoxes.includes(raw.lastSelection.foxId)) {
@@ -2822,6 +3469,7 @@
       const merchantPurchases = Math.max(0, Math.floor(Number(s.merchantPurchases) || 0));
       const pactsAccepted = Math.max(0, Math.floor(Number(s.pactsAccepted) || 0));
       const ultimatesUsed = Math.max(0, Math.floor(Number(s.ultimatesUsed) || 0));
+      const chestsOpened = Math.max(0, Math.floor(Number(s.chestsOpened) || 0));
 
       const runDarkMoonIds = Array.isArray(s.darkMoonIds)
         ? uniqueValidIds(s.darkMoonIds, DARK_MOON_MODS_BY_ID, [])
@@ -2887,6 +3535,7 @@
       if (victory && modeId === 'boss_rush') {
         state.stats.bossRushVictories = (state.stats.bossRushVictories || 0) + 1;
       }
+      state.stats.chestsOpened = (state.stats.chestsOpened || 0) + chestsOpened;
       state.stats.totalStardustEarned += stardustEarned;
       state.stats.shrinesCleared += shrinesCleared;
       state.stats.merchantPurchases += merchantPurchases;
@@ -2966,6 +3615,7 @@
         state.stats.dailiesCompleted = Object.keys(state.completedDailies).length;
       }
 
+      const newlyUnlockedWeapons = syncWeaponUnlocksInState(state);
       const newlyUnlockedAchievements = checkAchievements();
       save();
 
@@ -2977,10 +3627,46 @@
         darkMoonLevel,
         bestDarkMoonForStage: state.bestDarkMoonByStage[stageId] || 0,
         newlyUnlockedStageId,
+        newlyUnlockedWeapons,
+        newlyUnlockedWeaponDefs: newlyUnlockedWeapons.map((id) => WEAPONS[id]).filter(Boolean),
         newlyUnlockedAchievements,
         newlyUnlockedAchievementDefs: newlyUnlockedAchievements.map((id) => ACHIEVEMENTS_BY_ID[id]),
         newlyDiscoveredEvolutions,
         unclaimedCount: getUnclaimedAchievements().length
+      };
+    }
+
+    function isWeaponUnlocked(weaponId) {
+      if (!WEAPONS[weaponId]) return false;
+      if (DEFAULT_UNLOCKED_WEAPONS.includes(weaponId)) return true;
+      return Array.isArray(state.unlockedWeapons) && state.unlockedWeapons.includes(weaponId);
+    }
+
+    function checkWeaponUnlocks(liveStats) {
+      const newlyUnlocked = syncWeaponUnlocksInState(state, liveStats);
+      if (newlyUnlocked.length > 0) {
+        checkAchievements();
+        save();
+      }
+      return newlyUnlocked;
+    }
+
+    function getWeaponUnlockInfo(weaponId, liveStats) {
+      const unlocked = isWeaponUnlocked(weaponId);
+      const rule = WEAPON_UNLOCK_RULES[weaponId];
+      if (!rule) {
+        return { weaponId, unlocked: true, isStarter: true, requirementText: 'Dostępna od początku', shortReq: 'Startowa', current: 1, target: 1, label: 'Startowa' };
+      }
+      const prog = rule.progress(state, liveStats);
+      return {
+        weaponId,
+        unlocked,
+        isStarter: false,
+        requirementText: rule.requirementText,
+        shortReq: rule.shortReq,
+        current: prog.current,
+        target: prog.target,
+        label: unlocked ? 'Odblokowano!' : prog.label
       };
     }
 
@@ -3054,7 +3740,7 @@
       return JSON.stringify(
         {
           app: 'lisek_kroniki_gwiazd',
-          formatVersion: 3,
+          formatVersion: 4,
           exportedAt: new Date().toISOString(),
           state: normalizeState(state)
         },
@@ -3093,6 +3779,7 @@
         'stardust',
         'unlockedFoxes',
         'unlockedStages',
+        'unlockedWeapons',
         'clearedStages',
         'metaUpgrades',
         'unlockedAchievements',
@@ -3195,6 +3882,9 @@
       refundAllMetaUpgrades,
       unlockFox,
       unlockStage,
+      isWeaponUnlocked,
+      checkWeaponUnlocks,
+      getWeaponUnlockInfo,
       claimAchievement,
       claimAllAchievements,
       getUnclaimedAchievements,
@@ -3232,10 +3922,15 @@
     SESSION_MODES_BY_ID,
     WEAPONS,
     WEAPONS_LIST,
+    DEFAULT_UNLOCKED_WEAPONS,
+    WEAPON_UNLOCK_RULES,
     PASSIVES,
     PASSIVES_LIST,
     EVOLUTIONS,
     EVOLUTIONS_LIST,
+    SYNERGIES,
+    SYNERGIES_BY_ID,
+    getActiveSynergies,
     ENEMIES,
     ENEMIES_LIST,
     BOSSES,

@@ -102,16 +102,19 @@
     frost_crystal: 29
   };
 
-  const GROUND_PROP_TYPES = new Set(['pond', 'crystal_pool', 'frost_pond']);
+  const GROUND_PROP_TYPES = new Set(['pond', 'crystal_pool', 'frost_pond', 'sky_pool']);
 
   // Fizyczne kolizje przeszkód (elipsy dokładnie u podstawy pnia / brzegu jeziora — zero blokowania na liściach!)
   const PROP_COLLIDERS = {
     pond:               { rx: 74, ry: 44, oy: -2, kind: 'water' },
     crystal_pool:       { rx: 70, ry: 42, oy: -4, kind: 'water' },
     frost_pond:         { rx: 72, ry: 38, oy: -4, kind: 'water' },
+    sky_pool:           { rx: 70, ry: 40, oy: -4, kind: 'water' },
     tree:               { rx: 28, ry: 17, oy: -8, kind: 'solid' },
     autumn_tree:        { rx: 28, ry: 17, oy: -8, kind: 'solid' },
     frost_pine:         { rx: 24, ry: 15, oy: -8, kind: 'solid' },
+    sky_tree:           { rx: 28, ry: 17, oy: -8, kind: 'solid' },
+    sky_pillar:         { rx: 24, ry: 15, oy: -6, kind: 'solid' },
     lantern_stump:      { rx: 26, ry: 16, oy: -6, kind: 'solid' },
     autumn_stump:       { rx: 28, ry: 16, oy: -6, kind: 'solid' },
     runestone:          { rx: 25, ry: 15, oy: -6, kind: 'solid' },
@@ -127,9 +130,13 @@
     pond: 114,
     crystal_pool: 112,
     frost_pond: 112,
+    sky_pool: 110,
     tree: 90,
     autumn_tree: 90,
     frost_pine: 80,
+    sky_tree: 88,
+    sky_pillar: 64,
+    sky_blossoms: 46,
     crystal_cluster: 68,
     frost_crystal: 66,
     crystal_stalagmite: 62,
@@ -144,8 +151,12 @@
     fern: 44
   };
 
-  const TALL_TREE_TYPES = new Set(['tree', 'autumn_tree', 'frost_pine']);
-  const FLYING_ENEMY_IDS = new Set(['moth', 'bat', 'lantern', 'moon_owl', 'crystal_dragon', 'aurora_queen']);
+  const TALL_TREE_TYPES = new Set(['tree', 'autumn_tree', 'frost_pine', 'sky_tree']);
+  const FLYING_ENEMY_IDS = new Set([
+    'moth', 'bat', 'lantern', 'wasp', 'crow', 'pumpkin', 'crystal_wisp', 'ice_spirit',
+    'sky_seraph', 'sun_construct',
+    'moon_owl', 'crystal_dragon', 'aurora_queen', 'astral_phoenix'
+  ]);
 
   const MERCHANT_GREETINGS = [
     '„Hej, Lisku! Świeże eliksiry z porannej rosy — w sam raz przed kolejną falą!”',
@@ -765,6 +776,9 @@
           anim: {
             state: 'idle',
             facingScale: 1,
+            turnTimer: 0,
+            turnDur: 0.115,
+            turnFromFacing: 1,
             runDist: 0,
             runFrame: 0,
             moveBlend: 0,
@@ -836,6 +850,10 @@
         merchantPurchases: 0,
         pactsAccepted: 0,
         ultimatesUsed: 0,
+        chestsOpened: 0,
+        newlyUnlockedWeaponsInRun: [],
+        activeSynergies: [],
+        activeSynergyIds: new Set(),
         weaponDamageMap: Object.create(null),
         weaponKillsMap: Object.create(null),
         lastDamageSource: null,
@@ -869,11 +887,12 @@
         // Obiekty na polu bitwy
         enemies: [],
         enemyProjectiles: [],
-        playerProjectiles: [], // boomerang, acorn, crescent, lantern, starShard, solarFlare, cyclonePetal
+        playerProjectiles: [], // boomerang, acorn, crescent, lantern, comet, starShard, solarFlare, cyclonePetal
         starfalls: [],
         firePools: [],
-        shockwaves: [], // dewnova, harp, frost_pulse, oak_root, moon_burst
+        shockwaves: [], // dewnova, harp, frost_pulse, oak_root, moon_burst, synergy_nova
         lightningBolts: [],
+        prismBeams: [],
         moonClones: [],
         bossTelegraphs: [],
         pickups: [],
@@ -886,7 +905,7 @@
         waterRipples: [],
         rustlingProps: [],
 
-        // Filmowy Slow-Mo, Combo i Boss Rush (5 Bossów pod rząd!)
+        // Filmowy Slow-Mo, Combo i Boss Rush (6 Bossów pod rząd — aż po Astralnego Feniksa!)
         slowMoTimer: 0,
         slowMoDur: 0.45,
         combo: 0,
@@ -894,10 +913,10 @@
         maxCombo: 0,
         lastComboTier: 0,
         bossRush: mode.isBossRush ? {
-          queue: ['mushroom_king', 'moon_owl', 'autumn_ent', 'crystal_dragon', 'aurora_queen'],
+          queue: ['mushroom_king', 'moon_owl', 'autumn_ent', 'crystal_dragon', 'aurora_queen', 'astral_phoenix'],
           index: 0,
           nextSpawnAt: 10,
-          total: 5
+          total: 6
         } : null,
 
         // Wydarzenia, bossowie, kapliczki, spotkania
@@ -974,14 +993,63 @@
       }
     }
 
+    _checkLiveWeaponUnlocks() {
+      const r = this.run;
+      const metaStore = this._getMetaStore();
+      const data = getData();
+      if (!r || !metaStore || !data || typeof metaStore.checkWeaponUnlocks !== 'function') return;
+      const newly = metaStore.checkWeaponUnlocks({
+        level: r.player.level,
+        kills: r.kills,
+        maxCombo: r.maxCombo || 0,
+        bossKills: r.bossesDefeated ? r.bossesDefeated.length : 0,
+        timeSec: r.elapsed || 0,
+        chestsOpened: r.chestsOpened || 0,
+        shrinesCleared: r.shrinesCleared || 0,
+        merchantPurchases: r.merchantPurchases || 0,
+        evolutionsCount: r.evolutionIds ? r.evolutionIds.length : 0
+      });
+      if (newly && newly.length > 0) {
+        for (const wid of newly) {
+          if (!r.newlyUnlockedWeaponsInRun.includes(wid)) {
+            r.newlyUnlockedWeaponsInRun.push(wid);
+            const w = data.WEAPONS[wid];
+            if (w) {
+              r.bannerText = `🔓 ODBLOKOWANO BROŃ: ${w.icon} ${w.name}!`;
+              r.bannerTimer = 3.8;
+              this._audio('weaponUnlock');
+              this._spawnFloatText(r.player.x, r.player.y - 52, `🔓 ${w.icon} ${w.name}!`, '#ffe875', true);
+            }
+          }
+        }
+      }
+    }
+
     _recomputeStats() {
       const r = this.run;
       if (!r) return;
+      const data = getData();
       const foxB = r.fox.bonuses || {};
       const meta = r.meta || {};
       const p = r.passives;
       const rb = r.runBonuses;
       const dm = r.dailyMods || {};
+
+      // Aktywne Synergie Żywiołów (4 pary broni)
+      const prevSynSet = r.activeSynergyIds || new Set();
+      const activeSyns = data && typeof data.getActiveSynergies === 'function'
+        ? data.getActiveSynergies(r.weapons)
+        : [];
+      const nextSynSet = new Set(activeSyns.map((s) => s.id));
+      for (const syn of activeSyns) {
+        if (!prevSynSet.has(syn.id)) {
+          r.bannerText = `✨ SYNERGIA ŻYWIOŁÓW: ${syn.icon} ${syn.name}!`;
+          r.bannerTimer = 3.6;
+          this._audio('synergyBurst');
+        }
+      }
+      r.activeSynergies = activeSyns;
+      r.activeSynergyIds = nextSynSet;
 
       const windLvl = p.windcloak || 0;
       const magLvl = p.magnet || 0;
@@ -1023,7 +1091,8 @@
       const cdMult = Math.max(cdFloor, rawCdMult);
 
       const areaMult = (meta.areaMult || 1) * (1 + moonLvl * 0.12);
-      const critChance = clamp(0.06 + (foxB.critBonus || 0) + (meta.critChanceBonus || 0) + cloverLvl * 0.08 + (dm.critBonus || 0), 0.05, 0.92);
+      const synCritBonus = nextSynSet.has('lunar_ballad') ? 0.15 : 0;
+      const critChance = clamp(0.06 + (foxB.critBonus || 0) + (meta.critChanceBonus || 0) + cloverLvl * 0.08 + (dm.critBonus || 0) + synCritBonus, 0.05, 0.94);
       const baseCritMult = 1.65 + cloverLvl * 0.12;
       const critMult = dm.critMultOverride ? Math.max(baseCritMult, dm.critMultOverride) : baseCritMult;
       const luck = (foxB.luckBonus || 0) + cloverLvl * 0.10 + (dm.luckBonus || 0);
@@ -1771,8 +1840,9 @@
         usedKeys.add('evo:' + evo.id);
       }
 
-      // 2. Zbuduj ważoną pulę kandydatów (bronie + relikty)
+      // 2. Zbuduj ważoną pulę kandydatów (bronie odblokowane za osiągnięcia + relikty)
       const candidates = [];
+      const metaStore = this._getMetaStore();
 
       for (const w of data.WEAPONS_LIST) {
         if (r.banishedWeapons.has(w.id)) continue;
@@ -1780,6 +1850,10 @@
         const curLvl = r.weapons[w.id] || 0;
         if (curLvl >= w.maxLevel) continue;
         if (curLvl === 0 && weaponCount >= maxWeapons) continue;
+        // Nowe bronie wymagają odblokowania poprzez kamienie milowe/osiągnięcia!
+        if (curLvl === 0 && metaStore && typeof metaStore.isWeaponUnlocked === 'function' && !metaStore.isWeaponUnlocked(w.id)) {
+          continue;
+        }
 
         let weight = curLvl > 0 ? 15 + curLvl * 3 : 9;
         // Synergia: wyższa waga, jeśli gracz ma już sparowany relikt!
@@ -2097,6 +2171,9 @@
       const data = getData();
       const r = this.run;
       if (!r) return;
+      r.chestsOpened = (r.chestsOpened || 0) + 1;
+      this._checkLiveWeaponUnlocks();
+      const metaStore = this._getMetaStore();
 
       // Ruletka Skrzyni Skarbów: 1× (Złota) / 3× (Potrójna) / 5× (Legendarna Pięciokrotna)!
       const luck = r.stats ? r.stats.luck : 0;
@@ -2203,7 +2280,10 @@
           const newPool = [];
           if (r.weaponOrder.length < maxWeapons) {
             for (const w of data.WEAPONS_LIST) {
-              if (!r.weapons[w.id] && !r.banishedWeapons.has(w.id)) newPool.push({ kind: 'weapon', def: w });
+              if (!r.weapons[w.id] && !r.banishedWeapons.has(w.id)) {
+                if (metaStore && typeof metaStore.isWeaponUnlocked === 'function' && !metaStore.isWeaponUnlocked(w.id)) continue;
+                newPool.push({ kind: 'weapon', def: w });
+              }
             }
           }
           if (r.passiveOrder.length < MAX_PASSIVES) {
@@ -2470,6 +2550,13 @@
         }
       }
 
+      // Sprawdź odblokowania nowych broni na żywo co ~1.2 s (COMBO, 5 min, 100 zabójstw, Poz. 8 itd.)
+      r.weaponUnlockCheckCd = (r.weaponUnlockCheckCd || 0) - safeDt;
+      if (r.weaponUnlockCheckCd <= 0) {
+        r.weaponUnlockCheckCd = 1.2;
+        this._checkLiveWeaponUnlocks();
+      }
+
       // Sprawdź ewentualne oczekujące awanse poziomu
       if (r.pendingLevelUps > 0 && this.modeState === 'playing') {
         this._openNextLevelUp();
@@ -2643,22 +2730,46 @@
         if (move.len > 0.08) {
           pl.lastDirX = move.x / (move.len || 1);
           pl.lastDirY = move.y / (move.len || 1);
-          if (Math.abs(move.x) > 0.05) pl.facing = move.x < 0 ? -1 : 1;
+          // Histereza |move.x| > 0.14 zapobiega migotaniu przy ruchu w górę/dół + uruchamia naturalny obrót frontowy!
+          if (Math.abs(move.x) > 0.14) {
+            const nextFacing = move.x < 0 ? -1 : 1;
+            if (nextFacing !== pl.facing) {
+              const a = pl.anim;
+              if (a) {
+                a.turnFromFacing = pl.facing;
+                a.turnTimer = a.turnDur || 0.115;
+                a.springVel -= 2.4;
+              }
+              pl.facing = nextFacing;
+              if (!this.headless && move.len > 0.35 && r.particles.length < 180) {
+                for (let k = 0; k < 3; k++) {
+                  r.particles.push({
+                    x: pl.x - nextFacing * randRange(4, 14),
+                    y: pl.y + randRange(-2, 5),
+                    vx: -nextFacing * randRange(28, 62),
+                    vy: -randRange(10, 28),
+                    size: randRange(2.4, 4.2),
+                    color: '#f2e8cf',
+                    life: 0.32,
+                    maxLife: 0.32
+                  });
+                }
+              }
+            }
+          }
           pl.walkPhase += dt * (8.5 * r.stats.speedMult);
         } else {
           pl.walkPhase *= Math.max(0, 1 - dt * 6);
         }
       }
 
-      // 60 FPS FoxAnimator: maszyna stanów (Bieg 4f, Oddech/Mruganie 4f, Zaklęcie 2f, Sus 2f, Ult 2f, Trafienie, Triumf)
+      // 60 FPS FoxAnimator: maszyna stanów (Bieg 4f, Obrót Frontowy, Oddech/Mruganie 4f, Zaklęcie 2f, Sus 2f, Ult 2f, Trafienie, Triumf)
       const moved = Math.hypot(pl.x - prevX, pl.y - prevY);
       const anim = pl.anim;
       if (anim) {
-        // Płynny obrót Paper-Mario / Cult of the Lamb bez szarpania 1-klatkowego
-        const targetFace = pl.facing < 0 ? -1 : 1;
-        const diffFace = targetFace - anim.facingScale;
-        const stepFace = Math.sign(diffFace) * Math.min(Math.abs(diffFace), dt * 20);
-        anim.facingScale += stepFace;
+        // Czysty obrót frontowy — ZERO kartonowego spłaszczania Paper-Mario!
+        anim.facingScale = pl.facing < 0 ? -1 : 1;
+        if (anim.turnTimer > 0) anim.turnTimer = Math.max(0, anim.turnTimer - dt);
 
         // Sprężysty squash & stretch (tłumiona sprężyna harmoniczna)
         const springAcc = -175 * anim.springS - 15 * anim.springVel;
@@ -3891,10 +4002,120 @@
             magnetDone: false
           });
         }
+        // Synergia Księżycowa Ballada (Harfa + Sierpy): każda fala muzyczna wysyła 2 echa srebrnych sierpów!
+        if (r.activeSynergyIds && r.activeSynergyIds.has('lunar_ballad')) {
+          const baseAng = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
+          for (let k = 0; k < 2; k++) {
+            const ang = baseAng + (k === 0 ? 0.28 : -0.28);
+            r.playerProjectiles.push({
+              kind: 'crescent',
+              sourceId: 'lunar_ballad',
+              x: pl.x,
+              y: pl.y,
+              vx: Math.cos(ang) * 580,
+              vy: Math.sin(ang) * 580,
+              angle: ang,
+              radius: 36 * r.stats.areaMult,
+              damage: dmg * 0.85,
+              critBonus: 0.22,
+              life: 0.72,
+              maxLife: 0.72,
+              hitIds: new Set()
+            });
+          }
+        }
         // Złota Harfa daje krótkie, radosne przyspieszenie Liska!
         pl.harpSpeedTimer = Math.max(pl.harpSpeedTimer, 1.25);
         this._recomputeStats();
         this._audio('spell', 'harp');
+      } else if (wId === 'comet') {
+        const isEvo = evoId === 'supernova_comet';
+        const srcId = isEvo ? 'supernova_comet' : 'comet';
+        const count = st.count || 1;
+        const targets = this._findNearestEnemies(pl.x, pl.y, 580, count * 2);
+        for (let i = 0; i < count; i++) {
+          const pick = targets[i % Math.max(1, targets.length)];
+          let tx, ty;
+          if (pick) {
+            tx = pick.x + randRange(-24, 24);
+            ty = pick.y + randRange(-24, 24);
+          } else {
+            const a = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1) + (i - (count - 1) * 0.5) * 0.4;
+            tx = pl.x + Math.cos(a) * 320;
+            ty = pl.y + Math.sin(a) * 320;
+          }
+          const ang = Math.atan2(ty - pl.y, tx - pl.x);
+          const spd = st.speed || 500;
+          r.playerProjectiles.push({
+            kind: 'comet',
+            sourceId: srcId,
+            evolved: isEvo,
+            x: pl.x,
+            y: pl.y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            angle: ang,
+            radius: isEvo ? 24 : 18,
+            explosionRadius: (st.radius || 84) * r.stats.areaMult,
+            damage: dmg,
+            trailDamage: (st.trailDamage || 16) * r.stats.dmgMult,
+            meteorShards: st.meteorShards || 0,
+            life: clamp(Math.hypot(tx - pl.x, ty - pl.y) / spd, 0.28, 0.95),
+            trail: []
+          });
+        }
+        this._audio('spell', 'starfall');
+      } else if (wId === 'prism') {
+        const isEvo = evoId === 'celestial_beam';
+        const srcId = isEvo ? 'celestial_beam' : 'prism';
+        const beams = st.beams || 2;
+        const range = (st.range || 380) * r.stats.areaMult;
+        const width = (st.width || 24) * r.stats.areaMult;
+        const nearest = this._findNearestEnemies(pl.x, pl.y, range + 90, 1)[0];
+        const baseAng = nearest
+          ? Math.atan2(nearest.y - pl.y, nearest.x - pl.x)
+          : Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
+        const spread = isEvo ? 0.28 : 0.24;
+        for (let i = 0; i < beams; i++) {
+          const ang = baseAng + (i - (beams - 1) * 0.5) * spread;
+          this._firePrismBeam(pl.x, pl.y - 10, ang, range, width, dmg, srcId, isEvo);
+        }
+        this._audio('prismBeam');
+      }
+    }
+
+    _firePrismBeam(x1, y1, ang, range, width, dmg, srcId, evolved) {
+      const r = this.run;
+      const x2 = x1 + Math.cos(ang) * range;
+      const y2 = y1 + Math.sin(ang) * range;
+      r.prismBeams.push({
+        x1, y1, x2, y2,
+        width,
+        evolved: Boolean(evolved),
+        life: evolved ? 0.34 : 0.26,
+        maxLife: evolved ? 0.34 : 0.26,
+        alpha: 1
+      });
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy || 1;
+      const halfW = width * 0.65;
+      for (const e of r.enemies) {
+        if (e.hp <= 0) continue;
+        const t = clamp(((e.x - x1) * dx + (e.y - y1) * dy) / lenSq, 0, 1);
+        const cx = x1 + dx * t;
+        const cy = y1 + dy * t;
+        const hitR = halfW + e.radius;
+        if (distSq(e.x, e.y, cx, cy) <= hitR * hitR) {
+          this._hitEnemy(e, dmg, {
+            sourceId: srcId || 'prism',
+            color: evolved ? '#9bfaff' : '#c6f6ff',
+            forceBurn: Boolean(evolved)
+          });
+          if (evolved && r.particles.length < 185) {
+            this._spawnBurst(e.x, e.y, '#9bfaff', 4, 110);
+          }
+        }
       }
     }
 
@@ -3996,6 +4217,20 @@
                 sourceId: pr.sourceId || (pr.evolved ? 'season_cyclone' : 'boomerang'),
                 color: pr.evolved ? '#ffae42' : '#ff9d47'
               });
+              // Synergia Burza Pyłków (Bumerang + Łańcuch Iskier): trafienie wyzwala 2-przeskokową błyskawicę!
+              if (r.activeSynergyIds && r.activeSynergyIds.has('pollen_storm')) {
+                const arcTargets = this._findNearestEnemies(e.x, e.y, 195 * r.stats.areaMult, 3).filter((t) => t !== e);
+                if (arcTargets.length > 0) {
+                  const pts = [{ x: e.x, y: e.y - 8 }];
+                  const arcDmg = pr.damage * 0.58;
+                  for (let k = 0; k < Math.min(2, arcTargets.length); k++) {
+                    const at = arcTargets[k];
+                    pts.push({ x: at.x, y: at.y - 8 });
+                    this._hitEnemy(at, arcDmg, { sourceId: 'pollen_storm', color: '#b6ff8a', isSynergyBurst: true });
+                  }
+                  r.lightningBolts.push({ points: pts, life: 0.20, maxLife: 0.20, alpha: 1 });
+                }
+              }
             }
           }
 
@@ -4117,6 +4352,80 @@
             }
           }
           if (pr.life <= 0) r.playerProjectiles.splice(i, 1);
+        } else if (pr.kind === 'comet') {
+          pr.life -= dt;
+          pr.x += pr.vx * dt;
+          pr.y += pr.vy * dt;
+          if (!this.headless) {
+            pr.trail.push({ x: pr.x, y: pr.y });
+            if (pr.trail.length > 12) pr.trail.shift();
+          }
+          let hit = false;
+          for (const e of r.enemies) {
+            if (e.hp <= 0) continue;
+            const radSum = pr.radius + e.radius;
+            if (distSq(pr.x, pr.y, e.x, e.y) <= radSum * radSum) {
+              hit = true;
+              break;
+            }
+          }
+          if (hit || pr.life <= 0) {
+            const expR = pr.explosionRadius || 90;
+            const srcId = pr.sourceId || (pr.evolved ? 'supernova_comet' : 'comet');
+            for (const e of r.enemies) {
+              if (e.hp <= 0) continue;
+              if (distSq(pr.x, pr.y, e.x, e.y) <= (expR + e.radius) * (expR + e.radius)) {
+                this._hitEnemy(e, pr.damage, {
+                  sourceId: srcId,
+                  color: pr.evolved ? '#ff7c44' : '#ff9852',
+                  knockback: pr.evolved ? 220 : 150,
+                  fromX: pr.x,
+                  fromY: pr.y,
+                  forceBurn: true
+                });
+              }
+            }
+            r.shockwaves.push({
+              kind: 'synergy_nova',
+              x: pr.x,
+              y: pr.y,
+              radius: expR,
+              color: pr.evolved ? '#ff7a42' : '#ffad5e',
+              t: 0,
+              dur: 0.44
+            });
+            if (pr.evolved && pr.meteorShards > 0) {
+              for (let s = 0; s < pr.meteorShards; s++) {
+                const a = (s / pr.meteorShards) * TAU + this.time;
+                r.playerProjectiles.push({
+                  kind: 'starShard',
+                  sourceId: 'supernova_comet',
+                  x: pr.x,
+                  y: pr.y,
+                  vx: Math.cos(a) * 460,
+                  vy: Math.sin(a) * 460,
+                  angle: a,
+                  radius: 13 * r.stats.areaMult,
+                  damage: pr.damage * 0.45,
+                  life: 0.55,
+                  hitIds: new Set()
+                });
+              }
+            }
+            // Synergia Konstelacja Gwiazd (Kometa + Pryzmat): uderzenie komety rozszczepia 4 tęczowe promienie!
+            if (r.activeSynergyIds && r.activeSynergyIds.has('star_constellation')) {
+              const baseA = this.time * 0.8;
+              for (let k = 0; k < 4; k++) {
+                const a = baseA + (k / 4) * TAU;
+                this._firePrismBeam(pr.x, pr.y, a, 240 * r.stats.areaMult, 20 * r.stats.areaMult, pr.damage * 0.52, 'star_constellation', pr.evolved);
+              }
+              this._audio('synergyBurst');
+            }
+            this._audio('cometImpact');
+            this._spawnBurst(pr.x, pr.y, pr.evolved ? '#ff7a42' : '#ffbe66', pr.evolved ? 20 : 13, 185);
+            this._triggerShake(pr.evolved ? 5 : 3, 0.14);
+            r.playerProjectiles.splice(i, 1);
+          }
         }
       }
     }
@@ -4297,6 +4606,14 @@
         b.alpha = clamp(b.life / b.maxLife, 0, 1);
         if (b.life <= 0) r.lightningBolts.splice(i, 1);
       }
+      if (r.prismBeams && r.prismBeams.length > 0) {
+        for (let i = r.prismBeams.length - 1; i >= 0; i--) {
+          const pb = r.prismBeams[i];
+          pb.life -= dt;
+          pb.alpha = clamp(pb.life / pb.maxLife, 0, 1);
+          if (pb.life <= 0) r.prismBeams.splice(i, 1);
+        }
+      }
     }
 
     /* ------------------------------------------------------------------------
@@ -4337,6 +4654,9 @@
         this._triggerHitStop(0.022, false);
       }
 
+      const wasBurning = (e.burnTimer || 0) > 0;
+      const wasChilled = (e.slowTimer || 0) > 0 || (e.freezeTimer || 0) > 0;
+
       // Pasyw Liska Mroźnego (spowolnienie przy trafieniu zaklęciem)
       if (r.fox.bonuses && r.fox.bonuses.slowOnHit) {
         e.slowTimer = Math.max(e.slowTimer, r.fox.bonuses.slowDuration || 1.8);
@@ -4356,6 +4676,26 @@
         e.burnTimer = Math.max(e.burnTimer, (r.fox.bonuses && r.fox.bonuses.burnDuration) || 2.8);
         e.burnDps = Math.max(e.burnDps || 0, Math.max(5, dmg * burnPct));
         e.burnSourceId = srcId;
+      }
+
+      // Synergia Szok Termiczny (Lampiony Ognia + Bańka Rosy): ogień + mróz = eksplozja pary (+65% dmg AoE)!
+      if (!o.isSynergyBurst && r.activeSynergyIds && r.activeSynergyIds.has('thermal_shock')) {
+        const isFireHit = srcId === 'lanterns' || srcId === 'phoenix_lantern' || Boolean(o.forceBurn);
+        const isFrostHit = srcId === 'dewnova' || srcId === 'eternal_frost' || Boolean(o.slowDur || o.freezeDur);
+        if (((isFireHit && wasChilled) || (isFrostHit && wasBurning)) && (!e._thermalCd || this.time - e._thermalCd > 0.65)) {
+          e._thermalCd = this.time;
+          const burstR = 96 * r.stats.areaMult;
+          const burstDmg = Math.max(12, Math.round(dmg * 0.65));
+          r.shockwaves.push({ kind: 'synergy_nova', x: e.x, y: e.y, radius: burstR, color: '#ffad78', t: 0, dur: 0.36 });
+          this._audio('synergyBurst');
+          this._spawnBurst(e.x, e.y, '#ffd8b0', 10, 145);
+          for (const other of r.enemies) {
+            if (other.hp <= 0) continue;
+            if (distSq(e.x, e.y, other.x, other.y) <= (burstR + other.radius) * (burstR + other.radius)) {
+              this._hitEnemy(other, burstDmg, { sourceId: 'thermal_shock', color: '#ffae78', isSynergyBurst: true });
+            }
+          }
+        }
       }
 
       // Odrzut
@@ -5036,6 +5376,61 @@
             }
           });
         }
+      } else if (pat === 'solar_ring') {
+        r.bossTelegraphs.push({
+          type: 'ring', x: b.x, y: b.y, radius: 290, extra: { innerRadius: 72 }, t: 0, dur: 0.9,
+          onFire: () => {
+            if (b.hp <= 0) return;
+            const d = Math.hypot(pl.x - b.x, pl.y - b.y);
+            if (d >= 64 && d <= 295) this._damagePlayer(b.dmg * 0.95, b.def.name);
+            const n = p2 ? 20 : 14;
+            for (let k = 0; k < n; k++) {
+              const a = (k / n) * TAU + this.time;
+              this._spawnEnemyProj('star', b.x, b.y, Math.cos(a) * 285, Math.sin(a) * 285, b.dmg * 0.85, 10, 2.9, b.def.name);
+            }
+            this._spawnBurst(b.x, b.y, '#ffd966', 22, 220);
+          }
+        });
+      } else if (pat === 'phoenix_dive') {
+        const tx = pl.x;
+        const ty = pl.y;
+        const diveAng = Math.atan2(ty - b.y, tx - b.x);
+        const len = 420;
+        r.bossTelegraphs.push({
+          type: 'line', x: b.x, y: b.y, radius: len, extra: { angle: diveAng, length: len, width: 78 }, t: 0, dur: 0.88,
+          onFire: () => {
+            if (b.hp <= 0) return;
+            b.x += Math.cos(diveAng) * 260;
+            b.y += Math.sin(diveAng) * 260;
+            this._spawnBurst(b.x, b.y, '#ffae42', 24, 240);
+            const n = p2 ? 12 : 8;
+            for (let k = 0; k < n; k++) {
+              const a = diveAng + (k / n) * TAU;
+              this._spawnEnemyProj('orb', b.x, b.y, Math.cos(a) * 260, Math.sin(a) * 260, b.dmg * 0.82, 10, 2.6, b.def.name);
+            }
+          }
+        });
+      } else if (pat === 'constellation_burst') {
+        const arms = p2 ? 6 : 5;
+        for (let k = 0; k < arms; k++) {
+          const a = angToPlayer + (k / arms) * TAU;
+          r.bossTelegraphs.push({
+            type: 'line', x: b.x, y: b.y, radius: 440, extra: { angle: a, length: 440, width: 38 }, t: 0, dur: 0.92,
+            onFire: () => {
+              if (b.hp <= 0) return;
+              for (let s = 1; s <= 3; s++) {
+                this._spawnEnemyProj('star', b.x, b.y, Math.cos(a) * (210 + s * 65), Math.sin(a) * (210 + s * 65), b.dmg * 0.85, 10, 2.7, b.def.name);
+              }
+            }
+          });
+        }
+      } else if (pat === 'summon_seraphs') {
+        const cnt = p2 ? 4 : 3;
+        for (let k = 0; k < cnt; k++) {
+          const a = (k / cnt) * TAU + Math.random() * 0.4;
+          this._spawnEnemy('sky_seraph', b.x + Math.cos(a) * 120, b.y + Math.sin(a) * 120);
+        }
+        this._spawnBurst(b.x, b.y, '#ffe89c', 18, 175);
       }
     }
 
@@ -5114,6 +5509,33 @@
       let hitWater = false;
       let hitSolid = false;
       let hitTree = null;
+
+      // 1. Kolizje architektury biomu (rzeki, mury ruin, przepaście kryształowe, szczeliny lodowca, wyspy podniebne)
+      const vfx = getVFX();
+      if (vfx && typeof vfx.evalBiomeArchitecture === 'function') {
+        for (let ap = 0; ap < 2; ap++) {
+          const arch = vfx.evalBiomeArchitecture(ent.x, ent.y, biome);
+          if (arch.walkable) break;
+          if (allowWater && arch.isGap) break; // Magiczny Sus przeskakuje nad rzekami i przepaściami!
+          if (arch.pushX !== 0 || arch.pushY !== 0) {
+            ent.x += arch.pushX;
+            ent.y += arch.pushY;
+            hit = true;
+            if (arch.isWater) hitWater = true;
+            else hitSolid = true;
+            if (slideStrength > 0 && ap === 0) {
+              const pLen = Math.hypot(arch.pushX, arch.pushY) || 1;
+              const tx = -arch.pushY / pLen;
+              const ty = arch.pushX / pLen;
+              const dir = (slideX * tx + slideY * ty) >= 0 ? 1 : -1;
+              ent.x += tx * dir * slideStrength * 1.35;
+              ent.y += ty * dir * slideStrength * 1.35;
+            }
+          } else {
+            break;
+          }
+        }
+      }
 
       // 2 lekkie przebiegi relaksacji -> płynne ślizganie nawet w ciasnych przejściach między dwoma obiektami
       for (let pass = 0; pass < 2; pass++) {
@@ -5259,6 +5681,11 @@
       const r = this.run;
       if (!r) return false;
       const biome = r.stage.biomeStyle || 'meadow';
+      const vfx = getVFX();
+      if (vfx && typeof vfx.evalBiomeArchitecture === 'function') {
+        const arch = vfx.evalBiomeArchitecture(x, y, biome);
+        if (arch.isWater) return true;
+      }
       const pad = radius + 95;
       const cx = Math.floor(x / CHUNK_SIZE);
       const cy = Math.floor(y / CHUNK_SIZE);
@@ -5563,6 +5990,7 @@
       const deltaMerchant = Math.max(0, r.merchantPurchases - (snap ? snap.merchantPurchases : 0));
       const deltaPacts = Math.max(0, r.pactsAccepted - (snap ? snap.pactsAccepted : 0));
       const deltaUlts = Math.max(0, r.ultimatesUsed - (snap ? snap.ultimatesUsed : 0));
+      const deltaChests = Math.max(0, (r.chestsOpened || 0) - (snap ? (snap.chestsOpened || 0) : 0));
 
       const payload = {
         stageId: r.stage.id,
@@ -5586,6 +6014,7 @@
         merchantPurchases: deltaMerchant,
         pactsAccepted: deltaPacts,
         ultimatesUsed: deltaUlts,
+        chestsOpened: deltaChests,
         maxCombo: r.maxCombo || 0
       };
 
@@ -5597,7 +6026,8 @@
         bossesDefeated: r.bossesDefeated.length,
         merchantPurchases: r.merchantPurchases,
         pactsAccepted: r.pactsAccepted,
-        ultimatesUsed: r.ultimatesUsed
+        ultimatesUsed: r.ultimatesUsed,
+        chestsOpened: r.chestsOpened || 0
       };
       if (victory) r.victoryRecorded = true;
       return { stardustEarned: metaResult.stardustEarned, metaResult };
@@ -5712,6 +6142,10 @@
         ultimatesUsed: r.ultimatesUsed,
         merchantPurchases: r.merchantPurchases,
         pactsAccepted: r.pactsAccepted,
+        newlyUnlockedWeapons: Array.from(new Set([
+          ...(r.newlyUnlockedWeaponsInRun || []),
+          ...((metaResult && metaResult.newlyUnlockedWeapons) || [])
+        ])),
         metaResult
       };
 
@@ -5892,6 +6326,7 @@
         stardustInRun: Math.round(r.stardustInRun),
         weapons: this._serializeWeapons(),
         passives: this._serializePassives(),
+        activeSynergies: (r.activeSynergies || []).map((s) => ({ id: s.id, name: s.name, icon: s.icon, color: s.color, shortDesc: s.shortDesc })),
         boss: bossObj,
         shrine: shrineObj,
         ult: ultObj,
@@ -6055,15 +6490,19 @@
         this.chunkCache.delete(oldest);
       }
 
-      // Dedykowane rekwizyty dla każdego z 4 biomów (zero zielonych sosen/drzew z polany w autumn/crystal/frost!)
+      // Dedykowane rekwizyty dla każdego z 5 biomów
       const weights = biome === 'autumn'
         ? [['autumn_tree', 0.28], ['autumn_stump', 0.22], ['autumn_mushrooms', 0.20], ['autumn_shrine', 0.15], ['fern', 0.15]]
         : biome === 'crystal'
           ? [['crystal_cluster', 0.30], ['crystal_stalagmite', 0.26], ['crystal_mushrooms', 0.26], ['crystal_pool', 0.18]]
           : biome === 'frost'
             ? [['frost_pine', 0.30], ['frost_crystal', 0.26], ['frost_lantern', 0.24], ['frost_pond', 0.20]]
-            : [['fern', 0.24], ['tree', 0.22], ['mushrooms', 0.20], ['lantern_stump', 0.14], ['runestone', 0.11], ['pond', 0.09]];
+            : biome === 'sky'
+              ? [['sky_tree', 0.28], ['sky_pillar', 0.26], ['sky_blossoms', 0.28], ['sky_pool', 0.18]]
+              : [['fern', 0.24], ['tree', 0.22], ['mushrooms', 0.20], ['lantern_stump', 0.14], ['runestone', 0.11], ['pond', 0.09]];
 
+      const vfx = getVFX();
+      const archEval = (vfx && typeof vfx.evalBiomeArchitecture === 'function') ? vfx.evalBiomeArchitecture : null;
       const props = [];
       const hCount = hash2(cx * 13 + 7, cy * 17 - 3);
       const count = 2 + Math.floor(hCount * 3); // 2..4 rekwizyty na chunk 440x440
@@ -6086,7 +6525,7 @@
         const edgeMargin = Math.min(CHUNK_SIZE * 0.34, Math.max(58, clearR * 0.72));
         const span = Math.max(40, CHUNK_SIZE - edgeMargin * 2);
 
-        // Spróbuj do 8 deterministycznych slotów, aby rekwizyty NIGDY się nie przenikały
+        // Spróbuj do 8 deterministycznych slotów, aby rekwizyty NIGDY się nie przenikały i nie zasłaniały mostów/dróg/przepaści
         let placed = false;
         let wx = 0;
         let wy = 0;
@@ -6101,6 +6540,21 @@
           // Czysta polanka startowa wokół (0, 0)
           if (Math.abs(cx) <= 1 && Math.abs(cy) <= 1 && distSq(tx, ty, 0, 0) < (175 + clearR) * (175 + clearR)) {
             continue;
+          }
+
+          // Rekwizyty mogą stać wyłącznie na solidnym gruncie z dala od rzek, mostów, murów, dróg i przepaści!
+          if (archEval) {
+            const cA = archEval(tx, ty, biome);
+            if (cA.kind !== 'ground') continue;
+            const cr = Math.min(82, clearR * 0.72);
+            if (
+              archEval(tx + cr, ty, biome).kind !== 'ground' ||
+              archEval(tx - cr, ty, biome).kind !== 'ground' ||
+              archEval(tx, ty + cr, biome).kind !== 'ground' ||
+              archEval(tx, ty - cr, biome).kind !== 'ground'
+            ) {
+              continue;
+            }
           }
 
           let overlaps = false;
@@ -6253,6 +6707,12 @@
               lights.push({ x: prop.x + 97 * s * (0.7121 - 0.5), y: prop.y - 129 * s * (0.88 - 0.3915), r: 165, color: '#ffb84a', intensity: 0.98 });
             } else if (prop.type === 'frost_crystal') {
               lights.push({ x: prop.x, y: prop.y - 128 * s * 0.48, r: 135, color: '#9cf0ff', intensity: 0.85 });
+            } else if (prop.type === 'sky_pillar') {
+              lights.push({ x: prop.x, y: prop.y - 120 * s * 0.5, r: 145, color: '#ffe088', intensity: 0.90 });
+            } else if (prop.type === 'sky_pool') {
+              lights.push({ x: prop.x, y: prop.y - 4 * s, r: 130, color: '#ffd97a', intensity: 0.65 });
+            } else if (prop.type === 'sky_blossoms') {
+              lights.push({ x: prop.x, y: prop.y - 18 * s, r: 85, color: '#ffe89c', intensity: 0.62 });
             }
           }
         }
@@ -6261,6 +6721,11 @@
       // Przejście w przestrzeń świata
       ctx.save();
       ctx.translate(W * 0.5 - camX, H * 0.5 - camY);
+
+      // 1B. Unikalna architektura biomu (rzeka & mostki, ruiny & bramy, sale jaskiń, tarasy lodowca, latające wyspy!)
+      if (typeof vfx.drawBiomeArchitecture === 'function') {
+        vfx.drawBiomeArchitecture(ctx, biome, camX, camY, W, H, this.time);
+      }
 
       // 2. Stawy / oczka wodne (płaskie elementy podłoża) + świetliste kręgi na wodzie!
       for (let i = 0; i < groundProps.length; i++) {
@@ -6335,6 +6800,9 @@
           vfx.drawSpellDewNova(ctx, sw.x, sw.y, sw.radius, p, this.time);
         } else if (sw.kind === 'harp') {
           vfx.drawSpellHarpWave(ctx, sw.x, sw.y, sw.radius, p, this.time, sw.evolved);
+        } else if (sw.kind === 'synergy_nova' && typeof vfx.drawSynergyNova === 'function') {
+          vfx.drawSynergyNova(ctx, sw.x, sw.y, sw.radius, p, sw.color || '#ffe28c', this.time);
+          lights.push({ x: sw.x, y: sw.y, r: sw.radius * 1.3, color: sw.color || '#ffe28c', intensity: 0.9 * (1 - p) });
         } else {
           // Księżycowy wybuch / Korzenie dębu
           ctx.save();
@@ -6468,6 +6936,9 @@
           lights.push({ x: pr.x, y: pr.y, r: 95, color: '#ff9642', intensity: 0.85 });
         } else if (pr.kind === 'crescent') {
           vfx.drawSpellCrescent(ctx, pr.x, pr.y, pr.angle, pr.radius, clamp(pr.life / pr.maxLife, 0, 1), this.time);
+        } else if (pr.kind === 'comet' && typeof vfx.drawSpellComet === 'function') {
+          vfx.drawSpellComet(ctx, pr.x, pr.y, pr.vx, pr.vy, pr.radius, pr.trail, pr.evolved, this.time);
+          lights.push({ x: pr.x, y: pr.y, r: pr.evolved ? 130 : 100, color: '#ff9648', intensity: 0.95 });
         } else {
           // solarFlare / starShard / cyclonePetal
           const so = typeof vfx.getSpellOpacity === 'function' ? vfx.getSpellOpacity() : 1;
@@ -6498,6 +6969,13 @@
       for (let i = 0; i < r.lightningBolts.length; i++) {
         const b = r.lightningBolts[i];
         vfx.drawSpellLightning(ctx, b.points, b.alpha, this.time);
+      }
+
+      if (r.prismBeams && typeof vfx.drawSpellPrism === 'function') {
+        for (let i = 0; i < r.prismBeams.length; i++) {
+          const pb = r.prismBeams[i];
+          vfx.drawSpellPrism(ctx, pb.x1, pb.y1, pb.x2, pb.y2, pb.width, pb.alpha, pb.evolved, this.time);
+        }
       }
 
       // 11. Pociski wrogów i bossów + iskry blokowania osłon terenowych
@@ -6569,15 +7047,24 @@
       const atlasImg = this.assets[`${r.fox.asset}_anim`];
       const useAtlas = !!(atlasImg && atlasImg.complete && atlasImg.naturalWidth >= 512 && anim);
       const baseImg = this.assets[r.fox.asset];
+      const turnImg = this.assets[`${r.fox.asset}_turn`];
+
+      // Naturalna klatka obrotu frontowego (zastępuje kartonowy flip Paper-Mario!)
+      const st = anim ? anim.state : 'idle';
+      const inTurnPivot = !!(
+        anim && anim.turnTimer > 0.020 && anim.turnTimer < 0.098 &&
+        turnImg && turnImg.complete && turnImg.naturalWidth >= 128 &&
+        (st === 'idle' || st === 'run' || st === 'cast')
+      );
 
       const CELL = useAtlas ? (atlasImg.naturalWidth / 4) : 0;
-      const srcRect = useAtlas
-        ? { sx: anim.col * CELL, sy: anim.row * CELL, sw: CELL, sh: CELL }
-        : null;
-      const img = useAtlas ? atlasImg : baseImg;
+      const srcRect = inTurnPivot
+        ? null
+        : (useAtlas ? { sx: anim.col * CELL, sy: anim.row * CELL, sw: CELL, sh: CELL } : null);
+      const img = inTurnPivot ? turnImg : (useAtlas ? atlasImg : baseImg);
       // Stały rozmiar komórki 96×96 i stały punkt stóp anchorY=0.9375 (240/256) = ZERO przeskoku skali głowy!
-      const sz = useAtlas ? { w: 96, h: 96 } : fitSpriteSize(baseImg, 76);
-      const anchorY = useAtlas ? 0.9375 : 0.78;
+      const sz = (useAtlas || inTurnPivot) ? { w: 96, h: 96 } : fitSpriteSize(baseImg, 76);
+      const anchorY = (useAtlas || inTurnPivot) ? 0.9375 : 0.78;
 
       // Subtelny złoty wskaźnik kierunku (pomaga celować Sierpami i Bumerangiem)
       const aimAng = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
@@ -6612,16 +7099,17 @@
       }
 
       // Powidoki Magicznego Susu (z prawdziwą klatką poziomego skoku!)
+      const dashAtlas = useAtlas ? atlasImg : baseImg;
       for (let i = 0; i < pl.afterimages.length; i++) {
         const ai = pl.afterimages[i];
         const aiRect = useAtlas && ai.col !== undefined
           ? { sx: ai.col * CELL, sy: ai.row * CELL, sw: CELL, sh: CELL }
-          : srcRect;
-        vfx.drawSpriteEntity(ctx, img, ai.x, ai.y, sz.w, sz.h, {
+          : (useAtlas ? { sx: 2 * CELL, sy: 2 * CELL, sw: CELL, sh: CELL } : null);
+        vfx.drawSpriteEntity(ctx, dashAtlas, ai.x, ai.y, sz.w, sz.h, {
           srcRect: aiRect,
           anchorY,
           facing: ai.facing,
-          facingScale: ai.facingScale !== undefined ? ai.facingScale : ai.facing,
+          facingScale: ai.facing,
           alpha: ai.alpha * 0.56,
           shadowAlpha: 0,
           glowColor: r.fox.palette.accent,
@@ -6630,19 +7118,22 @@
         });
       }
 
-      // Płynny obrót Paper-Mario (nigdy nie znika do zera w połowie obrotu)
-      let faceSc = anim ? anim.facingScale : pl.facing;
-      if (Math.abs(faceSc) < 0.16) faceSc = (faceSc < 0 ? -1 : 1) * 0.16;
+      // Podczas klatki frontowej obrotu rysujemy Liska symetrycznie przodem (facingScale=1), bez spłaszczania!
+      const faceSc = inTurnPivot ? 1 : (pl.facing < 0 ? -1 : 1);
 
       // Dedykowana, subtelna fizyka 60 FPS dopasowana do aktualnego stanu animacji (nie walczy z klatkami!)
-      const st = anim ? anim.state : 'idle';
       const spr = anim ? anim.springS : 0;
       let hopY = 0;
       let sx = 1 + spr;
       let sy = 1 - spr * 0.85;
       let tilt = 0;
 
-      if (st === 'ult') {
+      if (inTurnPivot) {
+        hopY = 1.5;
+        sx *= 1.03;
+        sy *= 0.96;
+        tilt = pl.facing * 0.04;
+      } else if (st === 'ult') {
         hopY = 10 + Math.sin(this.time * 6.2) * 4.5;
         tilt = Math.sin(this.time * 4.0) * 0.04;
       } else if (st === 'dash') {
@@ -6683,7 +7174,7 @@
       vfx.drawSpriteEntity(ctx, img, pl.x, pl.y, sz.w, sz.h, {
         srcRect,
         anchorY,
-        facing: pl.facing,
+        facing: inTurnPivot ? 1 : pl.facing,
         facingScale: faceSc,
         hopY,
         scaleX: sx,

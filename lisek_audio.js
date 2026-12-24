@@ -233,6 +233,49 @@
       ]
     },
 
+    // Podniebna Cytadela Gwiazd — F Lydian celestial harp & shimmering star-bells (78 BPM)
+    sky: {
+      bpm: 78,
+      padCutoff: 740,
+      padGain: 0.46,
+      harpGain: 0.66,
+      celestaGain: 0.56,
+      celestaChance: 0.64,
+      drumPulse: false,
+      arpPatterns: [
+        [0, 2, 4, 5, 3, 5, 4, 2],
+        [0, 1, 3, 5, 4, 2, 5, -1],
+        [1, 3, 5, 4, 2, 4, 3, -1],
+        [0, 2, 5, 3, 4, 5, 3, 1]
+      ],
+      chords: [
+        // Fmaj9#11 (celestial Lydian)
+        {
+          pad: [41, 53, 60, 64],
+          arp: [60, 64, 67, 71, 72, 76],
+          melody: [76, 79, 81, 83, 84, 88]
+        },
+        // G6add9/F
+        {
+          pad: [43, 55, 59, 64],
+          arp: [62, 64, 67, 71, 74, 76],
+          melody: [74, 76, 79, 81, 83, 86]
+        },
+        // Am9
+        {
+          pad: [45, 52, 60, 64],
+          arp: [60, 64, 67, 71, 72, 76],
+          melody: [76, 79, 81, 83, 86, 88]
+        },
+        // Cmaj9
+        {
+          pad: [48, 55, 60, 64],
+          arp: [64, 67, 71, 72, 74, 79],
+          melody: [76, 79, 81, 83, 84, 88]
+        }
+      ]
+    },
+
     // Poświata Bossa — D Dorian dramatic yet warm woodland fairytale tension
     boss: {
       bpm: 82,
@@ -3147,6 +3190,9 @@
         this._playNoise({ startTime: t, dur: 0.032, vol: 0.012, attack: 0.003, filterType: 'highpass', freqStart: 1800, freqEnd: 2400, q: 1.0 });
       } else if (biomeStyle === 'frost') {
         this._playNoise({ startTime: t, dur: 0.068, vol: 0.024, attack: 0.008, filterType: 'bandpass', freqStart: 1650 * jitter, freqEnd: 950 * jitter, q: 1.1 });
+      } else if (biomeStyle === 'sky') {
+        this._playTone({ freq: 720 * jitter, freqEnd: 460 * jitter, dur: 0.036, type: 'sine', vol: 0.015, attack: 0.002, time: t });
+        this._playNoise({ startTime: t, dur: 0.028, vol: 0.010, attack: 0.003, filterType: 'highpass', freqStart: 2400, freqEnd: 3200, q: 1.0 });
       } else {
         this._playNoise({ startTime: t, dur: 0.045, vol: 0.016, attack: 0.006, filterType: 'bandpass', freqStart: 1400 * jitter, freqEnd: 900 * jitter, q: 1.2 });
       }
@@ -3185,6 +3231,39 @@
           time: t
         });
       });
+    },
+    weaponUnlock() {
+      const ctx = this._ensureSfx();
+      if (!ctx) return;
+      if (!this._canPlay('weaponUnlock', 600)) return;
+      const t = ctx.currentTime;
+      [67, 71, 74, 79, 83, 86].forEach((midi, idx) => {
+        this._playHarp(midiToHz(midi), t + idx * 0.055, 0.45, 0.072, this.sfxBus);
+      });
+    },
+    cometImpact() {
+      const ctx = this._ensureSfx();
+      if (!ctx) return;
+      if (!this._canPlay('cometImpact', 120)) return;
+      const t = ctx.currentTime;
+      this._playTone({ freq: 210, freqEnd: 52, dur: 0.26, type: 'triangle', vol: 0.085, attack: 0.005, time: t });
+      this._playNoise({ startTime: t, dur: 0.22, vol: 0.055, attack: 0.006, filterType: 'lowpass', freqStart: 1600, freqEnd: 320, q: 0.9 });
+    },
+    prismBeam() {
+      const ctx = this._ensureSfx();
+      if (!ctx) return;
+      if (!this._canPlay('prismBeam', 120)) return;
+      const t = ctx.currentTime;
+      this._playTone({ freq: 880, freqEnd: 1320, dur: 0.14, type: 'sine', vol: 0.042, attack: 0.004, time: t });
+      this._playTone({ freq: 1320, freqEnd: 1760, dur: 0.12, type: 'triangle', vol: 0.028, attack: 0.006, delay: 0.025, time: t });
+    },
+    synergyBurst() {
+      const ctx = this._ensureSfx();
+      if (!ctx) return;
+      if (!this._canPlay('synergyBurst', 140)) return;
+      const t = ctx.currentTime;
+      this._playTone({ freq: 520, freqEnd: 1040, dur: 0.18, type: 'triangle', vol: 0.052, attack: 0.004, time: t });
+      this._playNoise({ startTime: t, dur: 0.15, vol: 0.04, attack: 0.005, filterType: 'bandpass', freqStart: 2200, freqEnd: 900, q: 1.3 });
     }
   });
 

@@ -480,11 +480,137 @@
     touch-action: pan-y;
   }
 
-  /* 4 Stage Cards */
+  /* 5 Stage Cards (responsive auto-fit) */
   .stages-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
     gap: 10px;
+  }
+  .stage-arch-tag {
+    display: inline-block;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #ffe9ad;
+    background: rgba(14, 24, 34, 0.72);
+    border: 1px solid rgba(246, 207, 120, 0.36);
+    border-radius: 999px;
+    padding: 1.5px 7px;
+    margin-bottom: 3px;
+  }
+  .weapons-unlock-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 9px;
+    margin-bottom: 16px;
+  }
+  .weapon-unlock-card {
+    background: rgba(16, 28, 40, 0.78);
+    border: 1px solid rgba(246, 207, 120, 0.34);
+    border-radius: 12px;
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .weapon-unlock-card.locked {
+    border-color: rgba(150, 168, 192, 0.28);
+    background: rgba(12, 18, 28, 0.82);
+  }
+  .weapon-unlock-card.locked .wu-icon {
+    filter: grayscale(0.85) opacity(0.68);
+  }
+  .wu-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .wu-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-display);
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--gold-bright);
+  }
+  .weapon-unlock-card.locked .wu-title {
+    color: #c2cedc;
+  }
+  .wu-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(94, 227, 170, 0.16);
+    border: 1px solid rgba(94, 227, 170, 0.45);
+    color: #b8ffe0;
+    white-space: nowrap;
+  }
+  .wu-badge.locked {
+    background: rgba(255, 190, 92, 0.14);
+    border-color: rgba(255, 190, 92, 0.42);
+    color: #ffd994;
+  }
+  .wu-desc {
+    font-size: 11px;
+    color: var(--text-soft);
+    line-height: 1.35;
+  }
+  .wu-req {
+    font-size: 10.5px;
+    color: #ffe09e;
+    margin-top: 2px;
+  }
+  .wu-prog-bg {
+    height: 5px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+  }
+  .wu-prog-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, #ffbe4f, #ffe88c);
+  }
+  .synergies-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+    gap: 9px;
+    margin-bottom: 16px;
+  }
+  .synergy-card {
+    background: linear-gradient(145deg, rgba(24, 34, 54, 0.85), rgba(14, 22, 36, 0.85));
+    border: 1px solid rgba(255, 214, 128, 0.36);
+    border-radius: 12px;
+    padding: 10px 12px;
+  }
+  .synergy-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 4px;
+    font-family: var(--font-display);
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--gold-bright);
+  }
+  .hud-synergies-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 2px;
+  }
+  .hud-synergy-pill {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(44, 28, 72, 0.86), rgba(24, 42, 68, 0.86));
+    border: 1px solid rgba(255, 222, 130, 0.62);
+    color: #fff2c2;
+    box-shadow: 0 0 10px rgba(255, 214, 112, 0.28);
   }
   .stage-card {
     position: relative;
@@ -4222,12 +4348,17 @@
       </div>
       <div class="hub-scroll-pane">
         <div id="chronicleEvoView">
+          <div class="bestiary-section-title">⚔️ Arsenał Zaklęć — Odblokowania za Wyzwania (<span id="weaponsUnlockCountTxt">4/12</span>)</div>
+          <div id="weaponsUnlockGrid" class="weapons-unlock-grid"></div>
+          <div class="bestiary-section-title">✨ Synergie Żywiołów (4 pary broni działające razem!)</div>
+          <div id="synergiesGrid" class="synergies-grid"></div>
+          <div class="bestiary-section-title">🌟 Legendarne Ewolucje (<span id="evoCountTxt2">0/10</span>)</div>
           <div id="evoRecipesGrid" class="evo-grid"></div>
         </div>
         <div id="chronicleBestiaryView" style="display:none;">
-          <div class="bestiary-section-title">🌿 Leśne Stworki (11)</div>
+          <div class="bestiary-section-title">🌿 Stworki Krain (25)</div>
           <div id="bestiaryEnemiesGrid" class="bestiary-grid"></div>
-          <div class="bestiary-section-title">👑 Pradawni Bossowie (5)</div>
+          <div class="bestiary-section-title">👑 Pradawni Bossowie (6)</div>
           <div id="bestiaryBossesGrid" class="bestiary-grid"></div>
         </div>
       </div>
@@ -4238,7 +4369,7 @@
       <div class="ach-top-bar">
         <div>
           <div class="shrine-title">🏆 Kronika Osiągnięć</div>
-          <div id="achSummarySub" class="section-hint">Odblokowane: 0 / 18</div>
+          <div id="achSummarySub" class="section-hint">Odblokowane: 0 / 20</div>
         </div>
         <button type="button" id="claimAllAchBtn" class="btn-primary-gold" disabled>✨ Odbierz wszystkie nagrody</button>
       </div>
@@ -4330,6 +4461,7 @@
 
     <div id="hudWeaponsRow" class="hud-gear-row"></div>
     <div id="hudPassivesRow" class="hud-gear-row"></div>
+    <div id="hudSynergiesRow" class="hud-synergies-row"></div>
     <div id="hudBuffsRow" class="hud-buffs-row"></div>
   </div>
 
@@ -4784,6 +4916,11 @@
     hudScore: document.getElementById('hudScore'),
     hudWeaponsRow: document.getElementById('hudWeaponsRow'),
     hudPassivesRow: document.getElementById('hudPassivesRow'),
+    hudSynergiesRow: document.getElementById('hudSynergiesRow'),
+    weaponsUnlockGrid: document.getElementById('weaponsUnlockGrid'),
+    weaponsUnlockCountTxt: document.getElementById('weaponsUnlockCountTxt'),
+    synergiesGrid: document.getElementById('synergiesGrid'),
+    evoCountTxt2: document.getElementById('evoCountTxt2'),
     hudBuffsRow: document.getElementById('hudBuffsRow'),
     hudSfxBtn: document.getElementById('hudSfxBtn'),
     hudMusicBtn: document.getElementById('hudMusicBtn'),
@@ -5128,6 +5265,7 @@
             '</div>' +
           '</div>' +
           '<div class="stage-bottom">' +
+            (stage.archName ? '<div class="stage-arch-tag">🗺️ ' + esc(stage.archName) + '</div>' : '') +
             '<div class="stage-name">' + esc(stage.roman + '. ' + stage.name) + '</div>' +
             bottomExtra +
           '</div>' +
@@ -5142,7 +5280,7 @@
       quick:     { icon: '⚡', label: 'Szybka (6 min)',     note: '1 Mini-Boss' },
       classic:   { icon: '🌿', label: 'Klasyczna (12 min)', note: 'Pełne ewolucje' },
       epic:      { icon: '👑', label: 'Epicka (18 min)',    note: '2 Mini-Bossy' },
-      boss_rush: { icon: '⚔️', label: 'Boss Rush (5 min)',  note: '5 Bossów pod rząd' }
+      boss_rush: { icon: '⚔️', label: 'Boss Rush (6 min)',  note: '6 Bossów pod rząd' }
     };
     el.modesBar.innerHTML = Data.SESSION_MODES.map((m) => {
       const cfg = modeUI[m.id] || { icon: m.icon, label: m.name + ' (' + m.badge + ')', note: m.description };
@@ -5402,9 +5540,55 @@
   function renderChronicle() {
     const state = Store.getState();
 
-    // Evolutions (8)
+    // 1. Arsenał Zaklęć — Odblokowania za osiągnięcia (4 startowe + 8 do odblokowania!)
+    if (el.weaponsUnlockGrid && Array.isArray(Data.WEAPONS_LIST)) {
+      let unlockedCnt = 0;
+      el.weaponsUnlockGrid.innerHTML = Data.WEAPONS_LIST.map((w) => {
+        const info = Store && typeof Store.getWeaponUnlockInfo === 'function'
+          ? Store.getWeaponUnlockInfo(w.id)
+          : { unlocked: true, isStarter: true, requirementText: 'Dostępna od początku', current: 1, target: 1, label: 'Startowa' };
+        if (info.unlocked) unlockedCnt++;
+        const pct = Math.max(0, Math.min(100, Math.round((info.current / Math.max(1, info.target)) * 100)));
+        return (
+          '<div class="weapon-unlock-card' + (info.unlocked ? '' : ' locked') + '">' +
+            '<div class="wu-head">' +
+              '<div class="wu-title"><span class="wu-icon">' + esc(w.icon) + '</span><span>' + esc(w.name) + '</span></div>' +
+              '<span class="wu-badge' + (info.unlocked ? '' : ' locked') + '">' + (info.unlocked ? (info.isStarter ? '✓ Startowa' : '🔓 Odkryta') : '🔒 Zablokowana') + '</span>' +
+            '</div>' +
+            '<div class="wu-desc">' + esc(w.shortDesc) + '</div>' +
+            (!info.unlocked
+              ? '<div class="wu-req">🎯 ' + esc(info.requirementText) + ' (' + esc(info.label) + ')</div>' +
+                '<div class="wu-prog-bg"><div class="wu-prog-fill" style="width:' + pct + '%;"></div></div>'
+              : '') +
+          '</div>'
+        );
+      }).join('');
+      if (el.weaponsUnlockCountTxt) {
+        el.weaponsUnlockCountTxt.textContent = unlockedCnt + '/' + Data.WEAPONS_LIST.length;
+      }
+    }
+
+    // 2. Synergie Żywiołów (4)
+    if (el.synergiesGrid && Array.isArray(Data.SYNERGIES)) {
+      el.synergiesGrid.innerHTML = Data.SYNERGIES.map((syn) => {
+        const wNames = (syn.weapons || []).map((wid) => {
+          const wd = Data.getWeapon(wid);
+          return wd ? (wd.icon + ' ' + wd.name) : wid;
+        }).join(' + ');
+        return (
+          '<div class="synergy-card">' +
+            '<div class="synergy-card-head"><span>' + esc(syn.icon + ' ' + syn.name) + '</span></div>' +
+            '<div style="font-size:11px;color:#ffe49c;margin-bottom:4px;font-weight:600;">' + esc(wNames) + '</div>' +
+            '<div class="wu-desc">' + esc(syn.description) + '</div>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    // 3. Evolutions (10)
     const discoveredSet = new Set(state.discoveredEvolutions || []);
     el.evoCountTxt.textContent = discoveredSet.size + '/' + Data.EVOLUTIONS_LIST.length;
+    if (el.evoCountTxt2) el.evoCountTxt2.textContent = discoveredSet.size + '/' + Data.EVOLUTIONS_LIST.length;
 
     el.evoRecipesGrid.innerHTML = Data.EVOLUTIONS_LIST.map((evo) => {
       const w = Data.getWeapon(evo.weaponId);
@@ -5987,6 +6171,18 @@
       )).join('');
     }
 
+    // Active Elemental Synergies Strip (diffed)
+    if (el.hudSynergiesRow) {
+      const syns = Array.isArray(h.activeSynergies) ? h.activeSynergies : [];
+      const synSig = syns.map((s) => s.id).join('|');
+      if (synSig !== ui.lastSynergiesSig) {
+        ui.lastSynergiesSig = synSig;
+        el.hudSynergiesRow.innerHTML = syns.map((s) => (
+          '<span class="hud-synergy-pill" title="' + esc(s.shortDesc || s.name) + '">' + esc(s.icon + ' ' + s.name) + '</span>'
+        )).join('');
+      }
+    }
+
     // Active Shrine Buffs (diffed)
     const buffs = Array.isArray(h.activeBuffs) ? h.activeBuffs : [];
     const bSig = buffs.map((b) => b.name + ':' + Math.ceil(b.timeLeft || 0)).join('|');
@@ -6521,6 +6717,17 @@
           esc(eDef ? (eDef.icon + ' ' + eDef.name) : (typeof e === 'object' && e ? (e.icon + ' ' + e.name) : String(e))) +
         '</span>'
       );
+    });
+    const unlockedWeaps = Array.isArray(summary.newlyUnlockedWeapons) ? summary.newlyUnlockedWeapons : [];
+    unlockedWeaps.forEach((wid) => {
+      const wd = Data.WEAPONS && Data.WEAPONS[wid];
+      if (wd) {
+        trophies.push(
+          '<span class="summary-trophy-pill" style="border-color:#7ef2a6;color:#d6ffea;">🔓 Odblokowano broń: ' +
+            esc(wd.icon + ' ' + wd.name) +
+          '</span>'
+        );
+      }
     });
     el.summaryTrophiesRow.innerHTML = trophies.join('');
 
@@ -7323,7 +7530,7 @@
 <script>
 (function(){
   'use strict';
-  var APP_VERSION = '2.0.0';
+  var APP_VERSION = '3.0.0';
   window.__LISEK_APP_VERSION__ = APP_VERSION;
 
   var versionBadge = document.getElementById('pwaVersionBadge');

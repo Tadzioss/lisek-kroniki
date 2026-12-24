@@ -156,7 +156,7 @@
   const BOSS_RAY = [140, 245, 205];
 
   function normalizeBiome(biomeStyle) {
-    if (biomeStyle === 'autumn' || biomeStyle === 'crystal' || biomeStyle === 'frost') {
+    if (biomeStyle === 'autumn' || biomeStyle === 'crystal' || biomeStyle === 'frost' || biomeStyle === 'sky') {
       return biomeStyle;
     }
     return 'meadow';
@@ -220,6 +220,17 @@
       vignette = lerpRGB([22, 46, 84], [12, 24, 54], nightness);
       vignetteAlpha = Math.max(vignetteAlpha, 0.34 + nightness * 0.14);
       bloomBoost = Math.min(bloomBoost * 0.62, 0.68);
+    } else if (biome === 'sky') {
+      const skyAmbDay = [212, 198, 244];
+      const skyAmbNight = [92, 82, 152];
+      ambient = lerpRGB(skyAmbDay, skyAmbNight, clamp(0.24 + nightness * 0.76, 0, 1));
+      ray = lerpRGB([255, 228, 152], [186, 210, 255], nightness);
+      rayAlpha = 0.125;
+      cloudAlpha = 0.055;
+      sunPoolAlpha = 0.075;
+      vignette = lerpRGB([26, 20, 62], [14, 12, 42], nightness);
+      vignetteAlpha = Math.max(vignetteAlpha, 0.32 + nightness * 0.14);
+      bloomBoost = Math.max(bloomBoost * 1.18, 1.26);
     }
 
     if (bossActive) {
@@ -774,6 +785,12 @@
         g.addColorStop(1, '#789ec2');
         patchLight = 'rgba(236, 248, 255, 0.22)';
         patchDark = 'rgba(86, 122, 168, 0.14)';
+      } else if (biome === 'sky') {
+        g.addColorStop(0, '#362d68');
+        g.addColorStop(0.5, '#2b2458');
+        g.addColorStop(1, '#1d1842');
+        patchLight = 'rgba(255, 224, 148, 0.16)';
+        patchDark = 'rgba(18, 14, 48, 0.22)';
       } else {
         g.addColorStop(0, '#5a944a');
         g.addColorStop(0.5, '#467e42');
@@ -1277,6 +1294,12 @@
     frost_crystal:      { key: 'prop_frost_crystal',     w: 120, h: 128, anchorY: 0.85, shadowR: 38, fitAspect: true },
     frost_lantern:      { key: 'prop_frost_lantern',     w: 97,  h: 129, anchorY: 0.88, shadowR: 30, fitAspect: true, lanternNX: 0.7121, lanternNY: 0.3915 },
     frost_pond:         { key: 'prop_frost_pond',        w: 196, h: 119, anchorY: 0.54, shadowR: 0,  fitAspect: true },
+
+    // Sky Citadel Props
+    sky_tree:           { key: 'prop_sky_tree',          w: 215, h: 242, anchorY: 0.88, shadowR: 62, fitAspect: true },
+    sky_pillar:         { key: 'prop_sky_pillar',        w: 108, h: 148, anchorY: 0.88, shadowR: 34, fitAspect: true },
+    sky_pool:           { key: 'prop_sky_pool',          w: 196, h: 132, anchorY: 0.54, shadowR: 0,  fitAspect: true },
+    sky_blossoms:       { key: 'prop_sky_blossoms',      w: 94,  h: 82,  anchorY: 0.84, shadowR: 26, fitAspect: true },
 
     // Encounters / NPCs
     badger_merchant:    { key: 'npc_badger_merchant',    w: 121, h: 134, anchorY: 0.88, shadowR: 40, fitAspect: true },
@@ -5692,6 +5715,22 @@
           ctx.arc(px, py, m.snowSize * 0.78, 0, TAU);
           ctx.fill();
         }
+      } else if (biome === 'sky') {
+        // Golden celestial stardust & drifting high-altitude golden feathers/petals
+        const px = mod(m.x - camX * 1.18 + t * (16 + m.vx * 0.7) + Math.sin(t * 1.2 + m.phase) * 26, spanW) - 40;
+        const py = mod(m.y - camY * 1.18 - t * (12 + Math.abs(m.vy) * 0.9), spanH) - 40;
+        const a = 0.44 + 0.52 * tw;
+        const glowCol = i % 3 === 0 ? '#a8d8ff' : '#ffe28a';
+        drawSoftGlow(ctx, px, py, m.r * 5.4, glowCol, a * 0.54, 'lighter');
+        ctx.globalCompositeOperation = 'lighter';
+        if (i % 4 === 0) {
+          drawSparkle4(ctx, px, py, 3.2 + m.r * 1.1, t * 0.9 + m.phase, '#fff8d6', a * 0.9);
+        } else {
+          ctx.fillStyle = `rgba(255, 244, 198, ${(a * 0.88).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(px, py, m.r * 0.78, 0, TAU);
+          ctx.fill();
+        }
       } else {
         // Original meadow petals, fireflies & pollen (100% preserved)
         const px = mod(m.x - camX * 1.18 + t * m.vx, spanW) - 40;
@@ -5753,6 +5792,15 @@
       ctx.fillStyle = frostRim;
       ctx.fillRect(0, 0, viewW, viewH);
       ctx.globalCompositeOperation = 'source-over';
+    } else if (biome === 'sky') {
+      const skyRim = ctx.createRadialGradient(halfW, halfH, Math.min(viewW, viewH) * 0.48, halfW, halfH, outerR * 1.02);
+      skyRim.addColorStop(0.0, 'rgba(255, 224, 148, 0)');
+      skyRim.addColorStop(0.78, 'rgba(255, 218, 130, 0.04)');
+      skyRim.addColorStop(1.0, 'rgba(255, 224, 152, 0.16)');
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = skyRim;
+      ctx.fillRect(0, 0, viewW, viewH);
+      ctx.globalCompositeOperation = 'source-over';
     }
 
     ctx.restore();
@@ -5764,7 +5812,7 @@
     if (alpha <= 0.01) return;
     const rx = 10 + p * 44;
     const ry = rx * 0.52;
-    const col = biome === 'crystal' ? '120, 248, 255' : biome === 'frost' ? '210, 244, 255' : '195, 242, 255';
+    const col = biome === 'crystal' ? '120, 248, 255' : biome === 'frost' ? '210, 244, 255' : biome === 'sky' ? '255, 232, 168' : '195, 242, 255';
     ctx.save();
     ctx.strokeStyle = `rgba(${col}, ${alpha.toFixed(3)})`;
     ctx.lineWidth = Math.max(0.8, 2.4 * (1 - p * 0.65));
@@ -5784,7 +5832,804 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Public API Export (30 methods)
+  // 5. DISTINCT BIOME ARCHITECTURES (Bridges, Rivers, Halls, Terraces, Islands)
+  // Single source of truth for BOTH rendering & collision/spawning!
+  // ---------------------------------------------------------------------------
+  const FROST_COS = 0.88294759; // cos(28 deg)
+  const FROST_SIN = 0.46947156; // sin(28 deg)
+
+  function meadowRiverCenterY(x, band) {
+    return band * 1080 + 360 + Math.sin(x * 0.0024 + band * 1.9) * 128 + Math.cos(x * 0.0011 - band * 0.7) * 42;
+  }
+
+  function frostCrevasseCenterV(u, band) {
+    return band * 760 + 380 + Math.sin(u * 0.0026 + band * 2.1) * 46;
+  }
+
+  function evalBiomeArchitecture(x, y, biomeStyle) {
+    const biome = normalizeBiome(biomeStyle);
+
+    if (biome === 'meadow') {
+      const band = Math.round((y - 360) / 1080);
+      const ry = meadowRiverCenterY(x, band);
+      const dy = y - ry;
+      const absDy = Math.abs(dy);
+      const riverHalf = 70;
+      const bx = Math.round(x / 540) * 540;
+      const dxBridge = x - bx;
+      const onBridgeX = Math.abs(dxBridge) <= 88;
+      if (absDy <= riverHalf + 26 && onBridgeX) {
+        return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, pushX: 0, pushY: 0 };
+      }
+      if (absDy < riverHalf) {
+        const sign = dy >= 0 ? 1 : -1;
+        const pushOutY = sign * (riverHalf - absDy + 2);
+        const pushBridgeX = (dxBridge >= 0 ? -1 : 1) * (Math.abs(dxBridge) - 86);
+        if (Math.abs(pushBridgeX) < Math.abs(pushOutY) && Math.abs(dxBridge) < 130) {
+          return { kind: 'water', walkable: false, isGap: true, isWater: true, isBridge: false, isRoad: false, pushX: pushBridgeX, pushY: 0 };
+        }
+        return { kind: 'water', walkable: false, isGap: true, isWater: true, isBridge: false, isRoad: false, pushX: 0, pushY: pushOutY };
+      }
+      if (Math.abs(dxBridge) < 62 && absDy < 200) {
+        return { kind: 'road', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: true, pushX: 0, pushY: 0 };
+      }
+      return { kind: 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: 0, pushY: 0 };
+    }
+
+    if (biome === 'autumn') {
+      const CELL = 860;
+      const HALF = 430;
+      const WALL_IN = 382;
+      const GATE_HALF = 104;
+      const lx = mod(x + HALF, CELL) - HALF;
+      const ly = mod(y + HALF, CELL) - HALF;
+      const alx = Math.abs(lx);
+      const aly = Math.abs(ly);
+      const inWallBandX = alx > WALL_IN;
+      const inWallBandY = aly > WALL_IN;
+      const inGateX = alx <= GATE_HALF;
+      const inGateY = aly <= GATE_HALF;
+      if ((inWallBandX && !inGateY) || (inWallBandY && !inGateX)) {
+        // Compute minimal push vector back into courtyard or into nearest gateway
+        let bestX = 0;
+        let bestY = 0;
+        let bestDist = 1e9;
+        if (inWallBandX && !inWallBandY) {
+          const toRoom = (lx >= 0 ? -1 : 1) * (alx - WALL_IN + 2);
+          bestX = toRoom; bestY = 0; bestDist = Math.abs(toRoom);
+          if (aly < GATE_HALF + 70) {
+            const toGateY = (ly >= 0 ? -1 : 1) * (aly - GATE_HALF + 2);
+            if (Math.abs(toGateY) < bestDist) { bestX = 0; bestY = toGateY; bestDist = Math.abs(toGateY); }
+          }
+        } else if (inWallBandY && !inWallBandX) {
+          const toRoom = (ly >= 0 ? -1 : 1) * (aly - WALL_IN + 2);
+          bestX = 0; bestY = toRoom; bestDist = Math.abs(toRoom);
+          if (alx < GATE_HALF + 70) {
+            const toGateX = (lx >= 0 ? -1 : 1) * (alx - GATE_HALF + 2);
+            if (Math.abs(toGateX) < bestDist) { bestX = toGateX; bestY = 0; bestDist = Math.abs(toGateX); }
+          }
+        } else {
+          // Corner pillar block
+          bestX = (lx >= 0 ? -1 : 1) * (alx - WALL_IN + 2);
+          bestY = (ly >= 0 ? -1 : 1) * (aly - WALL_IN + 2);
+        }
+        return { kind: 'wall', walkable: false, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: bestX, pushY: bestY };
+      }
+      if (alx <= 68 || aly <= 68) {
+        return { kind: 'road', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: true, pushX: 0, pushY: 0 };
+      }
+      return { kind: 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: 0, pushY: 0 };
+    }
+
+    if (biome === 'crystal') {
+      const CELL = 840;
+      const HALF = 420;
+      const HALL = 315;
+      const OCT = 520;
+      const CORRIDOR_HALF = 92;
+      const lx = mod(x + HALF, CELL) - HALF;
+      const ly = mod(y + HALF, CELL) - HALF;
+      const alx = Math.abs(lx);
+      const aly = Math.abs(ly);
+      const inHall = alx <= HALL && aly <= HALL && (alx + aly) <= OCT;
+      if (inHall) {
+        return { kind: 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: 0, pushY: 0 };
+      }
+      if (alx <= CORRIDOR_HALF || aly <= CORRIDOR_HALF) {
+        return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, pushX: 0, pushY: 0 };
+      }
+      // Push smoothly toward either nearest corridor or back into the octagon hall
+      const toCorrX = (lx >= 0 ? -1 : 1) * (alx - CORRIDOR_HALF + 2);
+      const toCorrY = (ly >= 0 ? -1 : 1) * (aly - CORRIDOR_HALF + 2);
+      let px = 0, py = 0;
+      const penX = Math.max(0, alx - HALL);
+      const penY = Math.max(0, aly - HALL);
+      const penDiag = Math.max(0, (alx + aly) - OCT) * 0.55;
+      const hallPushX = (lx >= 0 ? -1 : 1) * (penX + penDiag + 2);
+      const hallPushY = (ly >= 0 ? -1 : 1) * (penY + penDiag + 2);
+      const dHall = Math.hypot(hallPushX, hallPushY);
+      const dCx = Math.abs(toCorrX);
+      const dCy = Math.abs(toCorrY);
+      if (dHall <= dCx && dHall <= dCy) {
+        px = hallPushX; py = hallPushY;
+      } else if (dCx <= dCy) {
+        px = toCorrX; py = 0;
+      } else {
+        px = 0; py = toCorrY;
+      }
+      return { kind: 'chasm', walkable: false, isGap: true, isWater: false, isBridge: false, isRoad: false, pushX: px, pushY: py };
+    }
+
+    if (biome === 'frost') {
+      const u = x * FROST_COS + y * FROST_SIN;
+      const v = -x * FROST_SIN + y * FROST_COS;
+      const band = Math.round((v - 380) / 760);
+      const cv = frostCrevasseCenterV(u, band);
+      const dv = v - cv;
+      const absDv = Math.abs(dv);
+      const crevHalf = 74;
+      const bu = Math.round(u / 480) * 480;
+      const du = u - bu;
+      if (absDv <= crevHalf + 24 && Math.abs(du) <= 92) {
+        return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, pushX: 0, pushY: 0 };
+      }
+      if (absDv < crevHalf) {
+        const pushV = (dv >= 0 ? 1 : -1) * (crevHalf - absDv + 2);
+        const px = -pushV * FROST_SIN;
+        const py = pushV * FROST_COS;
+        return { kind: 'chasm', walkable: false, isGap: true, isWater: false, isBridge: false, isRoad: false, pushX: px, pushY: py };
+      }
+      return { kind: 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: 0, pushY: 0 };
+    }
+
+    // biome === 'sky': Floating circular marble islands + 4 radiant golden starlight bridges
+    const CELL = 880;
+    const HALF = 440;
+    const ISLAND_R = 332;
+    const BRIDGE_HALF = 86;
+    const lx = mod(x + HALF, CELL) - HALF;
+    const ly = mod(y + HALF, CELL) - HALF;
+    const dist = Math.hypot(lx, ly);
+    if (dist <= ISLAND_R) {
+      return { kind: 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: 0, pushY: 0 };
+    }
+    const alx = Math.abs(lx);
+    const aly = Math.abs(ly);
+    if (alx <= BRIDGE_HALF || aly <= BRIDGE_HALF) {
+      return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, pushX: 0, pushY: 0 };
+    }
+    const pushR = dist - ISLAND_R + 2;
+    const toIslX = (-lx / (dist || 1)) * pushR;
+    const toIslY = (-ly / (dist || 1)) * pushR;
+    const toBx = (lx >= 0 ? -1 : 1) * (alx - BRIDGE_HALF + 2);
+    const toBy = (ly >= 0 ? -1 : 1) * (aly - BRIDGE_HALF + 2);
+    const dBx = Math.abs(toBx);
+    const dBy = Math.abs(toBy);
+    let px = toIslX, py = toIslY;
+    if (dBx < pushR && dBx <= dBy) { px = toBx; py = 0; }
+    else if (dBy < pushR && dBy < dBx) { px = 0; py = toBy; }
+    return { kind: 'chasm', walkable: false, isGap: true, isWater: false, isBridge: false, isRoad: false, pushX: px, pushY: py };
+  }
+
+  function drawBiomeArchitecture(ctx, biomeStyle, camX, camY, viewW, viewH, time) {
+    const biome = normalizeBiome(biomeStyle);
+    const t = Number.isFinite(time) ? time : 0;
+    const left = camX - viewW * 0.5 - 120;
+    const right = camX + viewW * 0.5 + 120;
+    const top = camY - viewH * 0.5 - 120;
+    const bottom = camY + viewH * 0.5 + 120;
+
+    ctx.save();
+
+    if (biome === 'meadow') {
+      // Winding turquoise enchanted river + sunlit stone path + fairytale wooden bridges
+      const minBand = Math.floor((top - 520) / 1080);
+      const maxBand = Math.ceil((bottom + 520) / 1080);
+      const stepX = 36;
+      const sx0 = Math.floor(left / stepX) * stepX;
+
+      for (let band = minBand; band <= maxBand; band++) {
+        // 1. Riverbanks & turquoise water ribbon
+        const pts = [];
+        for (let wx = sx0; wx <= right + stepX; wx += stepX) {
+          pts.push({ x: wx, y: meadowRiverCenterY(wx, band) });
+        }
+        if (pts.length < 2) continue;
+
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Outer grassy-sand mossy bank
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.strokeStyle = 'rgba(196, 178, 126, 0.72)';
+        ctx.lineWidth = 166;
+        ctx.stroke();
+
+        // Deep river edge
+        ctx.strokeStyle = '#1b6d7c';
+        ctx.lineWidth = 144;
+        ctx.stroke();
+
+        // Main shimmering turquoise water body
+        ctx.strokeStyle = '#2da8b8';
+        ctx.lineWidth = 128;
+        ctx.stroke();
+
+        // Bright sunlit inner current
+        ctx.strokeStyle = 'rgba(130, 238, 242, 0.52)';
+        ctx.lineWidth = 68;
+        ctx.stroke();
+
+        // Animated flow foam streaks
+        ctx.save();
+        ctx.strokeStyle = 'rgba(232, 252, 255, 0.44)';
+        ctx.lineWidth = 3.2;
+        ctx.setLineDash([28, 44]);
+        ctx.lineDashOffset = -t * 52;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y - 24);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y - 24);
+        ctx.stroke();
+        ctx.lineDashOffset = -t * 38 + 20;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y + 22);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y + 22);
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. Arched Wooden Fairytale Bridges every 540px along X
+        const bMin = Math.floor(left / 540) - 1;
+        const bMax = Math.ceil(right / 540) + 1;
+        for (let bi = bMin; bi <= bMax; bi++) {
+          const bx = bi * 540;
+          const by = meadowRiverCenterY(bx, band);
+          const bw = 176;
+          const bh = 186;
+          // Soft path approaches north & south of bridge
+          ctx.fillStyle = 'rgba(218, 198, 148, 0.32)';
+          ctx.beginPath();
+          ctx.ellipse(bx, by - bh * 0.62, 56, 36, 0, 0, TAU);
+          ctx.ellipse(bx, by + bh * 0.62, 56, 36, 0, 0, TAU);
+          ctx.fill();
+
+          // Drop shadow on water
+          ctx.fillStyle = 'rgba(12, 42, 52, 0.34)';
+          ctx.fillRect(bx - bw * 0.5 + 10, by - bh * 0.5 + 10, bw, bh);
+
+          // Main warm cedar deck
+          const deckGrad = ctx.createLinearGradient(bx - bw * 0.5, by, bx + bw * 0.5, by);
+          deckGrad.addColorStop(0, '#80512e');
+          deckGrad.addColorStop(0.5, '#b67d4a');
+          deckGrad.addColorStop(1, '#7a4c2a');
+          ctx.fillStyle = deckGrad;
+          ctx.fillRect(bx - bw * 0.5, by - bh * 0.5, bw, bh);
+
+          // Horizontal wooden planks
+          ctx.strokeStyle = 'rgba(58, 32, 14, 0.48)';
+          ctx.lineWidth = 2;
+          for (let py = by - bh * 0.5 + 14; py < by + bh * 0.5; py += 16) {
+            ctx.beginPath();
+            ctx.moveTo(bx - bw * 0.5 + 6, py);
+            ctx.lineTo(bx + bw * 0.5 - 6, py);
+            ctx.stroke();
+          }
+
+          // Side timber balustrades
+          ctx.fillStyle = '#5c371c';
+          ctx.fillRect(bx - bw * 0.5 - 5, by - bh * 0.5 - 2, 12, bh + 4);
+          ctx.fillRect(bx + bw * 0.5 - 7, by - bh * 0.5 - 2, 12, bh + 4);
+          ctx.fillStyle = '#d49a5a';
+          ctx.fillRect(bx - bw * 0.5 - 2, by - bh * 0.5, 5, bh);
+          ctx.fillRect(bx + bw * 0.5 - 4, by - bh * 0.5, 5, bh);
+
+          // 4 warm glowing bridge corner lanterns
+          const posts = [
+            [bx - bw * 0.5, by - bh * 0.5],
+            [bx + bw * 0.5, by - bh * 0.5],
+            [bx - bw * 0.5, by + bh * 0.5],
+            [bx + bw * 0.5, by + bh * 0.5]
+          ];
+          for (const [px, py] of posts) {
+            ctx.fillStyle = '#4e2d16';
+            ctx.beginPath();
+            ctx.arc(px, py, 9, 0, TAU);
+            ctx.fill();
+            drawSoftGlow(ctx, px, py, 28, '#ffd978', 0.42, 'lighter');
+            ctx.fillStyle = '#fff0a8';
+            ctx.beginPath();
+            ctx.arc(px, py, 4.2, 0, TAU);
+            ctx.fill();
+          }
+        }
+      }
+    } else if (biome === 'autumn') {
+      // Ancient stone ruin courtyards (860x860) + amber cobble crossroads + 4 lantern gateways
+      const CELL = 860;
+      const HALF = 430;
+      const WALL_IN = 382;
+      const GATE = 104;
+      const cMinX = Math.floor((left + HALF) / CELL) - 1;
+      const cMaxX = Math.ceil((right + HALF) / CELL) + 1;
+      const cMinY = Math.floor((top + HALF) / CELL) - 1;
+      const cMaxY = Math.ceil((bottom + HALF) / CELL) + 1;
+
+      for (let cy = cMinY; cy <= cMaxY; cy++) {
+        for (let cx = cMinX; cx <= cMaxX; cx++) {
+          const ox = cx * CELL;
+          const oy = cy * CELL;
+
+          // Amber cobblestone crossroads running through the courtyard & gateways
+          ctx.fillStyle = 'rgba(176, 128, 78, 0.30)';
+          ctx.fillRect(ox - 66, oy - HALF, 132, CELL);
+          ctx.fillRect(ox - HALF, oy - 66, CELL, 132);
+
+          // Decorative central octagonal stone plaza mosaic
+          ctx.save();
+          ctx.strokeStyle = 'rgba(240, 192, 118, 0.34)';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(ox, oy, 112, 0, TAU);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(210, 152, 86, 0.24)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(ox, oy, 82, 0, TAU);
+          ctx.stroke();
+          ctx.restore();
+
+          // Cobble paving stones along crossroads
+          ctx.fillStyle = 'rgba(232, 190, 128, 0.24)';
+          for (let d = -360; d <= 360; d += 48) {
+            ctx.fillRect(ox - 46 + ((d * 7) % 12), oy + d - 10, 34, 20);
+            ctx.fillRect(ox + 10 + ((d * 5) % 10), oy + d - 8, 32, 18);
+            ctx.fillRect(ox + d - 10, oy - 44 + ((d * 3) % 10), 20, 32);
+            ctx.fillRect(ox + d - 8, oy + 12 + ((d * 11) % 8), 18, 30);
+          }
+
+          // Perimeter mossy stone ruin wall segments (leaving 208px-wide N/S/E/W archways!)
+          const drawWallSeg = (rx, ry, rw, rh) => {
+            // Drop shadow
+            ctx.fillStyle = 'rgba(22, 12, 8, 0.36)';
+            ctx.fillRect(rx + 6, ry + 8, rw, rh);
+            // Main weathered stone body
+            ctx.fillStyle = '#685648';
+            ctx.fillRect(rx, ry, rw, rh);
+            // Warm top stone cap highlight
+            ctx.fillStyle = '#927c68';
+            ctx.fillRect(rx + 4, ry + 4, rw - 8, rh - 10);
+            // Stone block seams
+            ctx.strokeStyle = 'rgba(46, 34, 26, 0.55)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(rx + 2, ry + 2, rw - 4, rh - 4);
+            // Autumn moss & ivy accents
+            ctx.fillStyle = 'rgba(116, 146, 62, 0.45)';
+            ctx.fillRect(rx + 8, ry + 6, Math.min(38, rw * 0.28), Math.min(18, rh * 0.35));
+            ctx.fillStyle = 'rgba(218, 108, 42, 0.42)';
+            ctx.fillRect(rx + rw - Math.min(44, rw * 0.3), ry + rh - Math.min(20, rh * 0.4), Math.min(34, rw * 0.24), Math.min(14, rh * 0.3));
+          };
+
+          const wallT = HALF - WALL_IN; // 48px
+          const segLen = WALL_IN - GATE; // 278px
+          // North wall (left & right of N gate)
+          drawWallSeg(ox - HALF, oy - HALF, HALF - GATE, wallT);
+          drawWallSeg(ox + GATE, oy - HALF, HALF - GATE, wallT);
+          // South wall
+          drawWallSeg(ox - HALF, oy + WALL_IN, HALF - GATE, wallT);
+          drawWallSeg(ox + GATE, oy + WALL_IN, HALF - GATE, wallT);
+          // West wall
+          drawWallSeg(ox - HALF, oy - WALL_IN, wallT, segLen);
+          drawWallSeg(ox - HALF, oy + GATE, wallT, segLen);
+          // East wall
+          drawWallSeg(ox + WALL_IN, oy - WALL_IN, wallT, segLen);
+          drawWallSeg(ox + WALL_IN, oy + GATE, wallT, segLen);
+
+          // Glowing amber archway gate pillars
+          const gatePillars = [
+            [ox - GATE, oy - WALL_IN], [ox + GATE, oy - WALL_IN],
+            [ox - GATE, oy + WALL_IN], [ox + GATE, oy + WALL_IN],
+            [ox - WALL_IN, oy - GATE], [ox - WALL_IN, oy + GATE],
+            [ox + WALL_IN, oy - GATE], [ox + WALL_IN, oy + GATE]
+          ];
+          for (const [gx, gy] of gatePillars) {
+            ctx.fillStyle = '#4f3f34';
+            ctx.beginPath();
+            ctx.arc(gx, gy, 14, 0, TAU);
+            ctx.fill();
+            drawSoftGlow(ctx, gx, gy, 34, '#ffb24a', 0.44, 'lighter');
+            ctx.fillStyle = '#ffe294';
+            ctx.beginPath();
+            ctx.arc(gx, gy, 5, 0, TAU);
+            ctx.fill();
+          }
+        }
+      }
+    } else if (biome === 'crystal') {
+      // Underground cavern chambers (840x840) surrounded by deep glowing amethyst chasm + 4 cyan crystal bridges!
+      const CELL = 840;
+      const HALF = 420;
+      const HALL = 315;
+      const OCT = 520;
+      const CORR = 92;
+      const cMinX = Math.floor((left + HALF) / CELL) - 1;
+      const cMaxX = Math.ceil((right + HALF) / CELL) + 1;
+      const cMinY = Math.floor((top + HALF) / CELL) - 1;
+      const cMaxY = Math.ceil((bottom + HALF) / CELL) + 1;
+
+      const cornerCut = OCT - HALL; // 205
+      for (let cy = cMinY; cy <= cMaxY; cy++) {
+        for (let cx = cMinX; cx <= cMaxX; cx++) {
+          const ox = cx * CELL;
+          const oy = cy * CELL;
+
+          // 4 Chasm corner voids (outside octagon hall & outside 184px-wide N/S/E/W crystal corridors!)
+          for (const sx of [-1, 1]) {
+            for (const sy of [-1, 1]) {
+              ctx.save();
+              ctx.beginPath();
+              ctx.moveTo(ox + sx * CORR, oy + sy * HALF);
+              ctx.lineTo(ox + sx * HALF, oy + sy * HALF);
+              ctx.lineTo(ox + sx * HALF, oy + sy * CORR);
+              ctx.lineTo(ox + sx * HALL, oy + sy * CORR);
+              ctx.lineTo(ox + sx * HALL, oy + sy * cornerCut);
+              ctx.lineTo(ox + sx * cornerCut, oy + sy * HALL);
+              ctx.lineTo(ox + sx * CORR, oy + sy * HALL);
+              ctx.closePath();
+
+              // Deep subterranean amethyst-indigo chasm fill
+              const cg = ctx.createRadialGradient(ox + sx * HALF, oy + sy * HALF, 20, ox + sx * HALF, oy + sy * HALF, 340);
+              cg.addColorStop(0, '#090922');
+              cg.addColorStop(0.6, '#14113a');
+              cg.addColorStop(1, '#1d2454');
+              ctx.fillStyle = cg;
+              ctx.fill();
+
+              // Glowing crystal chasm rim
+              ctx.strokeStyle = 'rgba(116, 236, 255, 0.56)';
+              ctx.lineWidth = 4;
+              ctx.stroke();
+
+              // Distant glowing crystal shards deep inside chasm
+              const shardX = ox + sx * 355;
+              const shardY = oy + sy * 355;
+              const tw = 0.5 + 0.5 * Math.sin(t * 2.2 + cx * 3 + cy * 5 + sx + sy);
+              drawSoftGlow(ctx, shardX, shardY, 44, '#a67cff', 0.28 * tw, 'lighter');
+              ctx.fillStyle = 'rgba(176, 134, 255, 0.45)';
+              ctx.beginPath();
+              ctx.moveTo(shardX, shardY - 18);
+              ctx.lineTo(shardX + 12, shardY);
+              ctx.lineTo(shardX, shardY + 14);
+              ctx.lineTo(shardX - 10, shardY);
+              ctx.closePath();
+              ctx.fill();
+              ctx.restore();
+            }
+          }
+
+          // Radiant translucent cyan crystal bridges (N, S, E, W) — seamless side rails only!
+          const drawCrystalBridge = (rx, ry, rw, rh, horiz) => {
+            ctx.fillStyle = 'rgba(64, 224, 245, 0.22)';
+            ctx.fillRect(rx, ry, rw, rh);
+            ctx.strokeStyle = 'rgba(148, 250, 255, 0.72)';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            if (horiz) {
+              ctx.moveTo(rx, ry + 2); ctx.lineTo(rx + rw, ry + 2);
+              ctx.moveTo(rx, ry + rh - 2); ctx.lineTo(rx + rw, ry + rh - 2);
+            } else {
+              ctx.moveTo(rx + 2, ry); ctx.lineTo(rx + 2, ry + rh);
+              ctx.moveTo(rx + rw - 2, ry); ctx.lineTo(rx + rw - 2, ry + rh);
+            }
+            ctx.stroke();
+          };
+          drawCrystalBridge(ox - CORR, oy - HALF, CORR * 2, HALF - HALL, false);
+          drawCrystalBridge(ox - CORR, oy + HALL, CORR * 2, HALF - HALL, false);
+          drawCrystalBridge(ox - HALF, oy - CORR, HALF - HALL, CORR * 2, true);
+          drawCrystalBridge(ox + HALL, oy - CORR, HALF - HALL, CORR * 2, true);
+
+          // Central chamber rune circle
+          ctx.strokeStyle = 'rgba(104, 245, 255, 0.22)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(ox, oy, 130, 0, TAU);
+          ctx.stroke();
+        }
+      }
+    } else if (biome === 'frost') {
+      // Diagonal starlit glacial crevasses + translucent ice-arch bridges
+      ctx.save();
+      ctx.rotate(Math.atan2(FROST_SIN, FROST_COS));
+      // Project viewport corners into rotated (u, v) space
+      const corners = [
+        [left, top], [right, top], [left, bottom], [right, bottom]
+      ];
+      let minU = 1e9, maxU = -1e9, minV = 1e9, maxV = -1e9;
+      for (const [wx, wy] of corners) {
+        const u = wx * FROST_COS + wy * FROST_SIN;
+        const v = -wx * FROST_SIN + wy * FROST_COS;
+        if (u < minU) minU = u;
+        if (u > maxU) maxU = u;
+        if (v < minV) minV = v;
+        if (v > maxV) maxV = v;
+      }
+
+      const minBand = Math.floor((minV - 480) / 760);
+      const maxBand = Math.ceil((maxV + 480) / 760);
+      const stepU = 40;
+      const su0 = Math.floor(minU / stepU) * stepU;
+
+      for (let band = minBand; band <= maxBand; band++) {
+        const pts = [];
+        for (let u = su0; u <= maxU + stepU; u += stepU) {
+          pts.push({ u, v: frostCrevasseCenterV(u, band) });
+        }
+        if (pts.length < 2) continue;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Fractured frost rim
+        ctx.beginPath();
+        ctx.moveTo(pts[0].u, pts[0].v);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].u, pts[i].v);
+        ctx.strokeStyle = 'rgba(196, 242, 255, 0.78)';
+        ctx.lineWidth = 166;
+        ctx.stroke();
+
+        // Deep glacial abyss
+        ctx.strokeStyle = '#0e2246';
+        ctx.lineWidth = 148;
+        ctx.stroke();
+
+        // Inner aurora shimmer in crevasse depths
+        ctx.strokeStyle = 'rgba(72, 224, 212, 0.24)';
+        ctx.lineWidth = 76;
+        ctx.stroke();
+
+        // Ornate Ice-Arch Bridges every 480px along u
+        const bMin = Math.floor(minU / 480) - 1;
+        const bMax = Math.ceil(maxU / 480) + 1;
+        for (let bi = bMin; bi <= bMax; bi++) {
+          const bu = bi * 480;
+          const bv = frostCrevasseCenterV(bu, band);
+          const bw = 184;
+          const bh = 192;
+
+          const bg = ctx.createLinearGradient(bu - bw * 0.5, bv, bu + bw * 0.5, bv);
+          bg.addColorStop(0, '#88ccf0');
+          bg.addColorStop(0.5, '#e6f9ff');
+          bg.addColorStop(1, '#88ccf0');
+          ctx.fillStyle = bg;
+          ctx.fillRect(bu - bw * 0.5, bv - bh * 0.5, bw, bh);
+
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(bu - bw * 0.5 + 2, bv - bh * 0.5 + 2, bw - 4, bh - 4);
+
+          // Frost crystal bridge pylons
+          for (const [pu, pv] of [
+            [bu - bw * 0.5, bv - bh * 0.5],
+            [bu + bw * 0.5, bv - bh * 0.5],
+            [bu - bw * 0.5, bv + bh * 0.5],
+            [bu + bw * 0.5, bv + bh * 0.5]
+          ]) {
+            drawSoftGlow(ctx, pu, pv, 30, '#9ef6ff', 0.48, 'lighter');
+            ctx.fillStyle = '#e8fcff';
+            ctx.beginPath();
+            ctx.arc(pu, pv, 7, 0, TAU);
+            ctx.fill();
+          }
+        }
+      }
+      ctx.restore();
+    } else if (biome === 'sky') {
+      // Floating Circular Marble Temple Islands (880x880) over a Twilight Star-Cloud Abyss + Radiant Golden Bridges!
+      const CELL = 880;
+      const HALF = 440;
+      const ISLAND_R = 332;
+      const BR = 86;
+      const cMinX = Math.floor((left + HALF) / CELL) - 1;
+      const cMaxX = Math.ceil((right + HALF) / CELL) + 1;
+      const cMinY = Math.floor((top + HALF) / CELL) - 1;
+      const cMaxY = Math.ceil((bottom + HALF) / CELL) + 1;
+
+      for (let cy = cMinY; cy <= cMaxY; cy++) {
+        for (let cx = cMinX; cx <= cMaxX; cx++) {
+          const ox = cx * CELL;
+          const oy = cy * CELL;
+
+          // Paint the twilight sky-and-starfield abyss OUTSIDE the circular island & bridges (using even-odd path!)
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(ox - HALF - 1, oy - HALF - 1, CELL + 2, CELL + 2);
+          // Cut out the circular temple island
+          ctx.moveTo(ox + ISLAND_R, oy);
+          ctx.arc(ox, oy, ISLAND_R, 0, TAU, true);
+          // Cut out the 4 golden starlight bridges
+          ctx.rect(ox - BR, oy - HALF - 1, BR * 2, HALF - ISLAND_R + 14);
+          ctx.rect(ox - BR, oy + ISLAND_R - 14, BR * 2, HALF - ISLAND_R + 16);
+          ctx.rect(ox - HALF - 1, oy - BR, HALF - ISLAND_R + 14, BR * 2);
+          ctx.rect(ox + ISLAND_R - 14, oy - BR, HALF - ISLAND_R + 16, BR * 2);
+
+          const abyssGrad = ctx.createRadialGradient(ox, oy, ISLAND_R * 0.9, ox, oy, HALF * 1.45);
+          abyssGrad.addColorStop(0, '#1e1948');
+          abyssGrad.addColorStop(0.55, '#120f34');
+          abyssGrad.addColorStop(1, '#0a0822');
+          ctx.fillStyle = abyssGrad;
+          ctx.fill('evenodd');
+
+          // Twinkling stars & drifting pastel clouds in the abyss corners!
+          for (const sx of [-1, 1]) {
+            for (const sy of [-1, 1]) {
+              const starX = ox + sx * 352;
+              const starY = oy + sy * 352;
+              const cloudDrift = Math.sin(t * 0.45 + cx + cy + sx) * 24;
+              ctx.fillStyle = 'rgba(182, 168, 238, 0.16)';
+              ctx.beginPath();
+              ctx.ellipse(starX + cloudDrift, starY, 92, 42, 0.2 * sx, 0, TAU);
+              ctx.fill();
+              const tw = 0.45 + 0.55 * Math.sin(t * 2.6 + cx * 7 + cy * 11 + sx * 3);
+              drawSparkle4(ctx, starX - sx * 24, starY - sy * 18, 5 + tw * 5, t * 0.5, '#ffe89c', tw * 0.85);
+              drawSparkle4(ctx, starX + sx * 32, starY + sy * 22, 3.5 + tw * 3.5, -t * 0.4, '#b8e0ff', tw * 0.72);
+            }
+          }
+          ctx.restore();
+
+          // Ornate golden marble rim around the circular floating island
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 224, 138, 0.78)';
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.arc(ox, oy, ISLAND_R, 0, TAU);
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(255, 246, 214, 0.34)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(ox, oy, ISLAND_R - 22, 0, TAU);
+          ctx.stroke();
+
+          // Golden star-compass medallion in island center
+          ctx.strokeStyle = 'rgba(255, 224, 140, 0.28)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(ox, oy, 118, 0, TAU);
+          ctx.stroke();
+
+          // Radiant golden starlight bridge decks & seamless side railings
+          const drawStarBridge = (rx, ry, rw, rh, horiz) => {
+            ctx.fillStyle = 'rgba(255, 228, 156, 0.22)';
+            ctx.fillRect(rx, ry, rw, rh);
+            ctx.strokeStyle = 'rgba(255, 222, 130, 0.88)';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            if (horiz) {
+              ctx.moveTo(rx, ry + 2); ctx.lineTo(rx + rw, ry + 2);
+              ctx.moveTo(rx, ry + rh - 2); ctx.lineTo(rx + rw, ry + rh - 2);
+            } else {
+              ctx.moveTo(rx + 2, ry); ctx.lineTo(rx + 2, ry + rh);
+              ctx.moveTo(rx + rw - 2, ry); ctx.lineTo(rx + rw - 2, ry + rh);
+            }
+            ctx.stroke();
+          };
+          drawStarBridge(ox - BR, oy - HALF, BR * 2, HALF - ISLAND_R + 12, false);
+          drawStarBridge(ox - BR, oy + ISLAND_R - 12, BR * 2, HALF - ISLAND_R + 12, false);
+          drawStarBridge(ox - HALF, oy - BR, HALF - ISLAND_R + 12, BR * 2, true);
+          drawStarBridge(ox + ISLAND_R - 12, oy - BR, HALF - ISLAND_R + 12, BR * 2, true);
+          ctx.restore();
+        }
+      }
+    }
+
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 6. NEW v3.0.0 SPELL VFX (Comet, Prism Beam, Elemental Synergy Burst)
+  // ---------------------------------------------------------------------------
+  function drawSpellComet(ctx, x, y, vx, vy, radius, trail, evolved, time) {
+    const prev = beginSpellOpacity(ctx);
+    const t = time || 0;
+    const r = Math.max(10, radius || 18);
+    const outer = evolved ? '#ff6238' : '#ff9852';
+    const inner = evolved ? '#fff2b0' : '#ffe6a0';
+
+    drawTaperedRibbon(ctx, trail, r * 1.15, outer, inner, x, y);
+    drawSoftGlow(ctx, x, y, r * (evolved ? 3.2 : 2.5), outer, evolved ? 0.72 : 0.58, 'lighter');
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.atan2(vy || 0, vx || 1));
+    ctx.globalCompositeOperation = 'lighter';
+    const grad = ctx.createRadialGradient(0, 0, 1, 0, 0, r * 1.15);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.38, inner);
+    grad.addColorStop(0.82, outer);
+    grad.addColorStop(1, 'rgba(255, 110, 48, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.15, 0, TAU);
+    ctx.fill();
+    drawSparkle4(ctx, 0, 0, r * 1.35, t * 5.2, '#fff9d6', 0.86);
+    ctx.restore();
+    endSpellOpacity(ctx, prev);
+  }
+
+  function drawSpellPrism(ctx, x1, y1, x2, y2, width, alpha, evolved, time) {
+    const prev = beginSpellOpacity(ctx);
+    const a = clamp(alpha || 0, 0, 1);
+    if (a <= 0.01) { endSpellOpacity(ctx, prev); return; }
+    const w = Math.max(6, width || 22) * (0.65 + 0.35 * a);
+    const t = time || 0;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+
+    const grad = ctx.createLinearGradient(x1, y1, x2, y2);
+    if (evolved) {
+      grad.addColorStop(0, `rgba(255, 240, 160, ${(a * 0.92).toFixed(3)})`);
+      grad.addColorStop(0.35, `rgba(128, 252, 255, ${(a * 0.92).toFixed(3)})`);
+      grad.addColorStop(0.70, `rgba(210, 152, 255, ${(a * 0.92).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(255, 178, 232, ${(a * 0.72).toFixed(3)})`);
+    } else {
+      grad.addColorStop(0, `rgba(140, 248, 255, ${(a * 0.85).toFixed(3)})`);
+      grad.addColorStop(0.5, `rgba(196, 164, 255, ${(a * 0.85).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(255, 224, 152, ${(a * 0.65).toFixed(3)})`);
+    }
+
+    // Outer prismatic halo
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = w * 1.55;
+    ctx.globalAlpha = a * 0.38 * state.activeSpellAlpha;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    // Crisp luminous core beam
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = w * 0.42;
+    ctx.globalAlpha = a * 0.92 * state.activeSpellAlpha;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    drawSparkle4(ctx, x1, y1, w * 0.95, t * 4, '#ffffff', a * 0.85);
+    drawSparkle4(ctx, x2, y2, w * 1.15, -t * 4, '#b8fbff', a * 0.85);
+    ctx.restore();
+    endSpellOpacity(ctx, prev);
+  }
+
+  function drawSynergyNova(ctx, x, y, radius, progress, color, time) {
+    const prev = beginSpellOpacity(ctx);
+    const p = clamp(progress || 0, 0, 1);
+    const inv = 1 - p;
+    const r = Math.max(8, (radius || 96) * (0.25 + 0.75 * p));
+    const col = color || '#ffe28c';
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    drawSoftGlow(ctx, x, y, r * 1.35, col, inv * 0.56, 'lighter');
+    ctx.strokeStyle = col;
+    ctx.lineWidth = Math.max(2, 9 * inv);
+    ctx.globalAlpha = inv * 0.88 * state.activeSpellAlpha;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.stroke();
+
+    drawStarPath(ctx, x, y, r * 0.72, r * 0.28, 6, (time || 0) * 2.5 + p * 2);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(1, 3 * inv);
+    ctx.globalAlpha = inv * 0.65 * state.activeSpellAlpha;
+    ctx.stroke();
+    ctx.restore();
+    endSpellOpacity(ctx, prev);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Public API Export (35 methods)
   // ---------------------------------------------------------------------------
   global.LisekVFX = {
     init,
@@ -5792,6 +6637,8 @@
     setSpellOpacity,
     getSpellOpacity,
     drawMeadow,
+    evalBiomeArchitecture,
+    drawBiomeArchitecture,
     drawSpriteEntity,
     drawProp,
     drawSpellFirefly,
@@ -5809,6 +6656,9 @@
     drawSpellCrescent,
     drawSpellHarpWave,
     drawSpellBee,
+    drawSpellComet,
+    drawSpellPrism,
+    drawSynergyNova,
     drawEvolutionAura,
     drawShrineCircle,
     drawEnemyProjectile,
