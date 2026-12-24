@@ -104,6 +104,49 @@
 
   const GROUND_PROP_TYPES = new Set(['pond', 'crystal_pool', 'frost_pond']);
 
+  // Fizyczne kolizje przeszkód (elipsy dokładnie u podstawy pnia / brzegu jeziora — zero blokowania na liściach!)
+  const PROP_COLLIDERS = {
+    pond:               { rx: 74, ry: 44, oy: -2, kind: 'water' },
+    crystal_pool:       { rx: 70, ry: 42, oy: -4, kind: 'water' },
+    frost_pond:         { rx: 72, ry: 38, oy: -4, kind: 'water' },
+    tree:               { rx: 28, ry: 17, oy: -8, kind: 'solid' },
+    autumn_tree:        { rx: 28, ry: 17, oy: -8, kind: 'solid' },
+    frost_pine:         { rx: 24, ry: 15, oy: -8, kind: 'solid' },
+    lantern_stump:      { rx: 26, ry: 16, oy: -6, kind: 'solid' },
+    autumn_stump:       { rx: 28, ry: 16, oy: -6, kind: 'solid' },
+    runestone:          { rx: 25, ry: 15, oy: -6, kind: 'solid' },
+    autumn_shrine:      { rx: 26, ry: 16, oy: -6, kind: 'solid' },
+    crystal_cluster:    { rx: 31, ry: 19, oy: -8, kind: 'solid' },
+    crystal_stalagmite: { rx: 24, ry: 15, oy: -6, kind: 'solid' },
+    frost_crystal:      { rx: 28, ry: 17, oy: -7, kind: 'solid' },
+    frost_lantern:      { rx: 20, ry: 13, oy: -5, kind: 'solid' }
+  };
+
+  // Minimalny odstęp między rekwizytami na mapie (zapobiega przenikaniu drzew z jeziorami i sobą nawzajem!)
+  const PROP_CLEARANCE = {
+    pond: 114,
+    crystal_pool: 112,
+    frost_pond: 112,
+    tree: 90,
+    autumn_tree: 90,
+    frost_pine: 80,
+    crystal_cluster: 68,
+    frost_crystal: 66,
+    crystal_stalagmite: 62,
+    runestone: 62,
+    autumn_shrine: 62,
+    lantern_stump: 60,
+    autumn_stump: 62,
+    frost_lantern: 58,
+    mushrooms: 48,
+    autumn_mushrooms: 48,
+    crystal_mushrooms: 50,
+    fern: 44
+  };
+
+  const TALL_TREE_TYPES = new Set(['tree', 'autumn_tree', 'frost_pine']);
+  const FLYING_ENEMY_IDS = new Set(['moth', 'bat', 'lantern', 'moon_owl', 'crystal_dragon', 'aurora_queen']);
+
   const MERCHANT_GREETINGS = [
     '„Hej, Lisku! Świeże eliksiry z porannej rosy — w sam raz przed kolejną falą!”',
     '„Zajrzyj do mego plecaka! Za garść Gwiezdnego Pyłu podratuję zdrowie i moc!”',
@@ -2445,6 +2488,23 @@
         pl.x += pl.vx * dt;
         pl.y += pl.vy * dt;
 
+        // Magiczny Sus przeskakuje nad stawami/jeziorami, ale płynnie omija solidne pnie i głazy!
+        this._resolveTerrainCollisions(pl, pl.radius - 2, { allowWater: true });
+
+        // Iskrzące kropelki wody pod łapkami, gdy Lisek przeskakuje Sus-em nad jeziorem!
+        if (!this.headless && r.particles.length < 180 && this._isOverWater(pl.x, pl.y, 10)) {
+          r.particles.push({
+            x: pl.x + randRange(-8, 8),
+            y: pl.y + 4 + randRange(-4, 4),
+            vx: randRange(-38, 38),
+            vy: -randRange(20, 48),
+            size: randRange(2.2, 3.6),
+            color: '#9cf4ff',
+            life: 0.36,
+            maxLife: 0.36
+          });
+        }
+
         // Powidok susu (z dokładnie tą samą klatką poziomego skoku)
         if (!this.headless && (pl.afterimages.length === 0 || distSq(pl.afterimages[pl.afterimages.length - 1].x, pl.afterimages[pl.afterimages.length - 1].y, pl.x, pl.y) > 210)) {
           const a = pl.anim;
@@ -2459,6 +2519,8 @@
           });
         }
         if (wasDashing && pl.dashTimer <= 0) {
+          // Jeśli Sus skończył się nad wodą, łagodnie wyprowadź Liska na najbliższy suchy brzeg!
+          this._resolveTerrainCollisions(pl, pl.radius - 2, { allowWater: false });
           this._triggerFoxAnim('dash_land');
         }
       } else {
@@ -2467,6 +2529,8 @@
         pl.vy = move.y * r.stats.speed;
         pl.x += pl.vx * dt;
         pl.y += pl.vy * dt;
+        // Płynne ślizganie wzdłuż jezior, pni drzew, pieńków, głazów i kryształów (zero zacinania!)
+        this._resolveTerrainCollisions(pl, pl.radius - 2, { allowWater: false });
         if (move.len > 0.08) {
           pl.lastDirX = move.x / (move.len || 1);
           pl.lastDirY = move.y / (move.len || 1);
@@ -2879,9 +2943,10 @@
       const rolled = data && typeof data.rollMerchantItems === 'function'
         ? data.rollMerchantItems(4)
         : [];
+      const pt = this._findClearGroundPoint(pl.x + Math.cos(ang) * dist, pl.y + Math.sin(ang) * dist, 42);
       r.merchant = {
-        x: pl.x + Math.cos(ang) * dist,
-        y: pl.y + Math.sin(ang) * dist,
+        x: pt.x,
+        y: pt.y,
         radius: 68,
         life: 85,
         seed: Math.random() * 100,
@@ -2903,9 +2968,10 @@
       const offers = data && typeof data.rollPactOffers === 'function'
         ? data.rollPactOffers(2)
         : [];
+      const pt = this._findClearGroundPoint(pl.x + Math.cos(ang) * dist, pl.y + Math.sin(ang) * dist, 40);
       r.pactAltar = {
-        x: pl.x + Math.cos(ang) * dist,
-        y: pl.y + Math.sin(ang) * dist,
+        x: pt.x,
+        y: pt.y,
         radius: 64,
         life: 85,
         seed: Math.random() * 100,
@@ -3127,9 +3193,10 @@
       if (!r.shrine && r.elapsed >= r.nextShrineAt) {
         const ang = Math.random() * TAU;
         const dist = randRange(420, 590);
+        const pt = this._findClearGroundPoint(r.player.x + Math.cos(ang) * dist, r.player.y + Math.sin(ang) * dist, 56);
         r.shrine = {
-          x: r.player.x + Math.cos(ang) * dist,
-          y: r.player.y + Math.sin(ang) * dist,
+          x: pt.x,
+          y: pt.y,
           radius: 86,
           progress: 0,
           chargeTime: 3.8,
@@ -4264,8 +4331,9 @@
       // Elita (np. z Paktu Łowcy): 1. Elita = Skrzynia Skarbów, 2. Elita = +25 Pyłu i Wielki Magnes!
       if (e.isElite) {
         if (e.eliteDropsChest) {
-          r.chests.push({ x: e.x, y: e.y, stardust: 8, seed: Math.random() * 100 });
-          this._addFloatText(e.x, e.y - 34, 'SKRZYNIA SKARBÓW!', '#ffe066', 1.3);
+          const cpt = this._findClearGroundPoint(e.x, e.y, 24);
+          r.chests.push({ x: cpt.x, y: cpt.y, stardust: 8, seed: Math.random() * 100 });
+          this._addFloatText(cpt.x, cpt.y - 34, 'SKRZYNIA SKARBÓW!', '#ffe066', 1.3);
           this._emit('onToast', '🎯 Pokonano Elitę! Upuściła Skrzynię Skarbów!', 'gold');
         } else {
           const eliteDust = r.runBonuses.eliteStardustDrop || 25;
@@ -4279,8 +4347,9 @@
         }
       } else if (e.id === 'scarab') {
         // Rzadki Złoty Żuczek: upuszcza Skrzynię Skarbów + Gwiezdny Pył!
-        r.chests.push({ x: e.x, y: e.y, stardust: e.def.stardustDrop || 7, seed: Math.random() * 100 });
-        this._spawnPickup('stardust', e.x + 18, e.y, 3, 2);
+        const cpt = this._findClearGroundPoint(e.x, e.y, 24);
+        r.chests.push({ x: cpt.x, y: cpt.y, stardust: e.def.stardustDrop || 7, seed: Math.random() * 100 });
+        this._spawnPickup('stardust', cpt.x + 18, cpt.y, 3, 2);
         this._emit('onToast', '🪲 Złoty Żuczek pokonany! Upuścił Skrzynię Skarbów!', 'gold');
       } else if (!e.isBoss) {
         // Losowe jagody leczenia i magnesy
@@ -4305,7 +4374,8 @@
           const a = (k / 6) * TAU;
           this._spawnPickup('xp', e.x + Math.cos(a) * 38, e.y + Math.sin(a) * 38, Math.ceil((e.def.xp || 40) / 6), 2);
         }
-        r.chests.push({ x: e.x, y: e.y, stardust: 10, seed: Math.random() * 100 });
+        const cpt = this._findClearGroundPoint(e.x, e.y, 24);
+        r.chests.push({ x: cpt.x, y: cpt.y, stardust: 10, seed: Math.random() * 100 });
 
         this._addShake(0.45, 11);
         this._audio('setBiome', r.stage.biomeStyle || 'meadow');
@@ -4386,13 +4456,24 @@
         e.knockVx *= Math.pow(0.02, dt);
         e.knockVy *= Math.pow(0.02, dt);
 
+        // Naziemni wrogowie płynnie opływają jeziora i pnie drzew (latający przelatują górą!)
+        if (!FLYING_ENEMY_IDS.has(e.id) && !(e.leapState && e.leapState.airborne)) {
+          this._resolveTerrainCollisions(e, e.radius * 0.82, {
+            allowWater: false,
+            slideX: pl.x - e.x,
+            slideY: pl.y - e.y,
+            slideStrength: (e.speed || 70) * dt * 0.65
+          });
+        }
+
         // Despawn bardzo dalekich zwykłych wrogów (utrzymuje gęstość wokół gracza)
         const d2Player = distSq(e.x, e.y, pl.x, pl.y);
         if (!e.isBoss && !e.isElite && d2Player > 1450 * 1450) {
           const ang = Math.random() * TAU;
           const dist = Math.max(this.viewW, this.viewH) * 0.58 + 70;
-          e.x = pl.x + Math.cos(ang) * dist;
-          e.y = pl.y + Math.sin(ang) * dist;
+          const pt = this._findClearGroundPoint(pl.x + Math.cos(ang) * dist, pl.y + Math.sin(ang) * dist, e.radius);
+          e.x = pt.x;
+          e.y = pt.y;
         }
 
         // Kolizja z Liskiem
@@ -4861,6 +4942,132 @@
       return null;
     }
 
+    _resolveTerrainCollisions(ent, radius, opts) {
+      const r = this.run;
+      if (!r || !ent) return { hit: false, hitWater: false, hitSolid: false };
+      const o = opts || {};
+      const allowWater = !!o.allowWater;
+      const slideX = o.slideX || 0;
+      const slideY = o.slideY || 0;
+      const slideStrength = o.slideStrength || 0;
+      const biome = r.stage.biomeStyle || 'meadow';
+      const pad = radius + 95;
+
+      let hit = false;
+      let hitWater = false;
+      let hitSolid = false;
+
+      // 2 lekkie przebiegi relaksacji -> płynne ślizganie nawet w ciasnych przejściach między dwoma obiektami
+      for (let pass = 0; pass < 2; pass++) {
+        const cx = Math.floor(ent.x / CHUNK_SIZE);
+        const cy = Math.floor(ent.y / CHUNK_SIZE);
+        const localX = ent.x - cx * CHUNK_SIZE;
+        const localY = ent.y - cy * CHUNK_SIZE;
+        const minDx = localX < pad ? -1 : 0;
+        const maxDx = localX > CHUNK_SIZE - pad ? 1 : 0;
+        const minDy = localY < pad ? -1 : 0;
+        const maxDy = localY > CHUNK_SIZE - pad ? 1 : 0;
+        let passHit = false;
+
+        for (let dy = minDy; dy <= maxDy; dy++) {
+          for (let dx = minDx; dx <= maxDx; dx++) {
+            const props = this._getChunkProps(cx + dx, cy + dy, biome);
+            for (let j = 0; j < props.length; j++) {
+              const prop = props[j];
+              if (!prop.colRx || !prop.colRy) continue;
+              if (allowWater && prop.colKind === 'water') continue;
+
+              const ox = prop.x;
+              const oy = prop.y + prop.colOy;
+              const rx = prop.colRx + radius;
+              const ry = prop.colRy + radius;
+              const ex = ent.x - ox;
+              const ey = ent.y - oy;
+              // Szybki odrzut AABB zanim policzymy elipsę
+              if (Math.abs(ex) >= rx || Math.abs(ey) >= ry) continue;
+
+              const nx = ex / rx;
+              const ny = ey / ry;
+              const normSq = nx * nx + ny * ny;
+              if (normSq < 1) {
+                let px, py;
+                if (normSq < 0.0001) {
+                  // Dokładnie w środku (np. po końcu Susu) — wypchnij w stronę najkrótszego brzegu
+                  px = 0;
+                  py = 1;
+                } else {
+                  const inv = 1 / Math.sqrt(normSq);
+                  px = nx * inv;
+                  py = ny * inv;
+                }
+                ent.x = ox + px * (rx + 0.5);
+                ent.y = oy + py * (ry + 0.5);
+                hit = true;
+                passHit = true;
+                if (prop.colKind === 'water') hitWater = true;
+                else hitSolid = true;
+
+                // Delikatny poślizg styczny dla wrogów (żeby płynnie opływali jeziora i pnie zamiast utknąć!)
+                if (slideStrength > 0 && pass === 0) {
+                  // Normalna powierzchni elipsy
+                  const snx = px / rx;
+                  const sny = py / ry;
+                  const snLen = Math.hypot(snx, sny) || 1;
+                  const unx = snx / snLen;
+                  const uny = sny / snLen;
+                  // Dwie styczne do elipsy
+                  const tx = -uny;
+                  const ty = unx;
+                  const dot = slideX * tx + slideY * ty;
+                  const dir = dot >= 0 ? 1 : -1;
+                  ent.x += tx * dir * slideStrength;
+                  ent.y += ty * dir * slideStrength;
+                }
+              }
+            }
+          }
+        }
+        if (!passHit) break;
+      }
+
+      return { hit, hitWater, hitSolid };
+    }
+
+    _isOverWater(x, y, radius) {
+      const r = this.run;
+      if (!r) return false;
+      const biome = r.stage.biomeStyle || 'meadow';
+      const pad = radius + 95;
+      const cx = Math.floor(x / CHUNK_SIZE);
+      const cy = Math.floor(y / CHUNK_SIZE);
+      const localX = x - cx * CHUNK_SIZE;
+      const localY = y - cy * CHUNK_SIZE;
+      const minDx = localX < pad ? -1 : 0;
+      const maxDx = localX > CHUNK_SIZE - pad ? 1 : 0;
+      const minDy = localY < pad ? -1 : 0;
+      const maxDy = localY > CHUNK_SIZE - pad ? 1 : 0;
+
+      for (let dy = minDy; dy <= maxDy; dy++) {
+        for (let dx = minDx; dx <= maxDx; dx++) {
+          const props = this._getChunkProps(cx + dx, cy + dy, biome);
+          for (let j = 0; j < props.length; j++) {
+            const prop = props[j];
+            if (prop.colKind !== 'water' || !prop.colRx) continue;
+            const nx = (x - prop.x) / (prop.colRx + radius);
+            const ny = (y - (prop.y + prop.colOy)) / (prop.colRy + radius);
+            if (nx * nx + ny * ny < 1) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    _findClearGroundPoint(x, y, radius) {
+      const pt = { x, y };
+      this._resolveTerrainCollisions(pt, radius || 22, { allowWater: false });
+      return pt;
+    }
+
     _updateEnemyProjectiles(dt) {
       const r = this.run;
       const pl = r.player;
@@ -4944,10 +5151,11 @@
         }
         return;
       }
+      const pt = this._findClearGroundPoint(x, y, 14);
       r.pickups.push({
         type,
-        x,
-        y,
+        x: pt.x,
+        y: pt.y,
         value,
         tier: tier || 0,
         magnetized: false,
@@ -5630,16 +5838,8 @@
       const count = 2 + Math.floor(hCount * 3); // 2..4 rekwizyty na chunk 440x440
 
       for (let i = 0; i < count; i++) {
-        const h1 = hash2(cx * 31 + i * 19, cy * 29 - i * 11);
-        const h2 = hash2(cx * 47 - i * 7, cy * 41 + i * 23);
         const h3 = hash2(cx * 59 + i * 3, cy * 53 + i * 17);
         const h4 = hash2(cx * 71 - i * 13, cy * 67 + i * 5);
-
-        const wx = (cx + 0.12 + h1 * 0.76) * CHUNK_SIZE;
-        const wy = (cy + 0.12 + h2 * 0.76) * CHUNK_SIZE;
-
-        // Zostaw czystą polankę dokładnie w punkcie startowym (0,0)
-        if (cx === 0 && cy === 0 && distSq(wx, wy, 0, 0) < 165 * 165) continue;
 
         let acc = 0;
         let type = weights[0][0];
@@ -5648,18 +5848,66 @@
           if (h3 <= acc) { type = tName; break; }
         }
 
-        const isTallTree = type === 'tree' || type === 'autumn_tree' || type === 'frost_pine';
-        const scale = isTallTree ? 0.84 + h4 * 0.30 : 0.80 + h4 * 0.34;
+        const isTallTree = TALL_TREE_TYPES.has(type);
+        const scale = isTallTree ? 0.84 + h4 * 0.28 : 0.82 + h4 * 0.30;
+        const clearR = (PROP_CLEARANCE[type] || 56) * scale;
+        // Margines od krawędzi chunka gwarantuje brak nakładania się dużych stawów/drzew między sąsiednimi chunkami!
+        const edgeMargin = Math.min(CHUNK_SIZE * 0.34, Math.max(58, clearR * 0.72));
+        const span = Math.max(40, CHUNK_SIZE - edgeMargin * 2);
+
+        // Spróbuj do 8 deterministycznych slotów, aby rekwizyty NIGDY się nie przenikały
+        let placed = false;
+        let wx = 0;
+        let wy = 0;
+        let seedVal = 0;
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const salt = i * 17 + attempt * 37;
+          const h1 = hash2(cx * 31 + salt * 19, cy * 29 - salt * 11);
+          const h2 = hash2(cx * 47 - salt * 7, cy * 41 + salt * 23);
+          const tx = cx * CHUNK_SIZE + edgeMargin + h1 * span;
+          const ty = cy * CHUNK_SIZE + edgeMargin + h2 * span;
+
+          // Czysta polanka startowa wokół (0, 0)
+          if (Math.abs(cx) <= 1 && Math.abs(cy) <= 1 && distSq(tx, ty, 0, 0) < (175 + clearR) * (175 + clearR)) {
+            continue;
+          }
+
+          let overlaps = false;
+          for (let j = 0; j < props.length; j++) {
+            const other = props[j];
+            const minSep = clearR + other.clearR;
+            if (distSq(tx, ty, other.x, other.y) < minSep * minSep) {
+              overlaps = true;
+              break;
+            }
+          }
+          if (!overlaps) {
+            wx = tx;
+            wy = ty;
+            seedVal = h1 * 100 + h2 * 10;
+            placed = true;
+            break;
+          }
+        }
+        if (!placed) continue;
+
         const baseCover = COVER_PROP_RADII[type] || 0;
+        const colSpec = PROP_COLLIDERS[type] || null;
         props.push({
           type,
           x: wx,
           y: wy,
           scale,
-          seed: h1 * 100 + h2 * 10,
+          clearR,
+          seed: seedVal,
           coverRadius: baseCover ? baseCover * scale : 0,
           coverOffsetY: baseCover ? -14 * scale : 0,
-          coverFlash: 0
+          coverFlash: 0,
+          colRx: colSpec ? colSpec.rx * scale : 0,
+          colRy: colSpec ? colSpec.ry * scale : 0,
+          colOy: colSpec ? colSpec.oy * scale : 0,
+          colKind: colSpec ? colSpec.kind : null,
+          _fadeAlpha: 1
         });
       }
 
@@ -5917,7 +6165,20 @@
       for (let i = 0; i < ySorted.length; i++) {
         const item = ySorted[i];
         if (item.kind === 'prop') {
-          vfx.drawProp(ctx, this.assets, item.prop, this.time);
+          const pr = item.prop;
+          if (TALL_TREE_TYPES.has(pr.type)) {
+            const s = pr.scale || 1;
+            const behindCanopy = pl.y < pr.y - 4 && (pr.y - pl.y) < 195 * s && Math.abs(pl.x - pr.x) < 88 * s;
+            const targetAlpha = behindCanopy ? 0.52 : 1.0;
+            pr._fadeAlpha = (pr._fadeAlpha === undefined ? 1 : pr._fadeAlpha) + (targetAlpha - (pr._fadeAlpha === undefined ? 1 : pr._fadeAlpha)) * 0.18;
+            if (pr._fadeAlpha < 0.99) {
+              vfx.drawProp(ctx, this.assets, { ...pr, alpha: pr._fadeAlpha }, this.time);
+            } else {
+              vfx.drawProp(ctx, this.assets, pr, this.time);
+            }
+          } else {
+            vfx.drawProp(ctx, this.assets, pr, this.time);
+          }
         } else if (item.kind === 'merchant') {
           vfx.drawProp(ctx, this.assets, { type: 'badger_merchant', x: item.m.x, y: item.m.y, scale: 1.08, seed: item.m.seed }, this.time);
         } else if (item.kind === 'pact') {
