@@ -1,0 +1,3168 @@
+/**
+ * Lisek na Zaczarowanej Polanie — Kroniki Gwiazd
+ * Moduł danych gry, balansu roguelike oraz trwałej meta-progresji (window.LisekData).
+ * Czysty ES6 JS, zero zewnętrznych zależności, pełny język polski.
+ */
+(function (global) {
+  'use strict';
+
+  const STORAGE_KEY = 'lisek_kroniki_meta_v2';
+
+  /* ==========================================================================
+     1. MAPA WSZYSTKICH 48 ZASOBÓW GRAFICZNYCH (assets/)
+  ========================================================================== */
+
+  const ASSET_PATHS = {
+    // Tła biomów i ilustracja tytułowa (5)
+    bg_meadow: 'assets/bg_meadow.jpg',
+    bg_autumn: 'assets/bg_autumn.jpg',
+    bg_crystal: 'assets/bg_crystal.jpg',
+    bg_frost: 'assets/bg_frost.jpg',
+    keyart: 'assets/keyart.jpg',
+
+    // 6 grywalnych Lisków (6)
+    hero_star: 'assets/hero_star.png',
+    hero_autumn: 'assets/hero_autumn.png',
+    hero_frost: 'assets/hero_frost.png',
+    hero_flame: 'assets/hero_flame.png',
+    hero_moon: 'assets/hero_moon.png',
+    hero_royal: 'assets/hero_royal.png',
+
+    // 11 wrogów + skrzynia skarbów (12)
+    enemy_slime: 'assets/enemy_slime.png',
+    enemy_pinecone: 'assets/enemy_pinecone.png',
+    enemy_moth: 'assets/enemy_moth.png',
+    enemy_mushroom: 'assets/enemy_mushroom.png',
+    enemy_scarab: 'assets/enemy_scarab.png',
+    enemy_acorn: 'assets/enemy_acorn.png',
+    enemy_hedgehog: 'assets/enemy_hedgehog.png',
+    enemy_golem: 'assets/enemy_golem.png',
+    enemy_lantern: 'assets/enemy_lantern.png',
+    enemy_spider: 'assets/enemy_spider.png',
+    enemy_bat: 'assets/enemy_bat.png',
+    prop_chest: 'assets/prop_chest.png',
+
+    // 5 bossów (5)
+    boss_mushroom_king: 'assets/boss_mushroom_king.png',
+    boss_moon_owl: 'assets/boss_moon_owl.png',
+    boss_autumn_ent: 'assets/boss_autumn_ent.png',
+    boss_crystal_dragon: 'assets/boss_crystal_dragon.png',
+    boss_aurora_queen: 'assets/boss_aurora_queen.png',
+
+    // 6 rekwizytów środowiska — Zaczarowana Polana (6)
+    prop_mushrooms: 'assets/prop_mushrooms.png',
+    prop_runestone: 'assets/prop_runestone.png',
+    prop_lantern_stump: 'assets/prop_lantern_stump.png',
+    prop_fern: 'assets/prop_fern.png',
+    prop_pond: 'assets/prop_pond.png',
+    prop_tree: 'assets/prop_tree.png',
+
+    // 4 rekwizyty — Bursztynowa Knieja (4)
+    prop_autumn_tree: 'assets/prop_autumn_tree.png',
+    prop_autumn_stump: 'assets/prop_autumn_stump.png',
+    prop_autumn_mushrooms: 'assets/prop_autumn_mushrooms.png',
+    prop_autumn_shrine: 'assets/prop_autumn_shrine.png',
+
+    // 4 rekwizyty — Kryształowa Grota Świetlików (4)
+    prop_crystal_cluster: 'assets/prop_crystal_cluster.png',
+    prop_crystal_stalagmite: 'assets/prop_crystal_stalagmite.png',
+    prop_crystal_pool: 'assets/prop_crystal_pool.png',
+    prop_crystal_mushrooms: 'assets/prop_crystal_mushrooms.png',
+
+    // 4 rekwizyty — Gwiezdny Szczyt Księżyca (4)
+    prop_frost_pine: 'assets/prop_frost_pine.png',
+    prop_frost_crystal: 'assets/prop_frost_crystal.png',
+    prop_frost_lantern: 'assets/prop_frost_lantern.png',
+    prop_frost_pond: 'assets/prop_frost_pond.png',
+
+    // 2 specjalne obiekty spotkań: Borsuk-Alchemik i Ołtarz Paktu (2)
+    npc_badger_merchant: 'assets/npc_badger_merchant.png',
+    prop_pact_altar: 'assets/prop_pact_altar.png'
+  };
+
+  /* ==========================================================================
+     2. 6 GRYWALNYCH LISKÓW (3 ODBLOKOWANE + 3 ZA GWIEZDNY PYŁ)
+  ========================================================================== */
+
+  const FOXES = [
+    {
+      id: 'star',
+      name: 'Lisek Gwiazdkowy',
+      title: 'Czarodziej Świetlików',
+      asset: 'hero_star',
+      imgSrc: ASSET_PATHS.hero_star,
+      startWeapon: 'fireflies',
+      startWeaponName: 'Krążące Świetliki',
+      unlockedByDefault: true,
+      cost: 0,
+      perkShort: '+10% obrażeń zaklęć',
+      perkDesc: 'Zbalansowany czarodziej polany. Wszystkie jego zaklęcia zadają o 10% większe obrażenia.',
+      lore: 'Wychowany pod światłem letnich świetlików, nosi kapelusz tkany z pyłu spadających gwiazd.',
+      bonuses: {
+        maxHpBonus: 0,
+        speedMult: 1.0,
+        dmgMult: 1.10,
+        dashCdMult: 1.0,
+        critBonus: 0.0,
+        luckBonus: 0.0,
+        stardustMult: 1.0,
+        extraRerolls: 0,
+        extraBanishes: 0,
+        slowOnHit: false,
+        critBurn: false,
+        dashStarClone: false
+      },
+      palette: {
+        fur: '#f07b2d',
+        furDark: '#c45418',
+        belly: '#fff2d9',
+        hat: '#2d3b7a',
+        hatTrim: '#ffd875',
+        accent: '#ffe484',
+        wandTip: '#fff3a8',
+        lightColor: '#ffd982',
+        aura: 'rgba(255, 224, 130, 0.24)'
+      }
+    },
+    {
+      id: 'autumn',
+      name: 'Lisek Jesienny',
+      title: 'Wędrowiec Złotych Liści',
+      asset: 'hero_autumn',
+      imgSrc: ASSET_PATHS.hero_autumn,
+      startWeapon: 'boomerang',
+      startWeaponName: 'Liściasty Bumerang',
+      unlockedByDefault: true,
+      cost: 0,
+      perkShort: '+12% prędkości • -15% CD Susu',
+      perkDesc: 'Niezwykle zwinny zwiadowca. Porusza się o 12% szybciej, a Magiczny Sus odnawia się o 15% krócej.',
+      lore: 'Kiedy wiatr strąca klonowe liście w Bursztynowej Kniei, on już dawno przeskoczył na drugą stronę strumienia.',
+      bonuses: {
+        maxHpBonus: 0,
+        speedMult: 1.12,
+        dmgMult: 1.0,
+        dashCdMult: 0.85,
+        critBonus: 0.0,
+        luckBonus: 0.0,
+        stardustMult: 1.0,
+        extraRerolls: 0,
+        extraBanishes: 0,
+        slowOnHit: false,
+        critBurn: false,
+        dashStarClone: false
+      },
+      palette: {
+        fur: '#c94a2b',
+        furDark: '#8f2c17',
+        belly: '#ffe8c2',
+        hat: '#2f5d42',
+        hatTrim: '#f5b942',
+        accent: '#ffad4d',
+        wandTip: '#ff9642',
+        lightColor: '#ffba6b',
+        aura: 'rgba(255, 174, 92, 0.24)'
+      }
+    },
+    {
+      id: 'frost',
+      name: 'Lisek Mroźny',
+      title: 'Strażnik Zimowej Rosy',
+      asset: 'hero_frost',
+      imgSrc: ASSET_PATHS.hero_frost,
+      startWeapon: 'dewnova',
+      startWeaponName: 'Bańka Rosy',
+      unlockedByDefault: true,
+      cost: 0,
+      perkShort: '+30 HP • Spowolnienie przy trafieniu',
+      perkDesc: 'Wytrzymały opiekun szronu (+30 maks. HP). Każde trafienie zaklęciem schładza i spowalnia przeciwników.',
+      lore: 'Jego śnieżne futerko lśni jak poranny szron, a dotyk różdżki zamienia zgiełk bitwy w cichą zimową bajkę.',
+      bonuses: {
+        maxHpBonus: 30,
+        speedMult: 1.0,
+        dmgMult: 1.0,
+        dashCdMult: 1.0,
+        critBonus: 0.0,
+        luckBonus: 0.0,
+        stardustMult: 1.0,
+        extraRerolls: 0,
+        extraBanishes: 0,
+        slowOnHit: true,
+        slowFactor: 0.72,
+        slowDuration: 1.8,
+        critBurn: false,
+        dashStarClone: false
+      },
+      palette: {
+        fur: '#dceeff',
+        furDark: '#8cbce6',
+        belly: '#ffffff',
+        hat: '#3b5b9e',
+        hatTrim: '#9ef0ff',
+        accent: '#8ce8ff',
+        wandTip: '#b5f6ff',
+        lightColor: '#9beeff',
+        aura: 'rgba(140, 232, 255, 0.26)'
+      }
+    },
+    {
+      id: 'flame',
+      name: 'Lisek Płomienny',
+      title: 'Tkacz Ognistych Lampionów',
+      asset: 'hero_flame',
+      imgSrc: ASSET_PATHS.hero_flame,
+      startWeapon: 'lanterns',
+      startWeaponName: 'Lampiony Ognia',
+      unlockedByDefault: false,
+      cost: 180,
+      perkShort: 'Kryty podpalają wrogów (+5% kryt)',
+      perkDesc: 'Mistrz ciepłego żaru. Trafienia krytyczne podpalają wrogów na 3 sekundy, zadając ciągłe obrażenia od ognia.',
+      lore: 'Nosi ze sobą wieczny płomyk rozpalony z pierwszego ogniska leśnych dusz. Nigdy nie gaśnie, nawet na śnieżnym szczycie.',
+      bonuses: {
+        maxHpBonus: 0,
+        speedMult: 1.02,
+        dmgMult: 1.0,
+        dashCdMult: 1.0,
+        critBonus: 0.05,
+        luckBonus: 0.0,
+        stardustMult: 1.0,
+        extraRerolls: 0,
+        extraBanishes: 0,
+        slowOnHit: false,
+        critBurn: true,
+        burnDpsPct: 0.25,
+        burnDuration: 2.8,
+        dashStarClone: false
+      },
+      palette: {
+        fur: '#eb5a28',
+        furDark: '#9e2612',
+        belly: '#ffe3b3',
+        hat: '#5c1f24',
+        hatTrim: '#ffae3b',
+        accent: '#ff7b3b',
+        wandTip: '#ffd26a',
+        lightColor: '#ff964f',
+        aura: 'rgba(255, 118, 56, 0.28)'
+      }
+    },
+    {
+      id: 'moon',
+      name: 'Lisek Księżycowy',
+      title: 'Tancerz Srebrnych Sierpów',
+      asset: 'hero_moon',
+      imgSrc: ASSET_PATHS.hero_moon,
+      startWeapon: 'crescents',
+      startWeaponName: 'Księżycowe Sierpy',
+      unlockedByDefault: false,
+      cost: 320,
+      perkShort: 'Sus zostawia wybuchowy klon gwiezdny',
+      perkDesc: 'Każdy Magiczny Sus pozostawia w miejscu startu lśniącego klona, który po chwili wybucha falą gwiezdnej energii.',
+      lore: 'Mówią, że narodził się z odbicia pełni w leśnym stawie. Potrafi być w dwóch miejscach naraz przez mgnienie oka.',
+      bonuses: {
+        maxHpBonus: 12,
+        speedMult: 1.07,
+        dmgMult: 1.10,
+        dashCdMult: 0.85,
+        critBonus: 0.08,
+        luckBonus: 0.0,
+        stardustMult: 1.0,
+        extraRerolls: 0,
+        extraBanishes: 0,
+        slowOnHit: false,
+        critBurn: false,
+        dashStarClone: true,
+        cloneDamage: 72,
+        cloneRadius: 128,
+        cloneDelay: 0.72
+      },
+      palette: {
+        fur: '#8c94db',
+        furDark: '#4f5494',
+        belly: '#eef2ff',
+        hat: '#232859',
+        hatTrim: '#c7d6ff',
+        accent: '#b7c9ff',
+        wandTip: '#e5f0ff',
+        lightColor: '#b9ccff',
+        aura: 'rgba(176, 198, 255, 0.28)'
+      }
+    },
+    {
+      id: 'royal',
+      name: 'Lisek Królewski',
+      title: 'Bard Złotej Korony',
+      asset: 'hero_royal',
+      imgSrc: ASSET_PATHS.hero_royal,
+      startWeapon: 'harp',
+      startWeaponName: 'Złota Harfa',
+      unlockedByDefault: false,
+      cost: 520,
+      perkShort: '+20% Pyłu • +8% Szczęścia • +1 Przelosowanie',
+      perkDesc: 'Szlachetny władca melodii. Zdobywa o 20% więcej Gwiezdnego Pyłu, ma +8% Szczęścia (krytów i skarbów) oraz +1 Przelosowanie kart.',
+      lore: 'Struny jego harfy zostały wysnute z promieni wschodzącego słońca. Nawet pradawni strażnicy kłaniają się przed jej akordem.',
+      bonuses: {
+        maxHpBonus: 15,
+        speedMult: 1.04,
+        dmgMult: 1.05,
+        dashCdMult: 0.95,
+        critBonus: 0.08,
+        luckBonus: 0.08,
+        stardustMult: 1.20,
+        extraRerolls: 1,
+        extraBanishes: 0,
+        slowOnHit: false,
+        critBurn: false,
+        dashStarClone: false
+      },
+      palette: {
+        fur: '#f5b841',
+        furDark: '#b87616',
+        belly: '#fff9e6',
+        hat: '#592363',
+        hatTrim: '#ffe27a',
+        accent: '#ffd95e',
+        wandTip: '#fff5b8',
+        lightColor: '#ffe07a',
+        aura: 'rgba(255, 217, 94, 0.30)'
+      }
+    }
+  ];
+
+  const FOXES_BY_ID = Object.fromEntries(FOXES.map((f) => [f.id, f]));
+
+  /* ==========================================================================
+     3. 4 ETAPY / BIOMY (KRAINY KRONIK)
+  ========================================================================== */
+
+  const STAGES = [
+    {
+      id: 'meadow',
+      index: 0,
+      roman: 'I',
+      name: 'Zaczarowana Polana',
+      subtitle: 'Słoneczna łąka pierwszych zaklęć',
+      description: 'Miękki mech, świetliki tańczące między paprociami i spokojne leśne oczka. Idealne miejsce na rozpoczęcie bajkowej kroniki.',
+      biomeStyle: 'meadow',
+      bgAsset: 'bg_meadow',
+      bgSrc: ASSET_PATHS.bg_meadow,
+      unlockedByDefault: true,
+      unlockCost: 0,
+      unlockByClearingStageId: null,
+      nextStageId: 'autumn',
+      miniBossId: 'mushroom_king',
+      secondMiniBossId: 'mushroom_king',
+      finalBossId: 'moon_owl',
+      difficultyMult: 1.24,
+      stardustMult: 1.0,
+      xpMult: 1.0,
+      enemyPool: ['slime', 'pinecone', 'moth', 'mushroom', 'hedgehog'],
+      rareEnemyId: 'scarab',
+      accentColor: '#7be08a',
+      phaseLabels: [
+        '☀️ Poranek na Polanie',
+        '🌅 Złoty Zachód',
+        '🌙 Księżycowa Noc',
+        '🔮 Poświata Sowy'
+      ]
+    },
+    {
+      id: 'autumn',
+      index: 1,
+      roman: 'II',
+      name: 'Bursztynowa Knieja',
+      subtitle: 'Złoty las szepczących liści i pradawnych dębów',
+      description: 'Ciepłe promienie przebijają się przez czerwone korony klonów. Pośród korzeni budzą się kolczaste jeżyki, błędne lampiony i stary Ent.',
+      biomeStyle: 'autumn',
+      bgAsset: 'bg_autumn',
+      bgSrc: ASSET_PATHS.bg_autumn,
+      unlockedByDefault: false,
+      unlockCost: 150,
+      unlockByClearingStageId: 'meadow',
+      nextStageId: 'crystal',
+      miniBossId: 'mushroom_king',
+      secondMiniBossId: 'moon_owl',
+      finalBossId: 'autumn_ent',
+      difficultyMult: 2.18,
+      stardustMult: 1.32,
+      xpMult: 1.06,
+      enemyPool: ['pinecone', 'acorn', 'hedgehog', 'mushroom', 'moth', 'lantern'],
+      rareEnemyId: 'scarab',
+      accentColor: '#f5a142',
+      phaseLabels: [
+        '🍂 Złote Południe',
+        '🌇 Miedziany Zmierzch',
+        '🏮 Noc Lampionów',
+        '🌳 Przebudzenie Enta'
+      ]
+    },
+    {
+      id: 'crystal',
+      index: 2,
+      roman: 'III',
+      name: 'Kryształowa Grota Świetlików',
+      subtitle: 'Podziemne pieczary lśniące turkusowym blaskiem',
+      description: 'Śpiewające kryształy odbijają tysiące iskier nad podziemnym jeziorem. Głębi strzegą kamienne golemy oraz sam Kryształowy Smok.',
+      biomeStyle: 'crystal',
+      bgAsset: 'bg_crystal',
+      bgSrc: ASSET_PATHS.bg_crystal,
+      unlockedByDefault: false,
+      unlockCost: 300,
+      unlockByClearingStageId: 'autumn',
+      nextStageId: 'frost',
+      miniBossId: 'moon_owl',
+      secondMiniBossId: 'autumn_ent',
+      finalBossId: 'crystal_dragon',
+      difficultyMult: 2.58,
+      stardustMult: 1.65,
+      xpMult: 1.12,
+      enemyPool: ['slime', 'moth', 'golem', 'lantern', 'bat', 'acorn'],
+      rareEnemyId: 'scarab',
+      accentColor: '#5be6ff',
+      phaseLabels: [
+        '💎 Lśnienie Kryształów',
+        '🌊 Turkusowy Przypływ',
+        '✨ Głębia Świetlików',
+        '🐉 Ryk Smoka'
+      ]
+    },
+    {
+      id: 'frost',
+      index: 3,
+      roman: 'IV',
+      name: 'Gwiezdny Szczyt Księżyca',
+      subtitle: 'Śnieżna korona pod wstęgami zorzy polarnej',
+      description: 'Najwyższa góra krainy, gdzie niebo spływa szmaragdową zorzą. Tylko najdzielniejszy Lisek sprosta Królowej Zorzy Polarnej.',
+      biomeStyle: 'frost',
+      bgAsset: 'bg_frost',
+      bgSrc: ASSET_PATHS.bg_frost,
+      unlockedByDefault: false,
+      unlockCost: 480,
+      unlockByClearingStageId: 'crystal',
+      nextStageId: null,
+      miniBossId: 'crystal_dragon',
+      secondMiniBossId: 'autumn_ent',
+      finalBossId: 'aurora_queen',
+      difficultyMult: 3.15,
+      stardustMult: 2.00,
+      xpMult: 1.18,
+      enemyPool: ['spider', 'bat', 'golem', 'moth', 'lantern', 'acorn'],
+      rareEnemyId: 'scarab',
+      accentColor: '#8dffdc',
+      phaseLabels: [
+        '❄️ Śnieżny Świt',
+        '🌌 Blask Zorzy',
+        '🌠 Gwiezdna Zamieć',
+        '👑 Tron Królowej Zorzy'
+      ]
+    }
+  ];
+
+  const STAGES_BY_ID = Object.fromEntries(STAGES.map((s) => [s.id, s]));
+
+  /* ==========================================================================
+     4. TRYBY DŁUGOŚCI WYPRAWY (6 / 12 / 18 MINUT)
+  ========================================================================== */
+
+  const SESSION_MODES = [
+    {
+      id: 'quick',
+      name: 'Szybka Wyprawa',
+      badge: '6 min',
+      icon: '⚡',
+      durationSec: 360,
+      xpRateMult: 1.20,
+      spawnRateMult: 1.25,
+      stardustMult: 0.88,
+      miniBossFrac: 0.5,
+      secondMiniBossFrac: null,
+      description: 'Dynamiczna 6-minutowa przygoda z przyspieszonym rozwojem i jednym mini-bossem w połowie.'
+    },
+    {
+      id: 'classic',
+      name: 'Klasyczna Wyprawa',
+      badge: '12 min',
+      icon: '🌙',
+      durationSec: 720,
+      xpRateMult: 1.0,
+      spawnRateMult: 1.0,
+      stardustMult: 1.25,
+      miniBossFrac: 0.45,
+      secondMiniBossFrac: null,
+      description: 'Zbalansowana 12-minutowa wyprawa z czasem na legendarne ewolucje i solidną nagrodę Gwiezdnego Pyłu.'
+    },
+    {
+      id: 'epic',
+      name: 'Epicka Kronika',
+      badge: '18 min',
+      icon: '👑',
+      durationSec: 1080,
+      xpRateMult: 0.90,
+      spawnRateMult: 1.15,
+      stardustMult: 1.75,
+      miniBossFrac: 0.35,
+      secondMiniBossFrac: 0.68,
+      description: 'Wielka 18-minutowa próba z dwoma mini-bossami, gęstymi falami i ogromną premią Gwiezdnego Pyłu.'
+    }
+  ];
+
+  const SESSION_MODES_BY_ID = Object.fromEntries(SESSION_MODES.map((m) => [m.id, m]));
+
+  /* ==========================================================================
+     5. 10 BRONI / ZAKLĘĆ (POZ. 1–5 + PAROWANIE DO EWOLUCJI)
+  ========================================================================== */
+
+  const WEAPONS = {
+    fireflies: {
+      id: 'fireflies',
+      name: 'Krążące Świetliki',
+      icon: '✨',
+      color: '#ffe066',
+      glowColor: 'rgba(255, 224, 102, 0.55)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: 'tome',
+      evolutionId: 'sun_crown',
+      shortDesc: 'Złote świetliki orbitują wokół Liska, raniąc i odpychając wrogów.',
+      levelDescs: [
+        'Przyzywa 2 świetliki krążące wokół liska i raniące każdego napotkanego wroga.',
+        '+1 świetlik (3), szerszy promień orbity i +22% obrażeń.',
+        '+1 świetlik (4), szybszy obrót i +24% obrażeń.',
+        '+1 świetlik (5), większa świetlista aura i +26% obrażeń.',
+        '6 świetlików z iskrowym rozbłyskiem przy każdym trafieniu i +32% obrażeń!'
+      ],
+      stats: [
+        { count: 2, damage: 20, orbitRadius: 88, orbitSpeed: 2.95, hitRadius: 22 },
+        { count: 3, damage: 26, orbitRadius: 98, orbitSpeed: 3.15, hitRadius: 24 },
+        { count: 4, damage: 33, orbitRadius: 108, orbitSpeed: 3.45, hitRadius: 26 },
+        { count: 5, damage: 41, orbitRadius: 120, orbitSpeed: 3.75, hitRadius: 28 },
+        { count: 6, damage: 54, orbitRadius: 134, orbitSpeed: 4.15, hitRadius: 32, sparkBurst: true }
+      ]
+    },
+
+    boomerang: {
+      id: 'boomerang',
+      name: 'Liściasty Bumerang',
+      icon: '🍃',
+      color: '#ff9d47',
+      glowColor: 'rgba(255, 157, 71, 0.52)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: 'windcloak',
+      evolutionId: 'season_cyclone',
+      shortDesc: 'Rzuca wirujący liść, który przeszywa wrogów i wraca jak bumerang.',
+      levelDescs: [
+        'Rzuca zaczarowany liść, który przeszywa przeciwników w locie i wraca do liska.',
+        'Rzuca 2 liście jednocześnie oraz zwiększa obrażenia o +25%.',
+        'Większe ostrza liści, dalszy zasięg rzutu i +24% obrażeń.',
+        'Rzuca 3 liście z krótszym czasem odnowienia i szybszym powrotem.',
+        '4 złote wirujące liście przecinające hordę na wylot z +34% obrażeń!'
+      ],
+      stats: [
+        { count: 1, damage: 22, cooldown: 1.55, speed: 460, range: 290, radius: 19 },
+        { count: 2, damage: 28, cooldown: 1.45, speed: 490, range: 320, radius: 21 },
+        { count: 2, damage: 35, cooldown: 1.35, speed: 520, range: 365, radius: 24 },
+        { count: 3, damage: 41, cooldown: 1.22, speed: 555, range: 390, radius: 26 },
+        { count: 4, damage: 55, cooldown: 1.08, speed: 600, range: 430, radius: 29 }
+      ]
+    },
+
+    starfall: {
+      id: 'starfall',
+      name: 'Deszcz Gwiazdek',
+      icon: '🌠',
+      color: '#ffd670',
+      glowColor: 'rgba(255, 214, 112, 0.58)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: 'clover',
+      evolutionId: 'supernova_rain',
+      shortDesc: 'Spadające gwiazdy uderzają w skupiska wrogów falą wybuchu.',
+      levelDescs: [
+        'Spadająca gwiazda uderza w skupisko wrogów z falą uderzeniową.',
+        '2 spadające gwiazdki naraz oraz +25% obrażeń obszarowych.',
+        'Szerszy krąg eksplozji i krótszy czas odnowienia zaklęcia.',
+        '3 gwiazdki z potężnym uderzeniem i +28% obrażeń.',
+        '4 rozbłyskujące supernowe zalewające polanę gwiezdnym ogniem!'
+      ],
+      stats: [
+        { count: 1, damage: 36, cooldown: 2.35, radius: 74 },
+        { count: 2, damage: 45, cooldown: 2.2, radius: 82 },
+        { count: 2, damage: 54, cooldown: 1.92, radius: 96 },
+        { count: 3, damage: 69, cooldown: 1.78, radius: 106 },
+        { count: 4, damage: 90, cooldown: 1.58, radius: 122 }
+      ]
+    },
+
+    dewnova: {
+      id: 'dewnova',
+      name: 'Bańka Rosy',
+      icon: '🫧',
+      color: '#7ce8ff',
+      glowColor: 'rgba(124, 232, 255, 0.52)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: 'honeyheart',
+      evolutionId: 'eternal_frost',
+      shortDesc: 'Pulsujący pierścień mroźnej rosy odpycha i spowalnia pobliskich wrogów.',
+      levelDescs: [
+        'Wysyła pierścień zimnej rosy, który rani, spowalnia i odpycha pobliskich wrogów.',
+        '+24% zasięgu fali oraz +24% obrażeń od szronu.',
+        'Częstszy puls rosy oraz silniejsze odrzucenie przeciwników.',
+        'Dłuższe spowolnienie, szerszy krąg i +28% obrażeń.',
+        'Podwójna fala mroźnej rosy o ogromnym promieniu i lodowym odrzucie!'
+      ],
+      stats: [
+        { pulses: 1, damage: 27, cooldown: 2.4, radius: 135, slowDuration: 2.0, knockback: 145 },
+        { pulses: 1, damage: 34, cooldown: 2.25, radius: 162, slowDuration: 2.2, knockback: 165 },
+        { pulses: 1, damage: 42, cooldown: 2.0, radius: 185, slowDuration: 2.5, knockback: 200 },
+        { pulses: 1, damage: 54, cooldown: 1.85, radius: 210, slowDuration: 3.0, knockback: 225 },
+        { pulses: 2, damage: 68, cooldown: 1.68, radius: 240, slowDuration: 3.4, knockback: 260 }
+      ]
+    },
+
+    lightning: {
+      id: 'lightning',
+      name: 'Łańcuch Iskier',
+      icon: '⚡',
+      color: '#b89cff',
+      glowColor: 'rgba(184, 156, 255, 0.58)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: 'magnet',
+      evolutionId: 'fairy_storm',
+      shortDesc: 'Złoto-fioletowa błyskawica przeskakuje łańcuchowo między wrogami.',
+      levelDescs: [
+        'Strzela magiczną błyskawicą przeskakującą między 3 pobliskimi wrogami.',
+        '4 przeskoki łańcucha oraz +24% obrażeń od wyładowania.',
+        '5 przeskoków i znacznie większy zasięg przeskoku iskier.',
+        '6 przeskoków, szybsze odnowienie i +28% obrażeń.',
+        '8 przeskoków potężnej burzy z podwójnym wyładowaniem!'
+      ],
+      stats: [
+        { chains: 3, bolts: 1, damage: 24, cooldown: 1.95, jumpRange: 175 },
+        { chains: 4, bolts: 1, damage: 30, cooldown: 1.85, jumpRange: 195 },
+        { chains: 5, bolts: 1, damage: 37, cooldown: 1.72, jumpRange: 235 },
+        { chains: 6, bolts: 1, damage: 47, cooldown: 1.52, jumpRange: 255 },
+        { chains: 8, bolts: 2, damage: 58, cooldown: 1.38, jumpRange: 285 }
+      ]
+    },
+
+    acorns: {
+      id: 'acorns',
+      name: 'Żołędziowe Duchy',
+      icon: '🌰',
+      color: '#a3e672',
+      glowColor: 'rgba(163, 230, 114, 0.52)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: 'powercrystal',
+      evolutionId: 'ancient_oak',
+      shortDesc: 'Samonaprowadzające leśne duszki wybuchają chmurą magicznych płatków.',
+      levelDescs: [
+        'Wypuszcza 2 samonaprowadzające duchy eksplodujące płatkami przy trafieniu.',
+        '3 duchy w salwie oraz +22% obrażeń wybuchu.',
+        'Większy promień eksplozji i szybszy pościg za celem.',
+        '4 duchy z krótszym czasem odnowienia i +28% obrażeń.',
+        '6 duchów tworzących nieustanną kwiecistą nawałnicę!'
+      ],
+      stats: [
+        { count: 2, damage: 20, cooldown: 1.85, speed: 340, explosionRadius: 56 },
+        { count: 3, damage: 25, cooldown: 1.75, speed: 365, explosionRadius: 64 },
+        { count: 3, damage: 32, cooldown: 1.62, speed: 410, explosionRadius: 78 },
+        { count: 4, damage: 41, cooldown: 1.45, speed: 435, explosionRadius: 86 },
+        { count: 6, damage: 52, cooldown: 1.3, speed: 470, explosionRadius: 98 }
+      ]
+    },
+
+    lanterns: {
+      id: 'lanterns',
+      name: 'Lampiony Ognia',
+      icon: '🏮',
+      color: '#ff7d3b',
+      glowColor: 'rgba(255, 125, 59, 0.58)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: 'moonamulet',
+      evolutionId: 'phoenix_lantern',
+      shortDesc: 'Rzuca płonące lampiony, które rozlewają na ziemi kręgi ciepłego ognia.',
+      levelDescs: [
+        'Rzuca ognisty lampion zostawiający na 3 s pulsującą kałużę płomieni.',
+        '2 lampiony na rzut oraz +24% obrażeń od ognia.',
+        'Większe ogniste kręgi i dłuższy czas płonięcia (4 s).',
+        '3 lampiony, szybsze odnowienie i +26% obrażeń.',
+        '4 wielkie lampiony tworzące płonące morze żaru z wybuchem przy uderzeniu!'
+      ],
+      stats: [
+        { count: 1, impactDamage: 22, tickDamage: 11, cooldown: 2.35, poolRadius: 68, poolDuration: 3.0 },
+        { count: 2, impactDamage: 27, tickDamage: 14, cooldown: 2.2, poolRadius: 74, poolDuration: 3.2 },
+        { count: 2, impactDamage: 34, tickDamage: 18, cooldown: 2.05, poolRadius: 90, poolDuration: 4.0 },
+        { count: 3, impactDamage: 42, tickDamage: 23, cooldown: 1.85, poolRadius: 98, poolDuration: 4.2 },
+        { count: 4, impactDamage: 56, tickDamage: 30, cooldown: 1.68, poolRadius: 112, poolDuration: 4.8 }
+      ]
+    },
+
+    crescents: {
+      id: 'crescents',
+      name: 'Księżycowe Sierpy',
+      icon: '🌙',
+      color: '#b4d2ff',
+      glowColor: 'rgba(180, 210, 255, 0.58)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: null,
+      evolutionId: null,
+      shortDesc: 'Tnie wrogów przed i za Liskiem lśniącymi półksiężycami o wysokiej szansie kryta.',
+      levelDescs: [
+        'Wystrzeliwuje srebrny półksiężyc przeszywający wrogów przed liskiem (+10% kryt).',
+        'Tnie jednocześnie przed i za liskiem (+25% obrażeń).',
+        'Szersze ostrza księżyca, większa przebijalność i szybsze cięcia.',
+        'Wypuszcza po 2 sierpne fale w każdą stronę (+28% obrażeń).',
+        'Księżycowe zaćmienie: potężna seria 6 wielkich sierpów o +25% szansie na kryt!'
+      ],
+      stats: [
+        { count: 1, bidirectional: false, damage: 21, cooldown: 1.55, speed: 520, radius: 34, critBonus: 0.10 },
+        { count: 2, bidirectional: true, damage: 26, cooldown: 1.46, speed: 545, radius: 38, critBonus: 0.12 },
+        { count: 2, bidirectional: true, damage: 33, cooldown: 1.32, speed: 580, radius: 44, critBonus: 0.15 },
+        { count: 4, bidirectional: true, damage: 42, cooldown: 1.22, speed: 610, radius: 50, critBonus: 0.18 },
+        { count: 6, bidirectional: true, damage: 54, cooldown: 1.10, speed: 650, radius: 56, critBonus: 0.25 }
+      ]
+    },
+
+    harp: {
+      id: 'harp',
+      name: 'Złota Harfa',
+      icon: '🎵',
+      color: '#f7d168',
+      glowColor: 'rgba(247, 209, 104, 0.56)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: 'dustpouch',
+      evolutionId: 'astral_symphony',
+      shortDesc: 'Rozchodzące się złote fale muzyczne ranią wrogów i wzmacniają harmonię pola.',
+      levelDescs: [
+        'Uderza w struny harfy, wysyłając złotą falę dźwięku raniącą wszystkich wokół.',
+        '+22% zasięgu fali muzycznej oraz +24% obrażeń.',
+        'Gra dwudźwięk (2 szybkie fale) i lekko osłabia pancerz trafionych wrogów.',
+        'Większa fala z krótszym czasem odnowienia i +28% obrażeń.',
+        'Królewski akord 3 potężnych fal dźwiękowych rezonujących na całą polanę!'
+      ],
+      stats: [
+        { waves: 1, damage: 24, cooldown: 2.15, radius: 145 },
+        { waves: 1, damage: 30, cooldown: 2.02, radius: 178 },
+        { waves: 2, damage: 34, cooldown: 1.9, radius: 192, vulnerabilityPct: 0.12 },
+        { waves: 2, damage: 44, cooldown: 1.72, radius: 215, vulnerabilityPct: 0.15 },
+        { waves: 3, damage: 56, cooldown: 1.55, radius: 245, vulnerabilityPct: 0.20 }
+      ]
+    },
+
+    bees: {
+      id: 'bees',
+      name: 'Rój Pszczółek',
+      icon: '🐝',
+      color: '#ffd94a',
+      glowColor: 'rgba(255, 217, 74, 0.55)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: null,
+      evolutionId: null,
+      shortDesc: 'Zwinne świetliste pszczółki polują na najbliższych wrogów i kąsają serią.',
+      levelDescs: [
+        'Przyzywa 3 złote pszczółki, które same ścigają i żądlą najbliższych przeciwników.',
+        '+2 pszczółki (5) oraz +22% obrażeń od użądleń.',
+        'Szybszy lot roju, częstsze ataki i szansa na miodowe spowolnienie.',
+        '+3 pszczółki (8) i +28% obrażeń przy każdym nawrocie.',
+        'Królewski rój 11 niestrudzonych pszczółek rozrywających nawet najtwardszych bossów!'
+      ],
+      stats: [
+        { count: 3, damage: 13, cooldown: 0.95, speed: 370, duration: 4.5 },
+        { count: 5, damage: 16, cooldown: 0.9, speed: 395, duration: 4.8 },
+        { count: 6, damage: 20, cooldown: 0.82, speed: 435, duration: 5.2, honeySlow: true },
+        { count: 8, damage: 26, cooldown: 0.76, speed: 465, duration: 5.5, honeySlow: true },
+        { count: 11, damage: 34, cooldown: 0.68, speed: 510, duration: 6.2, honeySlow: true }
+      ]
+    }
+  };
+
+  const WEAPONS_LIST = Object.values(WEAPONS);
+
+  /* ==========================================================================
+     6. 8 PASYWNYCH RELIKTÓW (POZ. 1–5)
+  ========================================================================== */
+
+  const PASSIVES = {
+    windcloak: {
+      id: 'windcloak',
+      name: 'Płaszcz Wiatru',
+      icon: '🧣',
+      color: '#7de8b7',
+      maxLevel: 5,
+      kind: 'passive',
+      evolutionWeaponId: 'boomerang',
+      evolutionId: 'season_cyclone',
+      descPerLevel: '+10% prędkości ruchu i -12% czasu odnowienia Magicznego Susu.',
+      levelDescs: [
+        '+10% prędkości ruchu oraz -12% CD Magicznego Susu.',
+        '+20% prędkości ruchu oraz -24% CD Magicznego Susu.',
+        '+30% prędkości ruchu oraz -36% CD Magicznego Susu.',
+        '+40% prędkości ruchu oraz -48% CD Magicznego Susu.',
+        '+50% prędkości ruchu oraz -60% CD Magicznego Susu!'
+      ],
+      perLevel: { speedPct: 0.10, dashCdReductionPct: 0.12 }
+    },
+
+    magnet: {
+      id: 'magnet',
+      name: 'Magnes Wróżek',
+      icon: '🧲',
+      color: '#91c9ff',
+      maxLevel: 5,
+      kind: 'passive',
+      evolutionWeaponId: 'lightning',
+      evolutionId: 'fairy_storm',
+      descPerLevel: '+35% zasięgu przyciągania kryształków XP, Pyłu i znajdziek.',
+      levelDescs: [
+        '+35% zasięgu przyciągania kryształków XP i skarbów.',
+        '+70% zasięgu przyciągania kryształków XP i skarbów.',
+        '+105% zasięgu przyciągania kryształków XP i skarbów.',
+        '+140% zasięgu przyciągania kryształków XP i skarbów.',
+        '+175% zasięgu przyciągania z całej okolicy!'
+      ],
+      perLevel: { pickupRadiusPct: 0.35 }
+    },
+
+    clover: {
+      id: 'clover',
+      name: 'Koniczynka Szczęścia',
+      icon: '🍀',
+      color: '#74e87c',
+      maxLevel: 5,
+      kind: 'passive',
+      evolutionWeaponId: 'starfall',
+      evolutionId: 'supernova_rain',
+      descPerLevel: '+8% szansy na kryt, +12% obrażeń kryt. i częstsze skarby.',
+      levelDescs: [
+        '+8% szansy na kryt, +12% mnożnika kryt. i większe Szczęście.',
+        '+16% szansy na kryt, +24% mnożnika kryt. i większe Szczęście.',
+        '+24% szansy na kryt, +36% mnożnika kryt. i większe Szczęście.',
+        '+32% szansy na kryt, +48% mnożnika kryt. i większe Szczęście.',
+        '+40% szansy na kryt, +60% mnożnika kryt. i maksimum Szczęścia!'
+      ],
+      perLevel: { critChance: 0.08, critMult: 0.12, luck: 0.10 }
+    },
+
+    tome: {
+      id: 'tome',
+      name: 'Księga Szeptów',
+      icon: '📖',
+      color: '#c9a3ff',
+      maxLevel: 5,
+      kind: 'passive',
+      evolutionWeaponId: 'fireflies',
+      evolutionId: 'sun_crown',
+      descPerLevel: '-10% czasu odnowienia wszystkich zaklęć i szybszy ruch świetlików.',
+      levelDescs: [
+        '-10% czasu odnowienia zaklęć i +10% szybkości świetlików.',
+        '-20% czasu odnowienia zaklęć i +20% szybkości świetlików.',
+        '-30% czasu odnowienia zaklęć i +30% szybkości świetlików.',
+        '-40% czasu odnowienia zaklęć i +40% szybkości świetlików.',
+        '-50% czasu odnowienia zaklęć — nieprzerwany grad magii!'
+      ],
+      perLevel: { cooldownReductionPct: 0.10 }
+    },
+
+    honeyheart: {
+      id: 'honeyheart',
+      name: 'Miodowe Serce',
+      icon: '🍯',
+      color: '#ffc65c',
+      maxLevel: 5,
+      kind: 'passive',
+      evolutionWeaponId: 'dewnova',
+      evolutionId: 'eternal_frost',
+      descPerLevel: '+22 maks. HP (z leczeniem) oraz +0.8 HP/s regeneracji.',
+      levelDescs: [
+        '+22 maks. HP, natychmiastowe leczenie oraz +0.8 HP/s regeneracji.',
+        '+44 maks. HP oraz +1.6 HP/s regeneracji.',
+        '+66 maks. HP oraz +2.4 HP/s regeneracji.',
+        '+88 maks. HP oraz +3.2 HP/s regeneracji.',
+        '+110 maks. HP oraz +4.0 HP/s kojącej regeneracji!'
+      ],
+      perLevel: { maxHpBonus: 22, regenPerSec: 0.8 }
+    },
+
+    powercrystal: {
+      id: 'powercrystal',
+      name: 'Kryształ Mocy',
+      icon: '💎',
+      color: '#ff70a6',
+      maxLevel: 5,
+      kind: 'passive',
+      evolutionWeaponId: 'acorns',
+      evolutionId: 'ancient_oak',
+      descPerLevel: '+12% obrażeń wszystkich zaklęć i ewolucji.',
+      levelDescs: [
+        '+12% obrażeń wszystkich zaklęć.',
+        '+24% obrażeń wszystkich zaklęć.',
+        '+36% obrażeń wszystkich zaklęć.',
+        '+48% obrażeń wszystkich zaklęć.',
+        '+60% obrażeń wszystkich zaklęć!'
+      ],
+      perLevel: { dmgPct: 0.12 }
+    },
+
+    moonamulet: {
+      id: 'moonamulet',
+      name: 'Amulet Półksiężyca',
+      icon: '🔮',
+      color: '#7cd4ff',
+      maxLevel: 5,
+      kind: 'passive',
+      evolutionWeaponId: 'lanterns',
+      evolutionId: 'phoenix_lantern',
+      descPerLevel: '+12% obszaru, promienia i zasięgu wszystkich zaklęć.',
+      levelDescs: [
+        '+12% obszaru i zasięgu wszystkich zaklęć.',
+        '+24% obszaru i zasięgu wszystkich zaklęć.',
+        '+36% obszaru i zasięgu wszystkich zaklęć.',
+        '+48% obszaru i zasięgu wszystkich zaklęć.',
+        '+60% obszaru i zasięgu wszystkich zaklęć!'
+      ],
+      perLevel: { areaPct: 0.12 }
+    },
+
+    dustpouch: {
+      id: 'dustpouch',
+      name: 'Sakiewka Pyłu',
+      icon: '✨',
+      color: '#ffe680',
+      maxLevel: 5,
+      kind: 'passive',
+      evolutionWeaponId: 'harp',
+      evolutionId: 'astral_symphony',
+      descPerLevel: '+15% zdobywanego XP oraz +18% Gwiezdnego Pyłu z wyprawy.',
+      levelDescs: [
+        '+15% zdobywanego XP oraz +18% Gwiezdnego Pyłu.',
+        '+30% zdobywanego XP oraz +36% Gwiezdnego Pyłu.',
+        '+45% zdobywanego XP oraz +54% Gwiezdnego Pyłu.',
+        '+60% zdobywanego XP oraz +72% Gwiezdnego Pyłu.',
+        '+75% zdobywanego XP oraz +90% Gwiezdnego Pyłu!'
+      ],
+      perLevel: { xpPct: 0.15, stardustPct: 0.18 }
+    }
+  };
+
+  const PASSIVES_LIST = Object.values(PASSIVES);
+
+  /* ==========================================================================
+     7. 8 LEGENDARNYCH EWOLUCJI (1:1 DLA WSZYSTKICH 8 RELIKTÓW)
+  ========================================================================== */
+
+  const EVOLUTIONS = {
+    sun_crown: {
+      id: 'sun_crown',
+      name: 'Korona Słońca',
+      icon: '☀️',
+      color: '#ffd954',
+      glowColor: 'rgba(255, 217, 84, 0.72)',
+      weaponId: 'fireflies',
+      passiveId: 'tome',
+      kind: 'evolution',
+      description: '8 słonecznych świetlików tworzy wielką płonącą koronę wokół Liska, wypalając wrogów i co 0,9 s strzelając 4 przebijającymi promieniami żaru!',
+      stats: { count: 8, damage: 115, orbitRadius: 190, orbitSpeed: 5.6, hitRadius: 42, solarFlareInterval: 0.9, solarFlareCount: 4 }
+    },
+
+    season_cyclone: {
+      id: 'season_cyclone',
+      name: 'Cyklon Czterech Pór',
+      icon: '🌪️',
+      color: '#ff9b42',
+      glowColor: 'rgba(255, 155, 66, 0.72)',
+      weaponId: 'boomerang',
+      passiveId: 'windcloak',
+      kind: 'evolution',
+      description: 'Wypuszcza nieprzerwany wieniec 6 ogromnych bumerangów wszystkich pór roku, które krążą spiralą i miażdżą całe fale.',
+      stats: { count: 6, damage: 120, cooldown: 0.78, speed: 700, range: 620, radius: 44 }
+    },
+
+    supernova_rain: {
+      id: 'supernova_rain',
+      name: 'Deszcz Supernowych',
+      icon: '🌟',
+      color: '#ffe878',
+      glowColor: 'rgba(255, 232, 120, 0.78)',
+      weaponId: 'starfall',
+      passiveId: 'clover',
+      kind: 'evolution',
+      description: 'Z nieba spadają gwarantowanie krytyczne supernowe, rozpadające się na wtórne gwiezdne odłamki!',
+      stats: { count: 6, damage: 130, cooldown: 1.25, radius: 152, guaranteedCrit: true, shards: 4 }
+    },
+
+    eternal_frost: {
+      id: 'eternal_frost',
+      name: 'Pałac Wiecznego Szronu',
+      icon: '❄️',
+      color: '#7ef0ff',
+      glowColor: 'rgba(126, 240, 255, 0.75)',
+      weaponId: 'dewnova',
+      passiveId: 'honeyheart',
+      kind: 'evolution',
+      description: 'Potężna potrójna fala arktycznego szronu zamraża wrogów w miejscu i odnawia zdrowie Liska przy każdym pulsie!',
+      stats: { pulses: 3, damage: 118, cooldown: 1.32, radius: 340, slowDuration: 4.5, freezeDuration: 1.1, healOnPulse: 2 }
+    },
+
+    fairy_storm: {
+      id: 'fairy_storm',
+      name: 'Burza Wróżek',
+      icon: '🌩️',
+      color: '#b794ff',
+      glowColor: 'rgba(183, 148, 255, 0.78)',
+      weaponId: 'lightning',
+      passiveId: 'magnet',
+      kind: 'evolution',
+      description: 'Wzywa 2 jednoczesne kaskady 9 błyskawic wróżek, które przyciągają okoliczne kryształki XP prosto do Liska!',
+      stats: { chains: 9, bolts: 2, damage: 60, cooldown: 1.18, jumpRange: 310, magnetPulse: true }
+    },
+
+    ancient_oak: {
+      id: 'ancient_oak',
+      name: 'Gniew Pradawnego Dębu',
+      icon: '🌳',
+      color: '#8ee667',
+      glowColor: 'rgba(142, 230, 103, 0.74)',
+      weaponId: 'acorns',
+      passiveId: 'powercrystal',
+      kind: 'evolution',
+      description: '7 potężnych duchów dębu wybucha korzennymi rozbłyskami zadającymi silne obrażenia obszarowe.',
+      stats: { count: 7, damage: 52, cooldown: 1.18, speed: 520, explosionRadius: 112 }
+    },
+
+    phoenix_lantern: {
+      id: 'phoenix_lantern',
+      name: 'Lampiony Feniksa',
+      icon: '🔥',
+      color: '#ff6433',
+      glowColor: 'rgba(255, 100, 51, 0.78)',
+      weaponId: 'lanterns',
+      passiveId: 'moonamulet',
+      kind: 'evolution',
+      description: 'Złote lampiony Feniksa tworzą ogromne kręgi świętego ognia, które rozprzestrzeniają płomień i leczą Liska w ich wnętrzu.',
+      stats: { count: 5, impactDamage: 86, tickDamage: 42, cooldown: 1.40, poolRadius: 142, poolDuration: 5.2, healInPool: 1.2 }
+    },
+
+    astral_symphony: {
+      id: 'astral_symphony',
+      name: 'Astralna Symfonia',
+      icon: '🎼',
+      color: '#f2b8ff',
+      glowColor: 'rgba(242, 184, 255, 0.78)',
+      weaponId: 'harp',
+      passiveId: 'dustpouch',
+      kind: 'evolution',
+      description: 'Niebiańska symfonia rozlewa się po całym ekranie, zadając ciężkie obrażenia i zamieniając pokonanych wrogów w dodatkowy Pył!',
+      stats: { waves: 4, damage: 82, cooldown: 1.32, radius: 300, vulnerabilityPct: 0.25, bonusDustChance: 0.06 }
+    }
+  };
+
+  const EVOLUTIONS_LIST = Object.values(EVOLUTIONS);
+
+  /* ==========================================================================
+     8. 11 TYPÓW WROGÓW + 5 BOSSÓW (BESTIARIUSZ I PARAMETRY WALKI)
+  ========================================================================== */
+
+  const ENEMIES = {
+    slime: {
+      id: 'slime',
+      name: 'Skaczący Żelek',
+      asset: 'enemy_slime',
+      imgSrc: ASSET_PATHS.enemy_slime,
+      hp: 24,
+      speed: 88,
+      dmg: 10,
+      xp: 2,
+      score: 15,
+      size: 17,
+      spriteSize: 52,
+      color: '#65e399',
+      behavior: 'hop',
+      projectileType: null,
+      stages: ['meadow', 'crystal'],
+      description: 'Sprężysta kropla leśnej rosy ożywiona nadmiarem magii. Podskakuje w stronę każdego błysku światła.'
+    },
+    pinecone: {
+      id: 'pinecone',
+      name: 'Turlająca Szyszka',
+      asset: 'enemy_pinecone',
+      imgSrc: ASSET_PATHS.enemy_pinecone,
+      hp: 36,
+      speed: 118,
+      dmg: 14,
+      xp: 2,
+      score: 25,
+      size: 17,
+      spriteSize: 52,
+      color: '#b87344',
+      behavior: 'roll',
+      projectileType: null,
+      stages: ['meadow', 'autumn'],
+      description: 'Psotna szyszka, która rozpędza się z górki i turla w zwartych grupach.'
+    },
+    moth: {
+      id: 'moth',
+      name: 'Księżycowa Ćma',
+      asset: 'enemy_moth',
+      imgSrc: ASSET_PATHS.enemy_moth,
+      hp: 32,
+      speed: 112,
+      dmg: 13,
+      xp: 3,
+      score: 30,
+      size: 16,
+      spriteSize: 54,
+      color: '#c29eff',
+      behavior: 'flutter',
+      projectileType: null,
+      stages: ['meadow', 'autumn', 'crystal', 'frost'],
+      description: 'Zwiewna ćma o lśniących skrzydłach. Lata falistym torem, utrudniając celowanie.'
+    },
+    mushroom: {
+      id: 'mushroom',
+      name: 'Grzybek Puchatek',
+      asset: 'enemy_mushroom',
+      imgSrc: ASSET_PATHS.enemy_mushroom,
+      hp: 76,
+      speed: 66,
+      dmg: 18,
+      xp: 4,
+      score: 45,
+      size: 22,
+      spriteSize: 64,
+      color: '#f06b6b',
+      behavior: 'waddle_spore',
+      projectileType: 'spore',
+      stages: ['meadow', 'autumn'],
+      description: 'Ciężki, wytrzymały muchomorek. Gdy zbliży się do ofiary, rozpyla obłok drażniących zarodników.'
+    },
+    scarab: {
+      id: 'scarab',
+      name: 'Złoty Żuczek',
+      asset: 'enemy_scarab',
+      imgSrc: ASSET_PATHS.enemy_scarab,
+      hp: 105,
+      speed: 148,
+      dmg: 4,
+      xp: 16,
+      stardustDrop: 7,
+      score: 250,
+      size: 18,
+      spriteSize: 54,
+      color: '#ffd859',
+      behavior: 'flee_treasure',
+      projectileType: null,
+      isRare: true,
+      stages: ['meadow', 'autumn', 'crystal', 'frost'],
+      description: 'Rzadki skarbnik polany! Zamiast atakować — ucieka, lecz po schwytaniu obsypuje Liska Gwiezdnym Pyłem i kryształami.'
+    },
+    acorn: {
+      id: 'acorn',
+      name: 'Żołędziowy Rycerzyk',
+      asset: 'enemy_acorn',
+      imgSrc: ASSET_PATHS.enemy_acorn,
+      hp: 68,
+      speed: 100,
+      dmg: 18,
+      xp: 4,
+      score: 50,
+      size: 19,
+      spriteSize: 58,
+      color: '#c98a4b',
+      behavior: 'charge',
+      projectileType: null,
+      stages: ['autumn', 'crystal', 'frost'],
+      description: 'Dzielny strażnik w czapeczce z dębowej łuski. Co pewien czas wykonuje nagłą szarżę naprzód.'
+    },
+    hedgehog: {
+      id: 'hedgehog',
+      name: 'Kolczasty Jeżyk',
+      asset: 'enemy_hedgehog',
+      imgSrc: ASSET_PATHS.enemy_hedgehog,
+      hp: 58,
+      speed: 86,
+      dmg: 16,
+      xp: 4,
+      score: 45,
+      size: 19,
+      spriteSize: 56,
+      color: '#8d6e63',
+      behavior: 'burst_thorn',
+      projectileType: 'thorn',
+      stages: ['meadow', 'autumn'],
+      description: 'Zaskoczony zwija się w kulkę i wystrzeliwuje wokół siebie wieniec ostrych leśnych cierni.'
+    },
+    golem: {
+      id: 'golem',
+      name: 'Kryształowy Golem',
+      asset: 'enemy_golem',
+      imgSrc: ASSET_PATHS.enemy_golem,
+      hp: 175,
+      speed: 58,
+      dmg: 26,
+      xp: 7,
+      score: 90,
+      size: 26,
+      spriteSize: 74,
+      color: '#66e3ff',
+      behavior: 'tank_slam',
+      projectileType: 'crystal',
+      stages: ['crystal', 'frost'],
+      description: 'Powolny olbrzym wykuty z żywego kwarcu. Wytrzymuje grad ciosów i ciska ostrymi odłamkami kryształu.'
+    },
+    lantern: {
+      id: 'lantern',
+      name: 'Błędny Lampion',
+      asset: 'enemy_lantern',
+      imgSrc: ASSET_PATHS.enemy_lantern,
+      hp: 54,
+      speed: 94,
+      dmg: 17,
+      xp: 5,
+      score: 60,
+      size: 18,
+      spriteSize: 58,
+      color: '#ffb347',
+      behavior: 'ranged_orb',
+      projectileType: 'orb',
+      stages: ['autumn', 'crystal', 'frost'],
+      description: 'Unoszący się duch starej latarni. Trzyma dystans i strzela ciepłymi kulami błędnego ognia.'
+    },
+    spider: {
+      id: 'spider',
+      name: 'Szronowy Pajączek',
+      asset: 'enemy_spider',
+      imgSrc: ASSET_PATHS.enemy_spider,
+      hp: 68,
+      speed: 130,
+      dmg: 20,
+      xp: 5,
+      score: 65,
+      size: 18,
+      spriteSize: 58,
+      color: '#9ae6ff',
+      behavior: 'skitter_frost',
+      projectileType: 'frost',
+      stages: ['frost'],
+      description: 'Zwinny tkacz lodowych nitek ze Szczytu Księżyca. Błyskawicznie doskakuje i pluje sopelkami szronu.'
+    },
+    bat: {
+      id: 'bat',
+      name: 'Gwiezdny Nietoperz',
+      asset: 'enemy_bat',
+      imgSrc: ASSET_PATHS.enemy_bat,
+      hp: 48,
+      speed: 142,
+      dmg: 16,
+      xp: 4,
+      score: 55,
+      size: 17,
+      spriteSize: 58,
+      color: '#9d8cff',
+      behavior: 'swoop',
+      projectileType: null,
+      stages: ['crystal', 'frost'],
+      description: 'Szybki nocny łowca polujący w stadach. Pikuje z ciemności na każdego samotnego wędrowca.'
+    }
+  };
+
+  const ENEMIES_LIST = Object.values(ENEMIES);
+
+  const BOSSES = {
+    mushroom_king: {
+      id: 'mushroom_king',
+      name: 'Król Muchomor',
+      title: 'Władca Zarodników',
+      asset: 'boss_mushroom_king',
+      imgSrc: ASSET_PATHS.boss_mushroom_king,
+      isBoss: true,
+      hp: 9000,
+      speed: 78,
+      dmg: 26,
+      xp: 45,
+      stardustDrop: 12,
+      score: 1500,
+      size: 46,
+      spriteSize: 164,
+      color: '#e84c5c',
+      behavior: 'boss_mushroom_king',
+      projectileType: 'spore',
+      patterns: ['spore_ring', 'stomp_leap', 'summon_mushrooms'],
+      stageHome: 'meadow',
+      description: 'Koronowany patriarcha grzybowego ludu. Skacze z ogłuszającym tupnięciem i zasypuje polanę pierścieniami zarodników.'
+    },
+    moon_owl: {
+      id: 'moon_owl',
+      name: 'Wielka Sowa Księżycowa',
+      title: 'Strażniczka Srebrnego Blasku',
+      asset: 'boss_moon_owl',
+      imgSrc: ASSET_PATHS.boss_moon_owl,
+      isBoss: true,
+      hp: 14000,
+      speed: 112,
+      dmg: 32,
+      xp: 70,
+      stardustDrop: 18,
+      score: 3000,
+      size: 50,
+      spriteSize: 188,
+      color: '#cde3ff',
+      behavior: 'boss_moon_owl',
+      projectileType: 'feather',
+      patterns: ['feather_fan', 'lunar_dive', 'star_spiral'],
+      stageHome: 'meadow',
+      description: 'Majestatyczna strażniczka nocnego nieba. Ciska wachlarzami świetlistych piór i nurkuje ze srebrną falą uderzeniową.'
+    },
+    autumn_ent: {
+      id: 'autumn_ent',
+      name: 'Pradawny Ent Bursztynowy',
+      title: 'Serce Jesiennej Kniei',
+      asset: 'boss_autumn_ent',
+      imgSrc: ASSET_PATHS.boss_autumn_ent,
+      isBoss: true,
+      hp: 19000,
+      speed: 74,
+      dmg: 36,
+      xp: 90,
+      stardustDrop: 24,
+      score: 4500,
+      size: 54,
+      spriteSize: 196,
+      color: '#e89438',
+      behavior: 'boss_autumn_ent',
+      projectileType: 'acorn',
+      patterns: ['root_rings', 'burning_acorns', 'summon_acorns'],
+      stageHome: 'autumn',
+      description: 'Tysiącletni dąb obudzony z jesiennego snu. Zrzuca deszcz płonących żołędzi i przyzywa gwardię dębowych rycerzyków.'
+    },
+    crystal_dragon: {
+      id: 'crystal_dragon',
+      name: 'Kryształowy Smok Świetlików',
+      title: 'Klejnot Podziemnych Grot',
+      asset: 'boss_crystal_dragon',
+      imgSrc: ASSET_PATHS.boss_crystal_dragon,
+      isBoss: true,
+      hp: 25000,
+      speed: 120,
+      dmg: 42,
+      xp: 120,
+      stardustDrop: 30,
+      score: 6500,
+      size: 56,
+      spriteSize: 204,
+      color: '#5ce6ff',
+      behavior: 'boss_crystal_dragon',
+      projectileType: 'crystal',
+      patterns: ['prism_beam', 'crystal_barrage', 'dash_sweep'],
+      stageHome: 'crystal',
+      description: 'Zwinny smok o łuskach z czystego akwamarynu. Omiata grotę pryzmatycznymi promieniami i salwami krystalicznych igieł.'
+    },
+    aurora_queen: {
+      id: 'aurora_queen',
+      name: 'Królowa Zorzy Polarnej',
+      title: 'Władczyni Gwiezdnego Szczytu',
+      asset: 'boss_aurora_queen',
+      imgSrc: ASSET_PATHS.boss_aurora_queen,
+      isBoss: true,
+      hp: 34000,
+      speed: 118,
+      dmg: 46,
+      xp: 160,
+      stardustDrop: 38,
+      score: 10000,
+      size: 56,
+      spriteSize: 208,
+      color: '#7dffcf',
+      behavior: 'boss_aurora_queen',
+      projectileType: 'star',
+      patterns: ['aurora_wave', 'astral_constellation', 'frost_nova', 'star_rain'],
+      stageHome: 'frost',
+      description: 'Eteryczna władczyni zimowego firmamentu. Tkając wstęgi zorzy, wzywa konstelacje astralnych gwiazd i fale arktycznego mrozu.'
+    }
+  };
+
+  const BOSSES_LIST = Object.values(BOSSES);
+
+  /* ==========================================================================
+     9. 10 STAŁYCH ULEPSZEŃ W KAPLICZCE GWIEZDNEGO PYŁU
+  ========================================================================== */
+
+  const META_UPGRADES = [
+    {
+      id: 'might',
+      name: 'Iskra Mocy',
+      icon: '⚔️',
+      maxLevel: 5,
+      costs: [30, 65, 115, 185, 280],
+      effectPerLevel: '+8% obrażeń',
+      description: 'Trwale zwiększa obrażenia wszystkich zaklęć i ewolucji o +8% na poziom.'
+    },
+    {
+      id: 'vitality',
+      name: 'Serce Polany',
+      icon: '❤️',
+      maxLevel: 5,
+      costs: [25, 55, 100, 160, 240],
+      effectPerLevel: '+16 maks. HP',
+      description: 'Trwale zwiększa maksymalne zdrowie każdego Liska o +16 HP na poziom.'
+    },
+    {
+      id: 'agility',
+      name: 'Zwinne Łapki',
+      icon: '🐾',
+      maxLevel: 5,
+      costs: [25, 55, 95, 150, 225],
+      effectPerLevel: '+5% prędkości',
+      description: 'Trwale przyspiesza bieg Liska o +5% na poziom.'
+    },
+    {
+      id: 'wisdom',
+      name: 'Mądrość Świetlików',
+      icon: '📘',
+      maxLevel: 5,
+      costs: [30, 65, 110, 175, 260],
+      effectPerLevel: '+10% XP',
+      description: 'Zwiększa doświadczenie zdobywane z kryształków o +10% na poziom.'
+    },
+    {
+      id: 'haste',
+      name: 'Rytm Wiatru',
+      icon: '⏳',
+      maxLevel: 5,
+      costs: [35, 75, 130, 210, 315],
+      effectPerLevel: '-5% czasu odnowienia',
+      description: 'Skraca czas odnowienia wszystkich zaklęć o 5% na poziom.'
+    },
+    {
+      id: 'reach',
+      name: 'Rozkwit Aury',
+      icon: '🌀',
+      maxLevel: 5,
+      costs: [30, 65, 115, 180, 270],
+      effectPerLevel: '+8% zasięgu i obszaru',
+      description: 'Powiększa obszar działania oraz zasięg zaklęć o +8% na poziom.'
+    },
+    {
+      id: 'luck',
+      name: 'Gwiezdny Fart',
+      icon: '🍀',
+      maxLevel: 5,
+      costs: [30, 65, 115, 180, 270],
+      effectPerLevel: '+5% szansy na kryt',
+      description: 'Zwiększa szansę na trafienia krytyczne o +5% na poziom.'
+    },
+    {
+      id: 'greed',
+      name: 'Złoty Zbieracz',
+      icon: '✨',
+      maxLevel: 5,
+      costs: [40, 85, 145, 230, 340],
+      effectPerLevel: '+18% Gwiezdnego Pyłu',
+      description: 'Zwiększa ilość Gwiezdnego Pyłu zdobywanego po każdej wyprawie o +18% na poziom.'
+    },
+    {
+      id: 'fate',
+      name: 'Karty Losu',
+      icon: '🃏',
+      maxLevel: 3,
+      costs: [60, 140, 260],
+      effectPerLevel: '+1 Przelosowanie i +1 Wygnanie',
+      description: 'Daje +1 dodatkowe Przelosowanie oraz +1 Wygnanie niechcianej karty na każdą wyprawę.'
+    },
+    {
+      id: 'phoenix',
+      name: 'Pióro Feniksa',
+      icon: '🔥',
+      maxLevel: 2,
+      costs: [140, 340],
+      effectPerLevel: '+1 Odrodzenie Feniksa',
+      description: 'Pozwala raz na poziom uniknąć porażki — Lisek odradza się w rozbłysku ognia z 60% HP i falą odpychającą wrogów!'
+    }
+  ];
+
+  const META_UPGRADES_BY_ID = Object.fromEntries(META_UPGRADES.map((u) => [u.id, u]));
+
+  /* ==========================================================================
+     9B. WIELKIE CZARY / ULTIMATES (6 UNIKALNYCH MOCY — PO 1 DLA KAŻDEGO LISKA)
+  ========================================================================== */
+
+  const ULTIMATES = {
+    star: {
+      id: 'star_supernova',
+      foxId: 'star',
+      name: 'Supernowa Gwiazd',
+      icon: '🌟',
+      color: '#ffe484',
+      glowColor: 'rgba(255, 228, 132, 0.80)',
+      chargeKills: 38,
+      duration: 1.8,
+      shortDesc: 'Usuwa pociski wrogów + ogromny wybuch gwiezdny na całym ekranie.',
+      description: 'Lisek uwalnia serce spadającej gwiazdy — zmiata wszystkie pociski wrogów i wywołuje potężną supernową na całym ekranie!',
+      params: {
+        clearEnemyProjectiles: true,
+        screenWideDamage: 320,
+        bossDamageMult: 1.25,
+        knockback: 360,
+        stunDuration: 1.2,
+        shockwaveRadius: 960
+      }
+    },
+    autumn: {
+      id: 'autumn_tornado',
+      foxId: 'autumn',
+      name: 'Tornado Złotych Liści',
+      icon: '🌪️',
+      color: '#ff9d47',
+      glowColor: 'rgba(255, 157, 71, 0.78)',
+      chargeKills: 36,
+      duration: 5.0,
+      shortDesc: '5 s hiper-prędkości, wir tnący wrogów wokół i przyciągający XP.',
+      description: 'Otacza Liska złotym cyklonem jesiennych liści na 5 sekund — drastycznie przyspiesza bieg, tnie wrogów w wirze i wciąga kryształki XP z okolicy!',
+      params: {
+        speedMult: 1.55,
+        dashCdMult: 0.50,
+        vortexRadius: 215,
+        tickDamage: 48,
+        tickInterval: 0.22,
+        pullXpRadius: 720,
+        invulnStartSec: 0.6
+      }
+    },
+    frost: {
+      id: 'frost_timestop',
+      foxId: 'frost',
+      name: 'Zatrzymanie Czasu w Lodzie',
+      icon: '❄️',
+      color: '#8ce8ff',
+      glowColor: 'rgba(140, 232, 255, 0.80)',
+      chargeKills: 40,
+      duration: 5.5,
+      shortDesc: 'Zamraża wszystkich wrogów i pociski na 5,5 s, +50% kryta na zamrożonych.',
+      description: 'Zatrzymuje czas mroźnym tchnieniem na 5,5 s — zamraża wrogów i wrogie pociski w miejscu, dając +50% szansy na kryty przeciwko zamrożonym!',
+      params: {
+        freezeEnemies: true,
+        freezeProjectiles: true,
+        bossSlowFactor: 0.20,
+        bonusCritOnFrozen: 0.50,
+        initialDamage: 95,
+        shatterBonusMult: 1.25
+      }
+    },
+    flame: {
+      id: 'flame_phoenix',
+      foxId: 'flame',
+      name: 'Lot Ognistego Feniksa',
+      icon: '🔥',
+      color: '#ff6e3b',
+      glowColor: 'rgba(255, 110, 59, 0.82)',
+      chargeKills: 38,
+      duration: 3.0,
+      shortDesc: 'Fale płomieni feniksa podpalające cały ekran + leczy 25% HP.',
+      description: 'Wzywa skrzydła Ognistego Feniksa — 3 fale płomieni podpalają cały ekran, niszczą wrogie pociski i leczą 25% maks. HP!',
+      params: {
+        waves: 3,
+        waveDamage: 145,
+        burnDps: 42,
+        burnDuration: 4.5,
+        healPct: 0.25,
+        clearProjectilesInWave: true
+      }
+    },
+    moon: {
+      id: 'moon_eclipse',
+      foxId: 'moon',
+      name: 'Zaćmienie Cieni',
+      icon: '🌑',
+      color: '#b7c9ff',
+      glowColor: 'rgba(183, 201, 255, 0.82)',
+      chargeKills: 36,
+      duration: 3.5,
+      shortDesc: '4 orbitujące wybuchowe klony księżycowe + 3,5 s nietykalności cienia.',
+      description: 'Lisek staje się nietykalnym cieniem pełni na 3,5 s i przyzywa 4 orbitujące klony księżycowe, które eksplodują potężną falą gwiezdną!',
+      params: {
+        invulnerable: true,
+        cloneCount: 4,
+        orbitRadius: 115,
+        orbitSpeed: 4.2,
+        cloneExplosionDamage: 165,
+        cloneExplosionRadius: 145,
+        speedMult: 1.25
+      }
+    },
+    royal: {
+      id: 'royal_gold_rain',
+      foxId: 'royal',
+      name: 'Złoty Deszcz Pyłu',
+      icon: '👑',
+      color: '#ffd95e',
+      glowColor: 'rgba(255, 217, 94, 0.84)',
+      chargeKills: 35,
+      duration: 4.5,
+      shortDesc: 'Deszcz złotych fal harfy zamieniający pokonanych w bonusowy Pył i jagody!',
+      description: 'Rozbrzmiewa królewska symfonia — przez 4,5 s spadają złote fale harfy, a pokonani wrogowie rozsypują dodatkowy Gwiezdny Pył i lecznicze jagody!',
+      params: {
+        waves: 5,
+        waveDamage: 120,
+        waveRadius: 340,
+        killsPerStardust: 4,
+        maxStardustPerCast: 25,
+        berryDropChance: 0.16,
+        xpMagnet: true
+      }
+    }
+  };
+
+  const ULTIMATES_LIST = Object.values(ULTIMATES);
+
+  /* ==========================================================================
+     9C. MROCZNY KSIĘŻYC (6 STACKOWALNYCH MODYFIKATORÓW TRUDNOŚCI)
+  ========================================================================== */
+
+  const DARK_MOON_MODS = [
+    {
+      id: 'fast_foes',
+      name: 'Szybkie Cienie',
+      icon: '💨',
+      color: '#9ec5ff',
+      stardustBonusPct: 25,
+      shortEffect: 'Wrogowie +26% prędkości',
+      description: 'Leśne stworki poruszają się o 26% szybciej, zostawiając mniej czasu na uniki.',
+      effects: { enemySpeedMult: 1.26 }
+    },
+    {
+      id: 'tough_shells',
+      name: 'Twarda Skorupa',
+      icon: '🛡️',
+      color: '#a8b8d8',
+      stardustBonusPct: 30,
+      shortEffect: 'Wrogowie +48% HP',
+      description: 'Wszyscy zwykli przeciwnicy zyskują twardy pancerz zwiększający ich HP o 48%.',
+      effects: { enemyHpMult: 1.48 }
+    },
+    {
+      id: 'furious_bosses',
+      name: 'Wściekli Bossowie',
+      icon: '👹',
+      color: '#ff7a7a',
+      stardustBonusPct: 35,
+      shortEffect: 'Bossowie +55% HP i +24% szybsi',
+      description: 'Mini-bossowie i finałowi strażnicy zyskują +55% zdrowia i poruszają się o 24% szybciej.',
+      effects: { bossHpMult: 1.55, bossSpeedMult: 1.24 }
+    },
+    {
+      id: 'forest_swarm',
+      name: 'Chmara Lasu',
+      icon: '🪲',
+      color: '#8ee67a',
+      stardustBonusPct: 30,
+      shortEffect: '+45% liczebności fal',
+      description: 'Fale przeciwników nadciągają gęściej — tempo i liczebność spawnów wzrasta o 45%.',
+      effects: { spawnRateMult: 1.45 }
+    },
+    {
+      id: 'scarce_dew',
+      name: 'Skąpa Rosa',
+      icon: '🥀',
+      color: '#e08cff',
+      stardustBonusPct: 25,
+      shortEffect: '-60% leczenia z jagód i rosy',
+      description: 'Leśne jagody i krople rosy odnawiają o 60% mniej zdrowia podczas wyprawy.',
+      effects: { healMult: 0.40 }
+    },
+    {
+      id: 'lunar_curse',
+      name: 'Księżycowe Przekleństwo',
+      icon: '🌑',
+      color: '#c084fc',
+      stardustBonusPct: 30,
+      shortEffect: 'Wrogowie +40% obrażeń',
+      description: 'Zimny blask mrocznego księżyca wzmacnia ataki wszystkich wrogów i ich pocisków o 40%.',
+      effects: { enemyDmgMult: 1.40 }
+    }
+  ];
+
+  const DARK_MOON_MODS_BY_ID = Object.fromEntries(DARK_MOON_MODS.map((m) => [m.id, m]));
+
+  function computeDarkMoonTotals(activeIds) {
+    const rawList = Array.isArray(activeIds)
+      ? activeIds
+      : activeIds instanceof Set
+        ? Array.from(activeIds)
+        : [];
+    const seen = new Set();
+    const validIds = [];
+    for (const id of rawList) {
+      if (typeof id === 'string' && DARK_MOON_MODS_BY_ID[id] && !seen.has(id)) {
+        seen.add(id);
+        validIds.push(id);
+      }
+    }
+
+    const totals = {
+      level: validIds.length,
+      stardustBonusPct: 0,
+      stardustMult: 1.0,
+      enemySpeedMult: 1.0,
+      enemyHpMult: 1.0,
+      bossHpMult: 1.0,
+      bossSpeedMult: 1.0,
+      spawnRateMult: 1.0,
+      healMult: 1.0,
+      enemyDmgMult: 1.0
+    };
+
+    for (const id of validIds) {
+      const mod = DARK_MOON_MODS_BY_ID[id];
+      totals.stardustBonusPct += mod.stardustBonusPct;
+      const eff = mod.effects || {};
+      if (typeof eff.enemySpeedMult === 'number') totals.enemySpeedMult = +(totals.enemySpeedMult * eff.enemySpeedMult).toFixed(4);
+      if (typeof eff.enemyHpMult === 'number') totals.enemyHpMult = +(totals.enemyHpMult * eff.enemyHpMult).toFixed(4);
+      if (typeof eff.bossHpMult === 'number') totals.bossHpMult = +(totals.bossHpMult * eff.bossHpMult).toFixed(4);
+      if (typeof eff.bossSpeedMult === 'number') totals.bossSpeedMult = +(totals.bossSpeedMult * eff.bossSpeedMult).toFixed(4);
+      if (typeof eff.spawnRateMult === 'number') totals.spawnRateMult = +(totals.spawnRateMult * eff.spawnRateMult).toFixed(4);
+      if (typeof eff.healMult === 'number') totals.healMult = +(totals.healMult * eff.healMult).toFixed(4);
+      if (typeof eff.enemyDmgMult === 'number') totals.enemyDmgMult = +(totals.enemyDmgMult * eff.enemyDmgMult).toFixed(4);
+    }
+
+    totals.stardustMult = +(1 + totals.stardustBonusPct / 100).toFixed(4);
+    return totals;
+  }
+
+  /* ==========================================================================
+     9D. WĘDROWNY KRAM BORSUKA-ALCHEMIKA (6 TOWARÓW NA CZAS RUNDY)
+  ========================================================================== */
+
+  const MERCHANT_ITEMS = [
+    {
+      id: 'full_moon_elixir',
+      name: 'Eliksir Pełni',
+      icon: '🧪',
+      color: '#7ef2a6',
+      costType: 'stardust',
+      cost: 12,
+      shortEffect: 'Leczy 65% HP',
+      description: 'Kojący napar z leśnych jagód i rosy pełni. Natychmiast przywraca 65% maksymalnego HP.',
+      effect: { type: 'heal_pct', value: 0.65 }
+    },
+    {
+      id: 'mastery_scroll',
+      name: 'Zwój Mistrzostwa',
+      icon: '📜',
+      color: '#ffd670',
+      costType: 'stardust',
+      cost: 22,
+      shortEffect: '+1 poziom losowej posiadanej broni',
+      description: 'Starożytna runa rzemieślnika — natychmiast podnosi o +1 poziom losową posiadaną broń.',
+      effect: { type: 'upgrade_random_weapon', levels: 1 }
+    },
+    {
+      id: 'pocket_chest',
+      name: 'Kieszonkowa Skrzynia',
+      icon: '🎁',
+      color: '#ffbe4f',
+      costType: 'stardust',
+      cost: 32,
+      shortEffect: 'Natychmiast otwiera Skrzynię Skarbów!',
+      description: 'Borsuk wyciąga spod płaszcza lśniącą szkatułkę. Natychmiast otwiera pełną Skrzynię Skarbów!',
+      effect: { type: 'open_chest', count: 1 }
+    },
+    {
+      id: 'badger_gold_magnet',
+      name: 'Złoty Magnes Borsuka',
+      icon: '🧲',
+      color: '#7cc8ff',
+      costType: 'stardust',
+      cost: 15,
+      shortEffect: 'Ściąga całe XP z mapy + +25% zasięgu zbierania',
+      description: 'Natychmiast przyciąga całe XP z mapy i zwiększa zasięg zbierania o +25% do końca rundy.',
+      effect: { type: 'magnet_all_and_buff', pickupRadiusPct: 0.25 }
+    },
+    {
+      id: 'cursed_fury_vial',
+      name: 'Przeklęta Fiolka Furii',
+      icon: '⚗️',
+      color: '#ff5e7e',
+      costType: 'hp_pct',
+      cost: 20,
+      hpCostPct: 0.20,
+      shortEffect: '+35% obrażeń do końca rundy (koszt: 20% aktualnego HP!)',
+      description: 'Rubinowy wywar odwagi — wypicie kosztuje 20% aktualnego HP, lecz daje +35% obrażeń do końca rundy!',
+      effect: { type: 'buff_damage', dmgPct: 0.35 }
+    },
+    {
+      id: 'speed_essence',
+      name: 'Esencja Szybkości',
+      icon: '⚡',
+      color: '#7ef0ff',
+      costType: 'stardust',
+      cost: 20,
+      shortEffect: '+15% prędkości ruchu i -12% CD do końca rundy',
+      description: 'Skrząca się esencja wiatru. Do końca rundy zwiększa prędkość ruchu o +15% i skraca CD o 12%.',
+      effect: { type: 'buff_speed_haste', speedPct: 0.15, cooldownReductionPct: 0.12 }
+    }
+  ];
+
+  const MERCHANT_ITEMS_BY_ID = Object.fromEntries(MERCHANT_ITEMS.map((item) => [item.id, item]));
+
+  function rollMerchantItems(count = 4, rng = Math.random) {
+    const pool = MERCHANT_ITEMS.slice();
+    const target = Math.max(1, Math.min(pool.length, Math.floor(Number(count) || 4)));
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = pool[i];
+      pool[i] = pool[j];
+      pool[j] = tmp;
+    }
+    return pool.slice(0, target);
+  }
+
+  /* ==========================================================================
+     9E. OŁTARZ PAKTU (5 OFERT RYZYKA-NAGRODY)
+  ========================================================================== */
+
+  const PACT_OFFERS = [
+    {
+      id: 'blood_pact',
+      name: 'Pakt Krwi',
+      icon: '🩸',
+      color: '#ff5268',
+      rewardText: 'Natychmiastowa Skrzynia Skarbów + 22 Pyłu',
+      costText: 'Poświęć 25% maks. HP',
+      description: 'Poświęć 25% maksymalnego HP, aby natychmiast otrzymać Skrzynię Skarbów oraz 22 Gwiezdnego Pyłu!',
+      risk: { maxHpPctLoss: 0.25 },
+      reward: { openChest: true, stardust: 22 }
+    },
+    {
+      id: 'wrath_pact',
+      name: 'Pakt Gniewu',
+      icon: '🔥',
+      color: '#ff8a3d',
+      rewardText: '+40% obrażeń do końca rundy',
+      costText: 'Wrogowie są +20% szybsi',
+      description: 'Twoje zaklęcia zyskują +40% obrażeń do końca rundy, lecz wszyscy wrogowie poruszają się o 20% szybciej.',
+      risk: { enemySpeedMult: 1.20 },
+      reward: { dmgPct: 0.40 }
+    },
+    {
+      id: 'hunter_pact',
+      name: 'Pakt Łowcy',
+      icon: '🎯',
+      color: '#ffd159',
+      rewardText: '1. Elita upuszcza Skrzynię, 2. +25 Pyłu i Wielki Magnes',
+      costText: 'Przyzywa 2 Elity natychmiast',
+      description: 'Ołtarz natychmiast przyzywa 2 potężne Elity — pierwsza upuszcza Skrzynię Skarbów, a druga +25 Pyłu i Wielki Magnes!',
+      risk: { spawnElites: 2 },
+      reward: { eliteChestDrop: true, eliteStardustDrop: 25 }
+    },
+    {
+      id: 'golden_storm_pact',
+      name: 'Pakt Złotej Burzy',
+      icon: '⚡',
+      color: '#ffe066',
+      rewardText: 'Natychmiast 100% Wielkiego Czaru + +30% Pyłu w rundzie',
+      costText: 'Wrogowie +20% obrażeń',
+      description: 'Napełnia Wielki Czar do 100% i daje +30% Pyłu w rundzie, lecz wrogowie zadają o 20% więcej obrażeń.',
+      risk: { enemyDmgMult: 1.20 },
+      reward: { fillUltimate: true, stardustPct: 0.30 }
+    },
+    {
+      id: 'rebirth_pact',
+      name: 'Pakt Odrodzenia',
+      icon: '🪶',
+      color: '#b794ff',
+      rewardText: '+1 dodatkowe Odrodzenie Feniksa w tej rundzie',
+      costText: '-15% maks. HP',
+      description: 'Ołtarz obdarza Liska dodatkowym Odrodzeniem Feniksa na tę wyprawę w zamian za 15% maksymalnego HP.',
+      risk: { maxHpPctLoss: 0.15 },
+      reward: { extraRevives: 1 }
+    }
+  ];
+
+  const PACT_OFFERS_BY_ID = Object.fromEntries(PACT_OFFERS.map((p) => [p.id, p]));
+
+  function rollPactOffers(count = 2, rng = Math.random) {
+    const pool = PACT_OFFERS.slice();
+    const target = Math.max(1, Math.min(pool.length, Math.floor(Number(count) || 2)));
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = pool[i];
+      pool[i] = pool[j];
+      pool[j] = tmp;
+    }
+    return pool.slice(0, target);
+  }
+
+  /* ==========================================================================
+     9F. WYZWANIE DNIA (DETERMINISTYCZNE PO DACIE YYYY-MM-DD)
+  ========================================================================== */
+
+  const DAILY_REWARD_STARDUST = 180;
+
+  const DAILY_SPECIAL_RULES = [
+    {
+      id: 'one_weapon_double_haste',
+      name: 'Mistrz Jednego Zaklęcia',
+      icon: '🎯',
+      description: 'Tylko 1 broń, ale ×2 szybkość ataku!',
+      modifiers: { maxWeapons: 1, cooldownMult: 0.50, orbitSpeedMult: 1.75 }
+    },
+    {
+      id: 'glass_mage',
+      name: 'Szklany Mag',
+      icon: '🔮',
+      description: 'Szklany Mag: ×2 obrażenia, 50% HP!',
+      modifiers: { dmgMult: 2.0, maxHpMult: 0.50 }
+    },
+    {
+      id: 'chest_rain',
+      name: 'Deszcz Skrzyń',
+      icon: '🎁',
+      description: 'Deszcz Skrzyń: częstsze Złote Żuczki i +50% Szczęścia!',
+      modifiers: { scarabRateMult: 2.5, luckBonus: 0.50, chestBonusChance: 0.35 }
+    },
+    {
+      id: 'hyper_speed',
+      name: 'Wicher Polany',
+      icon: '💨',
+      description: 'Wicher Polany: +35% prędkości Liska i -40% CD Susu!',
+      modifiers: { speedMult: 1.35, dashCdMult: 0.60 }
+    },
+    {
+      id: 'crit_frenzy',
+      name: 'Burza Krytyków',
+      icon: '⚡',
+      description: 'Burza Krytyków: +45% szansy na kryty i ×2.5 dmg kryta!',
+      modifiers: { critBonus: 0.45, critMultOverride: 2.5 }
+    },
+    {
+      id: 'ult_storm',
+      name: 'Fala Mocy',
+      icon: '🌟',
+      description: 'Fala Mocy: Wielki Czar ładuje się 2× szybciej!',
+      modifiers: { ultChargeRateMult: 2.0 }
+    }
+  ];
+
+  const DAILY_SPECIAL_RULES_BY_ID = Object.fromEntries(DAILY_SPECIAL_RULES.map((r) => [r.id, r]));
+
+  const DAILY_TITLE_PREFIXES = [
+    'Próba Gwiazd',
+    'Kronika Dnia',
+    'Księżycowy Szlak',
+    'Zew Zaczarowanej Polany',
+    'Rytuał Świetlików',
+    'Pieśń Zorzy'
+  ];
+
+  const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+  function formatDateKey(dateObj = new Date()) {
+    if (typeof dateObj === 'string' && DATE_KEY_RE.test(dateObj.trim())) {
+      return dateObj.trim();
+    }
+    const d = dateObj instanceof Date && !Number.isNaN(dateObj.getTime())
+      ? dateObj
+      : new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function hashStringFNV1a(str) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return h >>> 0;
+  }
+
+  function createSeededRng(seed) {
+    let a = seed >>> 0;
+    return function next() {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function getDailyChallenge(dateObj = new Date()) {
+    const dateKey = formatDateKey(dateObj);
+    const seed = hashStringFNV1a(`lisek_daily_v1::${dateKey}`);
+    const rng = createSeededRng(seed);
+
+    const stage = STAGES[Math.floor(rng() * STAGES.length)];
+    const fox = FOXES[Math.floor(rng() * FOXES.length)];
+    const rule = DAILY_SPECIAL_RULES[Math.floor(rng() * DAILY_SPECIAL_RULES.length)];
+    const prefix = DAILY_TITLE_PREFIXES[Math.floor(rng() * DAILY_TITLE_PREFIXES.length)];
+
+    // Deterministycznie 1 lub 2 modyfikatory Mrocznego Księżyca
+    const modCount = rng() < 0.35 ? 1 : 2;
+    const modPool = DARK_MOON_MODS.slice();
+    const darkMoonIds = [];
+    for (let i = 0; i < modCount && modPool.length > 0; i++) {
+      const idx = Math.floor(rng() * modPool.length);
+      darkMoonIds.push(modPool.splice(idx, 1)[0].id);
+    }
+
+    const title = `${prefix}: ${rule.name}`;
+    const subtitle = `${fox.name} • ${stage.name} • Mroczny Księżyc ${darkMoonIds.length}`;
+
+    return {
+      dateKey,
+      title,
+      subtitle,
+      stageId: stage.id,
+      foxId: fox.id,
+      modeId: 'quick',
+      darkMoonIds,
+      specialRuleId: rule.id,
+      specialRuleName: rule.name,
+      specialRuleDesc: rule.description,
+      specialRuleIcon: rule.icon,
+      specialRuleModifiers: { ...rule.modifiers },
+      rewardStardust: DAILY_REWARD_STARDUST
+    };
+  }
+
+  /* ==========================================================================
+     10. 18 BAJKOWYCH OSIĄGNIĘĆ (NAGRODY 40–250 GWIEZDNEGO PYŁU)
+  ========================================================================== */
+
+  function getTotalMetaLevels(state) {
+    const up = (state && state.metaUpgrades) || {};
+    let sum = 0;
+    for (const u of META_UPGRADES) {
+      sum += Math.max(0, Math.floor(Number(up[u.id]) || 0));
+    }
+    return sum;
+  }
+
+  function getBestDarkMoonLevel(state) {
+    let best = Math.max(0, Math.floor(Number(state && state.stats && state.stats.bestDarkMoonLevel) || 0));
+    const map = (state && state.bestDarkMoonByStage) || {};
+    for (const v of Object.values(map)) {
+      const n = Math.max(0, Math.floor(Number(v) || 0));
+      if (n > best) best = n;
+    }
+    return best;
+  }
+
+  const ACHIEVEMENTS = [
+    {
+      id: 'first_run',
+      name: 'Pierwsze Kroki na Polanie',
+      icon: '🌱',
+      reward: 40,
+      description: 'Rozegraj swoją pierwszą wyprawę w Kronikach Gwiazd.',
+      progress: (s) => ({ current: Math.min(1, s.stats.totalRuns), target: 1 }),
+      check: (s) => s.stats.totalRuns >= 1
+    },
+    {
+      id: 'first_victory',
+      name: 'Świt Zwycięstwa',
+      icon: '🏆',
+      reward: 80,
+      description: 'Ukończ zwycięsko dowolny etap wyprawy.',
+      progress: (s) => ({ current: Math.min(1, s.stats.totalVictories), target: 1 }),
+      check: (s) => s.stats.totalVictories >= 1
+    },
+    {
+      id: 'kills_100',
+      name: 'Obrońca Polany',
+      icon: '🗡️',
+      reward: 45,
+      description: 'Pokonaj łącznie 100 leśnych stworków.',
+      progress: (s) => ({ current: Math.min(100, s.stats.totalKills), target: 100 }),
+      check: (s) => s.stats.totalKills >= 100
+    },
+    {
+      id: 'kills_500',
+      name: 'Pogromca Cieni',
+      icon: '⚔️',
+      reward: 90,
+      description: 'Pokonaj łącznie 500 leśnych stworków.',
+      progress: (s) => ({ current: Math.min(500, s.stats.totalKills), target: 500 }),
+      check: (s) => s.stats.totalKills >= 500
+    },
+    {
+      id: 'kills_2000',
+      name: 'Legenda Zaklętego Lasu',
+      icon: '👑',
+      reward: 160,
+      description: 'Pokonaj łącznie 2000 leśnych stworków.',
+      progress: (s) => ({ current: Math.min(2000, s.stats.totalKills), target: 2000 }),
+      check: (s) => s.stats.totalKills >= 2000
+    },
+    {
+      id: 'first_evo',
+      name: 'Przebudzenie Legendy',
+      icon: '✨',
+      reward: 75,
+      description: 'Stwórz swoją pierwszą legendarną ewolucję zaklęcia.',
+      progress: (s) => ({ current: Math.min(1, s.discoveredEvolutions.length), target: 1 }),
+      check: (s) => s.discoveredEvolutions.length >= 1
+    },
+    {
+      id: 'three_evos',
+      name: 'Arcymistrz Ewolucji',
+      icon: '🌟',
+      reward: 140,
+      description: 'Odkryj łącznie 3 różne legendarne ewolucje zaklęć.',
+      progress: (s) => ({ current: Math.min(3, s.discoveredEvolutions.length), target: 3 }),
+      check: (s) => s.discoveredEvolutions.length >= 3
+    },
+    {
+      id: 'clear_meadow',
+      name: 'Strażnik Zaczarowanej Polany',
+      icon: '🌿',
+      reward: 85,
+      description: 'Pokonaj finałowego bossa na Etapie I: Zaczarowana Polana.',
+      progress: (s) => ({ current: s.clearedStages.includes('meadow') ? 1 : 0, target: 1 }),
+      check: (s) => s.clearedStages.includes('meadow')
+    },
+    {
+      id: 'clear_autumn',
+      name: 'Władca Bursztynowej Kniei',
+      icon: '🍁',
+      reward: 120,
+      description: 'Pokonaj finałowego bossa na Etapie II: Bursztynowa Knieja.',
+      progress: (s) => ({ current: s.clearedStages.includes('autumn') ? 1 : 0, target: 1 }),
+      check: (s) => s.clearedStages.includes('autumn')
+    },
+    {
+      id: 'clear_crystal',
+      name: 'Zdobywca Kryształowej Groty',
+      icon: '💎',
+      reward: 160,
+      description: 'Pokonaj finałowego bossa na Etapie III: Kryształowa Grota Świetlików.',
+      progress: (s) => ({ current: s.clearedStages.includes('crystal') ? 1 : 0, target: 1 }),
+      check: (s) => s.clearedStages.includes('crystal')
+    },
+    {
+      id: 'clear_frost',
+      name: 'Korona Zorzy Polarnej',
+      icon: '❄️',
+      reward: 250,
+      description: 'Pokonaj Królową Zorzy na Etapie IV: Gwiezdny Szczyt Księżyca.',
+      progress: (s) => ({ current: s.clearedStages.includes('frost') ? 1 : 0, target: 1 }),
+      check: (s) => s.clearedStages.includes('frost')
+    },
+    {
+      id: 'survive_15m',
+      name: 'Niezłomny Wędrowiec',
+      icon: '⏳',
+      reward: 130,
+      description: 'Przetrwaj co najmniej 15 minut w jednej wyprawie.',
+      progress: (s) => ({ current: Math.min(900, Math.floor(s.stats.bestSurvivalSec)), target: 900 }),
+      check: (s) => s.stats.bestSurvivalSec >= 900
+    },
+    {
+      id: 'dust_1000',
+      name: 'Skarbiec Gwiezdnego Pyłu',
+      icon: '💫',
+      reward: 110,
+      description: 'Zdobądź łącznie 1000 Gwiezdnego Pyłu we wszystkich wyprawach.',
+      progress: (s) => ({ current: Math.min(1000, Math.floor(s.stats.totalStardustEarned)), target: 1000 }),
+      check: (s) => s.stats.totalStardustEarned >= 1000
+    },
+    {
+      id: 'all_foxes',
+      name: 'Rada Sześciu Lisków',
+      icon: '🦊',
+      reward: 180,
+      description: 'Odblokuj wszystkich 6 grywalnych Lisków.',
+      progress: (s) => ({ current: Math.min(FOXES.length, s.unlockedFoxes.length), target: FOXES.length }),
+      check: (s) => s.unlockedFoxes.length >= FOXES.length
+    },
+    {
+      id: 'shrine_devotee',
+      name: 'Błogosławieństwo Kapliczki',
+      icon: '⛩️',
+      reward: 100,
+      description: 'Wykup łącznie 10 poziomów stałych ulepszeń w Kapliczce Pyłu.',
+      progress: (s) => ({ current: Math.min(10, getTotalMetaLevels(s)), target: 10 }),
+      check: (s) => getTotalMetaLevels(s) >= 10
+    },
+    {
+      id: 'dark_moon_master',
+      name: 'Mistrz Mrocznego Księżyca',
+      icon: '🌑',
+      reward: 180,
+      description: 'Ukończ zwycięsko dowolny etap z co najmniej 3 aktywnymi modyfikatorami Mrocznego Księżyca.',
+      progress: (s) => ({ current: Math.min(3, getBestDarkMoonLevel(s)), target: 3 }),
+      check: (s) => getBestDarkMoonLevel(s) >= 3
+    },
+    {
+      id: 'badger_customer',
+      name: 'Klient Borsuka',
+      icon: '🦡',
+      reward: 95,
+      description: 'Kup łącznie 3 towary w wędrownym kramie Borsuka-Alchemika.',
+      progress: (s) => ({ current: Math.min(3, (s.stats && s.stats.merchantPurchases) || 0), target: 3 }),
+      check: (s) => ((s.stats && s.stats.merchantPurchases) || 0) >= 3
+    },
+    {
+      id: 'daily_glory',
+      name: 'Dzień Chwały',
+      icon: '🗓️',
+      reward: 120,
+      description: 'Ukończ zwycięsko swoje pierwsze Wyzwanie Dnia.',
+      progress: (s) => ({ current: Math.min(1, Object.keys((s && s.completedDailies) || {}).length), target: 1 }),
+      check: (s) => Object.keys((s && s.completedDailies) || {}).length >= 1
+    }
+  ];
+
+  const ACHIEVEMENTS_BY_ID = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
+
+  /* ==========================================================================
+     11. FUNKCJE POMOCNICZE (EWOLUCJE, BILANS PYŁU, BESTIARIUSZ, ULTIMATES)
+  ========================================================================== */
+
+  function getFox(id) {
+    return FOXES_BY_ID[id] || FOXES[0];
+  }
+
+  function getStage(id) {
+    return STAGES_BY_ID[id] || STAGES[0];
+  }
+
+  function getSessionMode(id) {
+    return SESSION_MODES_BY_ID[id] || SESSION_MODES[1];
+  }
+
+  function getWeapon(id) {
+    return WEAPONS[id] || null;
+  }
+
+  function getPassive(id) {
+    return PASSIVES[id] || null;
+  }
+
+  function getEvolution(id) {
+    return EVOLUTIONS[id] || null;
+  }
+
+  function getEvolutionForWeapon(weaponId) {
+    const w = WEAPONS[weaponId];
+    return w && w.evolutionId ? EVOLUTIONS[w.evolutionId] || null : null;
+  }
+
+  function getEnemyOrBoss(id) {
+    return ENEMIES[id] || BOSSES[id] || null;
+  }
+
+  function getUltimate(foxId) {
+    return ULTIMATES[foxId] || ULTIMATES.star;
+  }
+
+  /**
+   * Zwraca listę obiektów ewolucji gotowych do zdobycia w bieżącej rundzie:
+   * broń na poziomie >= maxLevel (5) ORAZ sparowany relikt na poziomie >= 1,
+   * których jeszcze nie posiadamy.
+   */
+  function getAvailableEvolutions(weaponLevels, passiveLevels, ownedEvolutions) {
+    const owned = new Set(
+      Array.isArray(ownedEvolutions)
+        ? ownedEvolutions
+        : ownedEvolutions instanceof Set
+          ? Array.from(ownedEvolutions)
+          : Object.keys(ownedEvolutions || {}).filter((k) => ownedEvolutions[k])
+    );
+    const wMap = weaponLevels || {};
+    const pMap = passiveLevels || {};
+    const ready = [];
+    for (const evo of EVOLUTIONS_LIST) {
+      if (owned.has(evo.id)) continue;
+      const wDef = WEAPONS[evo.weaponId];
+      const reqLvl = wDef ? wDef.maxLevel : 5;
+      if ((Number(wMap[evo.weaponId]) || 0) >= reqLvl && (Number(pMap[evo.passiveId]) || 0) >= 1) {
+        ready.push(evo);
+      }
+    }
+    return ready;
+  }
+
+  /**
+   * Wylicza nagrodę Gwiezdnego Pyłu za ukończoną lub przegraną wyprawę.
+   */
+  function calculateRunStardust(runSummary, metaBonuses) {
+    const s = runSummary || {};
+    const stage = getStage(s.stageId);
+    const mode = getSessionMode(s.modeId);
+    const fox = getFox(s.foxId);
+    const durationSec = Math.max(0, Number(s.durationSec ?? s.timeSec ?? 0) || 0);
+    const kills = Math.max(0, Math.floor(Number(s.kills) || 0));
+    const victory = Boolean(s.victory);
+    const directCollected = Math.max(0, Math.floor(Number(s.stardustCollected) || 0));
+
+    let bossKills = Math.max(0, Math.floor(Number(s.bossKills) || 0));
+    if (!bossKills && s.killsByType && typeof s.killsByType === 'object') {
+      for (const [k, v] of Object.entries(s.killsByType)) {
+        if (BOSSES[k]) bossKills += Math.max(0, Math.floor(Number(v) || 0));
+      }
+    }
+
+    const timePart = Math.floor(durationSec / 60) * 2;
+    const killPart = Math.min(20, Math.floor(kills / 75));
+    const bossPart = bossKills * 6;
+    const victoryPart = victory ? 20 : 0;
+    const base = timePart + killPart + bossPart + victoryPart;
+
+    const metaMult = metaBonuses && typeof metaBonuses.stardustMult === 'number'
+      ? metaBonuses.stardustMult
+      : 1.0;
+    const foxMult = fox && fox.bonuses ? fox.bonuses.stardustMult : 1.0;
+    const extraMult = Math.max(0.1, Number(s.bonusStardustMult) || 1.0);
+    const darkMoonMult = typeof s.darkMoonMult === 'number' && Number.isFinite(s.darkMoonMult) && s.darkMoonMult > 0
+      ? s.darkMoonMult
+      : (Array.isArray(s.darkMoonIds) && s.darkMoonIds.length > 0
+        ? computeDarkMoonTotals(s.darkMoonIds).stardustMult
+        : 1.0);
+
+    // Addytywne składanie bonusów ekonomicznych zapobiega wykładniczej inflacji Pyłu
+    const perkBonus = Math.max(0, metaMult - 1) * 0.40 + Math.max(0, foxMult - 1) + Math.max(0, extraMult - 1) * 0.25;
+    const rewardMult = stage.stardustMult * mode.stardustMult * (1 + perkBonus) * darkMoonMult;
+    const directPart = Math.round(directCollected * (0.45 + (darkMoonMult - 1) * 0.30));
+    const total = Math.round(base * rewardMult) + directPart;
+
+    if (durationSec >= 20 || kills >= 5 || directCollected > 0) {
+      return Math.max(10, total);
+    }
+    return Math.max(0, total);
+  }
+
+  /* ==========================================================================
+     12. META-PROGRESJA I TRWAŁY ZAPIS (MetaStore)
+  ========================================================================== */
+
+  function clampVfxOpacity(v, fallback = 1.0) {
+    const num = Number(v);
+    if (!Number.isFinite(num)) return fallback;
+    return Math.round(Math.max(0.3, Math.min(1.0, num)) * 100) / 100;
+  }
+
+  function createDefaultState() {
+    const metaUpgrades = {};
+    for (const u of META_UPGRADES) {
+      metaUpgrades[u.id] = 0;
+    }
+    return {
+      version: 3,
+      stardust: 0,
+      unlockedFoxes: FOXES.filter((f) => f.unlockedByDefault).map((f) => f.id),
+      unlockedStages: STAGES.filter((s) => s.unlockedByDefault).map((s) => s.id),
+      clearedStages: [],
+      metaUpgrades,
+      unlockedAchievements: [],
+      claimedAchievements: [],
+      discoveredEvolutions: [],
+      bestiaryKills: {},
+      activeDarkMoonIds: [],
+      bestDarkMoonByStage: {},
+      completedDailies: {},
+      stats: {
+        totalRuns: 0,
+        totalVictories: 0,
+        totalKills: 0,
+        totalBossKills: 0,
+        totalTimeSec: 0,
+        bestSurvivalSec: 0,
+        bestLevel: 0,
+        bestScore: 0,
+        bestKillsInRun: 0,
+        totalStardustEarned: 0,
+        totalStardustSpent: 0,
+        shrinesCleared: 0,
+        merchantPurchases: 0,
+        pactsAccepted: 0,
+        ultimatesUsed: 0,
+        bestDarkMoonLevel: 0,
+        dailiesCompleted: 0
+      },
+      lastSelection: {
+        foxId: 'star',
+        stageId: 'meadow',
+        modeId: 'classic'
+      },
+      settings: {
+        sfxMuted: false,
+        musicMuted: false,
+        screenShake: true,
+        damageNumbers: true,
+        autoAim: true,
+        vfxOpacity: 1.0
+      }
+    };
+  }
+
+  function uniqueValidIds(list, validMap, defaults) {
+    const set = new Set(defaults || []);
+    if (Array.isArray(list)) {
+      for (const id of list) {
+        if (typeof id === 'string' && validMap[id]) {
+          set.add(id);
+        }
+      }
+    }
+    return Array.from(set);
+  }
+
+  function normalizeState(raw) {
+    const def = createDefaultState();
+    if (!raw || typeof raw !== 'object') return def;
+
+    const state = createDefaultState();
+    state.stardust = Math.max(0, Math.floor(Number(raw.stardust) || 0));
+    state.unlockedFoxes = uniqueValidIds(raw.unlockedFoxes, FOXES_BY_ID, def.unlockedFoxes);
+    state.unlockedStages = uniqueValidIds(raw.unlockedStages, STAGES_BY_ID, def.unlockedStages);
+    state.clearedStages = uniqueValidIds(raw.clearedStages, STAGES_BY_ID, []);
+
+    if (raw.metaUpgrades && typeof raw.metaUpgrades === 'object') {
+      for (const u of META_UPGRADES) {
+        const lvl = Math.floor(Number(raw.metaUpgrades[u.id]) || 0);
+        state.metaUpgrades[u.id] = Math.max(0, Math.min(u.maxLevel, lvl));
+      }
+    }
+
+    state.unlockedAchievements = uniqueValidIds(raw.unlockedAchievements, ACHIEVEMENTS_BY_ID, []);
+    state.claimedAchievements = uniqueValidIds(raw.claimedAchievements, ACHIEVEMENTS_BY_ID, [])
+      .filter((id) => state.unlockedAchievements.includes(id));
+    state.discoveredEvolutions = uniqueValidIds(raw.discoveredEvolutions, EVOLUTIONS, []);
+
+    if (raw.bestiaryKills && typeof raw.bestiaryKills === 'object') {
+      for (const [id, count] of Object.entries(raw.bestiaryKills)) {
+        if (ENEMIES[id] || BOSSES[id]) {
+          const n = Math.max(0, Math.floor(Number(count) || 0));
+          if (n > 0) state.bestiaryKills[id] = n;
+        }
+      }
+    }
+
+    // Mroczny Księżyc i Wyzwania Dnia (bezpieczna migracja z zapisu v2)
+    state.activeDarkMoonIds = uniqueValidIds(raw.activeDarkMoonIds, DARK_MOON_MODS_BY_ID, []);
+
+    let maxStageDarkMoon = 0;
+    if (raw.bestDarkMoonByStage && typeof raw.bestDarkMoonByStage === 'object') {
+      for (const [stageId, rawLvl] of Object.entries(raw.bestDarkMoonByStage)) {
+        if (STAGES_BY_ID[stageId]) {
+          const lvl = Math.max(0, Math.min(DARK_MOON_MODS.length, Math.floor(Number(rawLvl) || 0)));
+          if (lvl > 0) {
+            state.bestDarkMoonByStage[stageId] = lvl;
+            if (lvl > maxStageDarkMoon) maxStageDarkMoon = lvl;
+          }
+        }
+      }
+    }
+
+    if (raw.completedDailies && typeof raw.completedDailies === 'object') {
+      for (const [dateKey, done] of Object.entries(raw.completedDailies)) {
+        if (DATE_KEY_RE.test(dateKey) && Boolean(done)) {
+          state.completedDailies[dateKey] = true;
+        }
+      }
+    }
+
+    if (raw.stats && typeof raw.stats === 'object') {
+      for (const key of Object.keys(def.stats)) {
+        const val = Number(raw.stats[key]);
+        state.stats[key] = Number.isFinite(val) && val >= 0 ? val : 0;
+      }
+    }
+    state.stats.bestDarkMoonLevel = Math.max(state.stats.bestDarkMoonLevel, maxStageDarkMoon);
+    state.stats.dailiesCompleted = Math.max(state.stats.dailiesCompleted, Object.keys(state.completedDailies).length);
+
+    if (raw.lastSelection && typeof raw.lastSelection === 'object') {
+      if (state.unlockedFoxes.includes(raw.lastSelection.foxId)) {
+        state.lastSelection.foxId = raw.lastSelection.foxId;
+      }
+      if (state.unlockedStages.includes(raw.lastSelection.stageId)) {
+        state.lastSelection.stageId = raw.lastSelection.stageId;
+      }
+      if (SESSION_MODES_BY_ID[raw.lastSelection.modeId]) {
+        state.lastSelection.modeId = raw.lastSelection.modeId;
+      }
+    }
+
+    if (raw.settings && typeof raw.settings === 'object') {
+      for (const key of Object.keys(def.settings)) {
+        if (key === 'vfxOpacity') {
+          if (raw.settings.vfxOpacity !== undefined) {
+            state.settings.vfxOpacity = clampVfxOpacity(raw.settings.vfxOpacity, 1.0);
+          }
+        } else if (typeof raw.settings[key] === 'boolean') {
+          state.settings[key] = raw.settings[key];
+        }
+      }
+    }
+
+    return state;
+  }
+
+  function getSafeLocalStorage(customStorage) {
+    if (customStorage) return customStorage;
+    try {
+      if (typeof global !== 'undefined' && global.localStorage) {
+        const probe = '__lisek_probe__';
+        global.localStorage.setItem(probe, '1');
+        global.localStorage.removeItem(probe);
+        return global.localStorage;
+      }
+    } catch (_) {
+      // Brak dostępu do localStorage (np. tryb prywatny, file:// z restrykcjami lub Node)
+    }
+    return null;
+  }
+
+  function createMetaStore(customStorage) {
+    const storage = getSafeLocalStorage(customStorage);
+    let memoryBackup = null;
+    let state = loadInitial();
+
+    function loadInitial() {
+      try {
+        if (storage) {
+          const rawStr = storage.getItem(STORAGE_KEY);
+          if (rawStr) {
+            return normalizeState(JSON.parse(rawStr));
+          }
+        }
+      } catch (_) {
+        // Uszkodzony JSON lub błąd odczytu — startujemy od czystego stanu
+      }
+      return createDefaultState();
+    }
+
+    function save() {
+      const serialized = JSON.stringify(state);
+      memoryBackup = serialized;
+      if (!storage) return false;
+      try {
+        storage.setItem(STORAGE_KEY, serialized);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function getState() {
+      return state;
+    }
+
+    function getMetaBonuses() {
+      const u = state.metaUpgrades;
+      return {
+        dmgMult: +(1 + (u.might || 0) * 0.08).toFixed(4),
+        maxHpBonus: (u.vitality || 0) * 16,
+        speedMult: +(1 + (u.agility || 0) * 0.05).toFixed(4),
+        xpMult: +(1 + (u.wisdom || 0) * 0.10).toFixed(4),
+        cooldownMult: +(1 - (u.haste || 0) * 0.05).toFixed(4),
+        areaMult: +(1 + (u.reach || 0) * 0.08).toFixed(4),
+        critChanceBonus: +((u.luck || 0) * 0.05).toFixed(4),
+        stardustMult: +(1 + (u.greed || 0) * 0.18).toFixed(4),
+        rerolls: u.fate || 0,
+        banishes: u.fate || 0,
+        revives: u.phoenix || 0
+      };
+    }
+
+    function getUpgradeCost(id) {
+      const def = META_UPGRADES_BY_ID[id];
+      if (!def) return null;
+      const lvl = state.metaUpgrades[id] || 0;
+      if (lvl >= def.maxLevel) return null;
+      return def.costs[lvl];
+    }
+
+    function checkAchievements() {
+      const newlyUnlocked = [];
+      for (const ach of ACHIEVEMENTS) {
+        if (state.unlockedAchievements.includes(ach.id)) continue;
+        if (ach.check(state)) {
+          state.unlockedAchievements.push(ach.id);
+          newlyUnlocked.push(ach.id);
+        }
+      }
+      if (newlyUnlocked.length > 0) {
+        save();
+      }
+      return newlyUnlocked;
+    }
+
+    function buyMetaUpgrade(id) {
+      const def = META_UPGRADES_BY_ID[id];
+      if (!def) return { ok: false, reason: 'unknown_upgrade' };
+      const lvl = state.metaUpgrades[id] || 0;
+      if (lvl >= def.maxLevel) return { ok: false, reason: 'max_level' };
+      const cost = def.costs[lvl];
+      if (state.stardust < cost) {
+        return { ok: false, reason: 'insufficient_stardust', required: cost, have: state.stardust };
+      }
+      state.stardust -= cost;
+      state.metaUpgrades[id] = lvl + 1;
+      state.stats.totalStardustSpent += cost;
+      const newlyUnlockedAchievements = checkAchievements();
+      save();
+      return {
+        ok: true,
+        id,
+        level: state.metaUpgrades[id],
+        cost,
+        stardust: state.stardust,
+        newlyUnlockedAchievements
+      };
+    }
+
+    function refundAllMetaUpgrades() {
+      let refunded = 0;
+      for (const def of META_UPGRADES) {
+        const lvl = state.metaUpgrades[def.id] || 0;
+        for (let i = 0; i < lvl; i++) {
+          refunded += def.costs[i] || 0;
+        }
+        state.metaUpgrades[def.id] = 0;
+      }
+      if (refunded === 0) {
+        return { ok: true, refunded: 0, stardust: state.stardust };
+      }
+      state.stardust += refunded;
+      state.stats.totalStardustSpent = Math.max(0, state.stats.totalStardustSpent - refunded);
+      save();
+      return { ok: true, refunded, stardust: state.stardust };
+    }
+
+    function unlockFox(foxId) {
+      const fox = FOXES_BY_ID[foxId];
+      if (!fox) return { ok: false, reason: 'unknown_fox' };
+      if (state.unlockedFoxes.includes(foxId)) {
+        return { ok: false, reason: 'already_unlocked' };
+      }
+      if (state.stardust < fox.cost) {
+        return { ok: false, reason: 'insufficient_stardust', required: fox.cost, have: state.stardust };
+      }
+      state.stardust -= fox.cost;
+      state.unlockedFoxes.push(foxId);
+      state.stats.totalStardustSpent += fox.cost;
+      const newlyUnlockedAchievements = checkAchievements();
+      save();
+      return {
+        ok: true,
+        foxId,
+        cost: fox.cost,
+        stardust: state.stardust,
+        newlyUnlockedAchievements
+      };
+    }
+
+    function unlockStage(stageId) {
+      const stage = STAGES_BY_ID[stageId];
+      if (!stage) return { ok: false, reason: 'unknown_stage' };
+      if (state.unlockedStages.includes(stageId)) {
+        return { ok: false, reason: 'already_unlocked' };
+      }
+      if (state.stardust < stage.unlockCost) {
+        return { ok: false, reason: 'insufficient_stardust', required: stage.unlockCost, have: state.stardust };
+      }
+      state.stardust -= stage.unlockCost;
+      state.unlockedStages.push(stageId);
+      state.stats.totalStardustSpent += stage.unlockCost;
+      save();
+      return {
+        ok: true,
+        stageId,
+        cost: stage.unlockCost,
+        stardust: state.stardust
+      };
+    }
+
+    function claimAchievement(achId) {
+      const ach = ACHIEVEMENTS_BY_ID[achId];
+      if (!ach) return { ok: false, reason: 'unknown_achievement' };
+      if (!state.unlockedAchievements.includes(achId)) {
+        return { ok: false, reason: 'not_unlocked' };
+      }
+      if (state.claimedAchievements.includes(achId)) {
+        return { ok: false, reason: 'already_claimed' };
+      }
+      state.claimedAchievements.push(achId);
+      state.stardust += ach.reward;
+      state.stats.totalStardustEarned += ach.reward;
+      const newlyUnlockedAchievements = checkAchievements();
+      save();
+      return {
+        ok: true,
+        achId,
+        reward: ach.reward,
+        stardust: state.stardust,
+        newlyUnlockedAchievements
+      };
+    }
+
+    function getUnclaimedAchievements() {
+      return state.unlockedAchievements
+        .filter((id) => !state.claimedAchievements.includes(id))
+        .map((id) => ACHIEVEMENTS_BY_ID[id])
+        .filter(Boolean);
+    }
+
+    function claimAllAchievements() {
+      const claimedIds = [];
+      let totalReward = 0;
+      let guard = 0;
+      while (guard < ACHIEVEMENTS.length + 2) {
+        guard++;
+        const pending = state.unlockedAchievements.filter((id) => !state.claimedAchievements.includes(id));
+        if (pending.length === 0) break;
+        for (const id of pending) {
+          const ach = ACHIEVEMENTS_BY_ID[id];
+          if (!ach) continue;
+          state.claimedAchievements.push(id);
+          state.stardust += ach.reward;
+          state.stats.totalStardustEarned += ach.reward;
+          claimedIds.push(id);
+          totalReward += ach.reward;
+        }
+        checkAchievements();
+      }
+      if (claimedIds.length > 0) save();
+      return {
+        ok: true,
+        claimedIds,
+        totalReward,
+        stardust: state.stardust
+      };
+    }
+
+    function recordRunEnd(runSummary) {
+      const s = runSummary || {};
+      const stageId = STAGES_BY_ID[s.stageId] ? s.stageId : state.lastSelection.stageId;
+      const foxId = FOXES_BY_ID[s.foxId] ? s.foxId : state.lastSelection.foxId;
+      const modeId = SESSION_MODES_BY_ID[s.modeId] ? s.modeId : state.lastSelection.modeId;
+      const victory = Boolean(s.victory);
+      const durationSec = Math.max(0, Number(s.durationSec ?? s.timeSec ?? 0) || 0);
+      const level = Math.max(1, Math.floor(Number(s.level) || 1));
+      const score = Math.max(0, Math.floor(Number(s.score) || 0));
+      const shrinesCleared = Math.max(0, Math.floor(Number(s.shrinesCleared) || 0));
+      const merchantPurchases = Math.max(0, Math.floor(Number(s.merchantPurchases) || 0));
+      const pactsAccepted = Math.max(0, Math.floor(Number(s.pactsAccepted) || 0));
+      const ultimatesUsed = Math.max(0, Math.floor(Number(s.ultimatesUsed) || 0));
+
+      const runDarkMoonIds = Array.isArray(s.darkMoonIds)
+        ? uniqueValidIds(s.darkMoonIds, DARK_MOON_MODS_BY_ID, [])
+        : [];
+      const darkMoonLevel = Math.max(
+        runDarkMoonIds.length,
+        Math.min(DARK_MOON_MODS.length, Math.max(0, Math.floor(Number(s.darkMoonLevel) || 0)))
+      );
+      const dailyDateKey = typeof s.dailyDateKey === 'string' && DATE_KEY_RE.test(s.dailyDateKey.trim())
+        ? s.dailyDateKey.trim()
+        : null;
+
+      // Bestiariusz + zliczanie pokonanych wrogów i bossów
+      let killsFromMap = 0;
+      let bossKillsInRun = 0;
+      if (s.killsByType && typeof s.killsByType === 'object') {
+        for (const [id, rawCount] of Object.entries(s.killsByType)) {
+          const count = Math.max(0, Math.floor(Number(rawCount) || 0));
+          if (count <= 0) continue;
+          if (ENEMIES[id] || BOSSES[id]) {
+            state.bestiaryKills[id] = (state.bestiaryKills[id] || 0) + count;
+            killsFromMap += count;
+            if (BOSSES[id]) bossKillsInRun += count;
+          }
+        }
+      }
+      const kills = Math.max(killsFromMap, Math.floor(Number(s.kills) || 0));
+      if (typeof s.bossKills === 'number' && s.bossKills > bossKillsInRun) {
+        bossKillsInRun = Math.floor(s.bossKills);
+      }
+
+      // Nowo odkryte ewolucje
+      const newlyDiscoveredEvolutions = [];
+      if (Array.isArray(s.evolutions)) {
+        for (const evoId of s.evolutions) {
+          if (EVOLUTIONS[evoId] && !state.discoveredEvolutions.includes(evoId)) {
+            state.discoveredEvolutions.push(evoId);
+            newlyDiscoveredEvolutions.push(evoId);
+          }
+        }
+      }
+
+      // Gwiezdny Pył
+      const bonuses = getMetaBonuses();
+      const stardustEarned = typeof s.stardustEarned === 'number' && Number.isFinite(s.stardustEarned)
+        ? Math.max(0, Math.floor(s.stardustEarned))
+        : calculateRunStardust({ ...s, stageId, foxId, modeId, durationSec, kills, bossKills: bossKillsInRun, darkMoonIds: runDarkMoonIds }, bonuses);
+
+      state.stardust += stardustEarned;
+
+      // Statystyki ogólne
+      state.stats.totalRuns += 1;
+      if (victory) state.stats.totalVictories += 1;
+      state.stats.totalKills += kills;
+      state.stats.totalBossKills += bossKillsInRun;
+      state.stats.totalTimeSec += durationSec;
+      state.stats.bestSurvivalSec = Math.max(state.stats.bestSurvivalSec, durationSec);
+      state.stats.bestLevel = Math.max(state.stats.bestLevel, level);
+      state.stats.bestScore = Math.max(state.stats.bestScore, score);
+      state.stats.bestKillsInRun = Math.max(state.stats.bestKillsInRun, kills);
+      state.stats.totalStardustEarned += stardustEarned;
+      state.stats.shrinesCleared += shrinesCleared;
+      state.stats.merchantPurchases += merchantPurchases;
+      state.stats.pactsAccepted += pactsAccepted;
+      state.stats.ultimatesUsed += ultimatesUsed;
+
+      // Zapamiętaj ostatni wybór (jeśli nie była to wymuszona próba Wyzwania Dnia z nieodblokowanym Liskiem/etapem)
+      if (!dailyDateKey) {
+        if (state.unlockedFoxes.includes(foxId)) state.lastSelection.foxId = foxId;
+        if (state.unlockedStages.includes(stageId)) state.lastSelection.stageId = stageId;
+        state.lastSelection.modeId = modeId;
+      }
+
+      // Zwycięstwo: odblokowanie etapu, rekord Mrocznego Księżyca, bonus Wyzwania Dnia
+      let newlyUnlockedStageId = null;
+      let dailyBonusStardust = 0;
+      let dailyFirstCompletion = false;
+
+      if (victory && STAGES_BY_ID[stageId]) {
+        if (!state.clearedStages.includes(stageId)) {
+          state.clearedStages.push(stageId);
+        }
+        const nextId = STAGES_BY_ID[stageId].nextStageId;
+        if (nextId && STAGES_BY_ID[nextId] && !state.unlockedStages.includes(nextId)) {
+          state.unlockedStages.push(nextId);
+          newlyUnlockedStageId = nextId;
+        }
+        if (darkMoonLevel > 0) {
+          const prevBest = state.bestDarkMoonByStage[stageId] || 0;
+          if (darkMoonLevel > prevBest) {
+            state.bestDarkMoonByStage[stageId] = darkMoonLevel;
+          }
+          state.stats.bestDarkMoonLevel = Math.max(state.stats.bestDarkMoonLevel || 0, darkMoonLevel);
+        }
+      }
+
+      if (victory && dailyDateKey && !state.completedDailies[dailyDateKey]) {
+        state.completedDailies[dailyDateKey] = true;
+        dailyFirstCompletion = true;
+        dailyBonusStardust = DAILY_REWARD_STARDUST;
+        state.stardust += dailyBonusStardust;
+        state.stats.totalStardustEarned += dailyBonusStardust;
+        state.stats.dailiesCompleted = Object.keys(state.completedDailies).length;
+      }
+
+      const newlyUnlockedAchievements = checkAchievements();
+      save();
+
+      return {
+        stardustEarned,
+        dailyBonusStardust,
+        dailyFirstCompletion,
+        totalStardust: state.stardust,
+        darkMoonLevel,
+        bestDarkMoonForStage: state.bestDarkMoonByStage[stageId] || 0,
+        newlyUnlockedStageId,
+        newlyUnlockedAchievements,
+        newlyUnlockedAchievementDefs: newlyUnlockedAchievements.map((id) => ACHIEVEMENTS_BY_ID[id]),
+        newlyDiscoveredEvolutions,
+        unclaimedCount: getUnclaimedAchievements().length
+      };
+    }
+
+    function updateSettings(patch) {
+      if (patch && typeof patch === 'object') {
+        for (const [k, v] of Object.entries(patch)) {
+          if (k === 'vfxOpacity') {
+            if (Number.isFinite(Number(v))) {
+              state.settings.vfxOpacity = clampVfxOpacity(v, state.settings.vfxOpacity);
+            }
+          } else if (k in state.settings && typeof v === 'boolean') {
+            state.settings[k] = v;
+          }
+        }
+        save();
+      }
+      return { ...state.settings };
+    }
+
+    function setVfxOpacity(v) {
+      state.settings.vfxOpacity = clampVfxOpacity(v, state.settings.vfxOpacity);
+      save();
+      return state.settings.vfxOpacity;
+    }
+
+    function toggleDarkMoonMod(modId) {
+      if (!DARK_MOON_MODS_BY_ID[modId]) {
+        return {
+          ok: false,
+          reason: 'unknown_mod',
+          activeDarkMoonIds: state.activeDarkMoonIds.slice(),
+          totals: computeDarkMoonTotals(state.activeDarkMoonIds)
+        };
+      }
+      const idx = state.activeDarkMoonIds.indexOf(modId);
+      let active = false;
+      if (idx >= 0) {
+        state.activeDarkMoonIds.splice(idx, 1);
+        active = false;
+      } else {
+        state.activeDarkMoonIds.push(modId);
+        active = true;
+      }
+      save();
+      return {
+        ok: true,
+        modId,
+        active,
+        activeDarkMoonIds: state.activeDarkMoonIds.slice(),
+        totals: computeDarkMoonTotals(state.activeDarkMoonIds)
+      };
+    }
+
+    function setDarkMoonMods(ids) {
+      const arr = ids instanceof Set ? Array.from(ids) : ids;
+      state.activeDarkMoonIds = uniqueValidIds(arr, DARK_MOON_MODS_BY_ID, []);
+      save();
+      return {
+        ok: true,
+        activeDarkMoonIds: state.activeDarkMoonIds.slice(),
+        totals: computeDarkMoonTotals(state.activeDarkMoonIds)
+      };
+    }
+
+    function isDailyCompleted(dateKey) {
+      const key = dateKey ? formatDateKey(dateKey) : formatDateKey(new Date());
+      return Boolean(state.completedDailies && state.completedDailies[key]);
+    }
+
+    function exportSaveJson() {
+      return JSON.stringify(
+        {
+          app: 'lisek_kroniki_gwiazd',
+          formatVersion: 3,
+          exportedAt: new Date().toISOString(),
+          state: normalizeState(state)
+        },
+        null,
+        2
+      );
+    }
+
+    function importSaveJson(jsonStr) {
+      if (typeof jsonStr !== 'string' || !jsonStr.trim()) {
+        return { ok: false, error: 'Puste dane zapisu.' };
+      }
+      if (jsonStr.length > 512000) {
+        return { ok: false, error: 'Plik zapisu jest zbyt duży.' };
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(jsonStr);
+      } catch (_) {
+        return { ok: false, error: 'Nieprawidłowy format JSON.' };
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return { ok: false, error: 'Zapis musi być poprawnym obiektem JSON.' };
+      }
+      if (parsed.app !== undefined && parsed.app !== 'lisek_kroniki_gwiazd') {
+        return { ok: false, error: 'Ten plik zapisu nie należy do gry Lisek na Zaczarowanej Polanie.' };
+      }
+
+      const hasWrapper = parsed.state !== undefined;
+      const candidate = hasWrapper ? parsed.state : parsed;
+      if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+        return { ok: false, error: 'Brak poprawnego obiektu stanu zapisu.' };
+      }
+
+      const knownKeys = [
+        'stardust',
+        'unlockedFoxes',
+        'unlockedStages',
+        'clearedStages',
+        'metaUpgrades',
+        'unlockedAchievements',
+        'bestiaryKills',
+        'stats',
+        'settings',
+        'activeDarkMoonIds',
+        'completedDailies',
+        'version'
+      ];
+      const hasAnyKnownKey = knownKeys.some((k) => Object.prototype.hasOwnProperty.call(candidate, k));
+      if (!hasAnyKnownKey) {
+        return { ok: false, error: 'Brak rozpoznawalnych pól zapisu gry.' };
+      }
+
+      if (candidate.stardust !== undefined && (!Number.isFinite(Number(candidate.stardust)) || Number(candidate.stardust) < 0)) {
+        return { ok: false, error: 'Nieprawidłowa wartość Gwiezdnego Pyłu w zapisie.' };
+      }
+      if (candidate.stats !== undefined && (typeof candidate.stats !== 'object' || candidate.stats === null || Array.isArray(candidate.stats))) {
+        return { ok: false, error: 'Nieprawidłowa struktura statystyk w zapisie.' };
+      }
+      if (candidate.metaUpgrades !== undefined && (typeof candidate.metaUpgrades !== 'object' || candidate.metaUpgrades === null || Array.isArray(candidate.metaUpgrades))) {
+        return { ok: false, error: 'Nieprawidłowa struktura ulepszeń Kapliczki w zapisie.' };
+      }
+      if (candidate.settings !== undefined && (typeof candidate.settings !== 'object' || candidate.settings === null || Array.isArray(candidate.settings))) {
+        return { ok: false, error: 'Nieprawidłowa struktura ustawień w zapisie.' };
+      }
+      if (candidate.unlockedFoxes !== undefined && !Array.isArray(candidate.unlockedFoxes)) {
+        return { ok: false, error: 'Nieprawidłowa lista odblokowanych Lisków.' };
+      }
+      if (candidate.unlockedStages !== undefined && !Array.isArray(candidate.unlockedStages)) {
+        return { ok: false, error: 'Nieprawidłowa lista odblokowanych etapów.' };
+      }
+
+      state = normalizeState(candidate);
+      checkAchievements();
+      save();
+      return { ok: true, error: null, state };
+    }
+
+    function updateSelection(patch) {
+      if (patch && typeof patch === 'object') {
+        if (patch.foxId && state.unlockedFoxes.includes(patch.foxId)) {
+          state.lastSelection.foxId = patch.foxId;
+        }
+        if (patch.stageId && state.unlockedStages.includes(patch.stageId)) {
+          state.lastSelection.stageId = patch.stageId;
+        }
+        if (patch.modeId && SESSION_MODES_BY_ID[patch.modeId]) {
+          state.lastSelection.modeId = patch.modeId;
+        }
+        save();
+      }
+      return { ...state.lastSelection };
+    }
+
+    function resetAll() {
+      state = createDefaultState();
+      if (storage) {
+        try {
+          storage.removeItem(STORAGE_KEY);
+        } catch (_) {}
+      }
+      save();
+      return state;
+    }
+
+    function getAchievementProgress(achId) {
+      const ach = ACHIEVEMENTS_BY_ID[achId];
+      if (!ach) return null;
+      const p = ach.progress(state);
+      return {
+        id: ach.id,
+        current: p.current,
+        target: p.target,
+        unlocked: state.unlockedAchievements.includes(ach.id),
+        claimed: state.claimedAchievements.includes(ach.id)
+      };
+    }
+
+    function getMemorySnapshot() {
+      return memoryBackup;
+    }
+
+    return {
+      STORAGE_KEY,
+      getState,
+      save,
+      getMetaBonuses,
+      getUpgradeCost,
+      buyMetaUpgrade,
+      refundAllMetaUpgrades,
+      unlockFox,
+      unlockStage,
+      claimAchievement,
+      claimAllAchievements,
+      getUnclaimedAchievements,
+      checkAchievements,
+      getAchievementProgress,
+      recordRunEnd,
+      updateSettings,
+      setVfxOpacity,
+      toggleDarkMoonMod,
+      setDarkMoonMods,
+      isDailyCompleted,
+      exportSaveJson,
+      importSaveJson,
+      updateSelection,
+      resetAll,
+      getMemorySnapshot
+    };
+  }
+
+  const MetaStore = createMetaStore();
+
+  /* ==========================================================================
+     EKSPORT DO window.LisekData (+ CommonJS dla testów Node)
+  ========================================================================== */
+
+  const LisekData = {
+    STORAGE_KEY,
+    ASSET_PATHS,
+    FOXES,
+    FOXES_BY_ID,
+    STAGES,
+    STAGES_BY_ID,
+    SESSION_MODES,
+    SESSION_MODES_BY_ID,
+    WEAPONS,
+    WEAPONS_LIST,
+    PASSIVES,
+    PASSIVES_LIST,
+    EVOLUTIONS,
+    EVOLUTIONS_LIST,
+    ENEMIES,
+    ENEMIES_LIST,
+    BOSSES,
+    BOSSES_LIST,
+    META_UPGRADES,
+    META_UPGRADES_BY_ID,
+    ULTIMATES,
+    ULTIMATES_LIST,
+    DARK_MOON_MODS,
+    DARK_MOON_MODS_BY_ID,
+    computeDarkMoonTotals,
+    MERCHANT_ITEMS,
+    MERCHANT_ITEMS_BY_ID,
+    rollMerchantItems,
+    PACT_OFFERS,
+    PACT_OFFERS_BY_ID,
+    rollPactOffers,
+    DAILY_REWARD_STARDUST,
+    DAILY_SPECIAL_RULES,
+    DAILY_SPECIAL_RULES_BY_ID,
+    formatDateKey,
+    getDailyChallenge,
+    ACHIEVEMENTS,
+    ACHIEVEMENTS_BY_ID,
+    MetaStore,
+    createMetaStore,
+    getFox,
+    getStage,
+    getSessionMode,
+    getWeapon,
+    getPassive,
+    getEvolution,
+    getEvolutionForWeapon,
+    getAvailableEvolutions,
+    getEnemyOrBoss,
+    getUltimate,
+    calculateRunStardust
+  };
+
+  if (global) {
+    global.LisekData = LisekData;
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = LisekData;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

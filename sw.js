@@ -1,0 +1,122 @@
+/* Lisek i Zaczarowana Polana — Kroniki | PWA Service Worker */
+/* Aby wysłać aktualizację graczom, podbij APP_VERSION poniżej (np. '1.2.1') i wgraj pliki na serwer! */
+const APP_VERSION = '1.2.0';
+const CACHE_NAME = 'lisek-kroniki-v' + APP_VERSION;
+
+const PRECACHE_URLS = [
+  "./",
+  "./index.html",
+  "./manifest.webmanifest",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
+  "./icons/icon-maskable-512.png",
+  "./icons/apple-touch-icon.png",
+  "./lisek_data.js",
+  "./lisek_audio.js",
+  "./lisek_vfx.js",
+  "./lisek_game.js",
+  "./assets/bg_autumn.jpg",
+  "./assets/bg_crystal.jpg",
+  "./assets/bg_frost.jpg",
+  "./assets/bg_meadow.jpg",
+  "./assets/boss_aurora_queen.png",
+  "./assets/boss_autumn_ent.png",
+  "./assets/boss_crystal_dragon.png",
+  "./assets/boss_moon_owl.png",
+  "./assets/boss_mushroom_king.png",
+  "./assets/enemy_acorn.png",
+  "./assets/enemy_bat.png",
+  "./assets/enemy_golem.png",
+  "./assets/enemy_hedgehog.png",
+  "./assets/enemy_lantern.png",
+  "./assets/enemy_moth.png",
+  "./assets/enemy_mushroom.png",
+  "./assets/enemy_pinecone.png",
+  "./assets/enemy_scarab.png",
+  "./assets/enemy_slime.png",
+  "./assets/enemy_spider.png",
+  "./assets/hero_autumn.png",
+  "./assets/hero_flame.png",
+  "./assets/hero_frost.png",
+  "./assets/hero_moon.png",
+  "./assets/hero_royal.png",
+  "./assets/hero_star.png",
+  "./assets/keyart.jpg",
+  "./assets/npc_badger_merchant.png",
+  "./assets/prop_autumn_mushrooms.png",
+  "./assets/prop_autumn_shrine.png",
+  "./assets/prop_autumn_stump.png",
+  "./assets/prop_autumn_tree.png",
+  "./assets/prop_chest.png",
+  "./assets/prop_crystal_cluster.png",
+  "./assets/prop_crystal_mushrooms.png",
+  "./assets/prop_crystal_pool.png",
+  "./assets/prop_crystal_stalagmite.png",
+  "./assets/prop_fern.png",
+  "./assets/prop_frost_crystal.png",
+  "./assets/prop_frost_lantern.png",
+  "./assets/prop_frost_pine.png",
+  "./assets/prop_frost_pond.png",
+  "./assets/prop_lantern_stump.png",
+  "./assets/prop_mushrooms.png",
+  "./assets/prop_pact_altar.png",
+  "./assets/prop_pond.png",
+  "./assets/prop_runestone.png",
+  "./assets/prop_tree.png"
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((k) => k.startsWith('lisek-kroniki-v') && k !== CACHE_NAME)
+          .map((k) => caches.delete(k))
+      )
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Navigation requests: serve cached index.html offline reliably
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      caches.match('./index.html').then((cached) =>
+        cached || fetch(req).catch(() => caches.match('./'))
+      )
+    );
+    return;
+  }
+
+  // Cache-first for all versioned game code & assets
+  event.respondWith(
+    caches.match(req, { ignoreSearch: true }).then((cached) => {
+      if (cached) return cached;
+      return fetch(req).then((resp) => {
+        if (resp && resp.status === 200 && resp.type === 'basic') {
+          const copy = resp.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return resp;
+      });
+    })
+  );
+});

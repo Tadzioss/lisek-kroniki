@@ -1,0 +1,6081 @@
+/**
+ * Lisek na Zaczarowanej Polanie — Kroniki Gwiazd
+ * Główny silnik rozgrywki roguelike 60 FPS (window.LisekGame).
+ * Czysty ES6 JS, ZERO zewnętrznych zależności.
+ * Współpracuje 1:1 z window.LisekData, window.LisekVFX, window.LisekAudio oraz lisek_polana.html.
+ */
+(function (global) {
+  'use strict';
+
+  const TAU = Math.PI * 2;
+  const CHUNK_SIZE = 440;
+  const MAX_WEAPONS = 6;
+  const MAX_PASSIVES = 6;
+  const MAX_ENEMIES = 165;
+  const MAX_PICKUPS = 320;
+  const MAX_PARTICLES = 260;
+  const MAX_FLOAT_TEXTS = 90;
+
+  /* ==========================================================================
+     NARZĘDZIA MATEMATYCZNE I DETERMINISTYCZNY HASH ŚWIATA
+  ========================================================================== */
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function randRange(a, b) {
+    return a + Math.random() * (b - a);
+  }
+
+  function randInt(a, b) {
+    return Math.floor(randRange(a, b + 1));
+  }
+
+  function distSq(x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    return dx * dx + dy * dy;
+  }
+
+  function hash2(ix, iy) {
+    let h = (ix * 374761393 + iy * 668265263) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+
+  function fitSpriteSize(img, targetMax) {
+    if (img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
+      const ratio = img.naturalWidth / img.naturalHeight;
+      if (ratio >= 1) {
+        return { w: targetMax, h: targetMax / ratio };
+      }
+      return { w: targetMax * ratio, h: targetMax };
+    }
+    return { w: targetMax, h: targetMax };
+  }
+
+  function getData() {
+    return global.LisekData || (typeof window !== 'undefined' ? window.LisekData : null);
+  }
+
+  function getVFX() {
+    return global.LisekVFX || (typeof window !== 'undefined' ? window.LisekVFX : null);
+  }
+
+  function getAudio() {
+    return global.LisekAudio || (typeof window !== 'undefined' ? window.LisekAudio : null);
+  }
+
+  function safeAudio(fnName, ...args) {
+    const audio = getAudio();
+    if (audio && typeof audio[fnName] === 'function') {
+      try {
+        audio[fnName](...args);
+      } catch (_) {}
+    }
+  }
+
+  function nowSec() {
+    if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
+      return performance.now() / 1000;
+    }
+    return Date.now() / 1000;
+  }
+
+  /* ==========================================================================
+     KLASA SILNIKA ROZGRYWKI
+  ========================================================================== */
+
+  const COVER_PROP_RADII = {
+    tree: 32,
+    runestone: 28,
+    autumn_tree: 33,
+    autumn_shrine: 28,
+    crystal_cluster: 31,
+    crystal_stalagmite: 27,
+    frost_pine: 30,
+    frost_crystal: 29
+  };
+
+  const GROUND_PROP_TYPES = new Set(['pond', 'crystal_pool', 'frost_pond']);
+
+  const MERCHANT_GREETINGS = [
+    '„Hej, Lisku! Świeże eliksiry z porannej rosy — w sam raz przed kolejną falą!”',
+    '„Zajrzyj do mego plecaka! Za garść Gwiezdnego Pyłu podratuję zdrowie i moc!”',
+    '„Borsuk-Alchemik do usług! Mam rzadkie zwoje, magnesy i nawet Przeklętą Fiolkę…”'
+  ];
+
+  class LisekGameEngine {
+    constructor() {
+      this.canvas = null;
+      this.ctx = null;
+      this.callbacks = {};
+      this.viewW = 1280;
+      this.viewH = 720;
+      this.dpr = 1;
+
+      this.headless = false;
+      this.customMetaStore = null;
+      this.botInput = { moveX: 0, moveY: 0, wantDash: false, wantUlt: false };
+
+      this.assets = {};
+      this.assetsLoaded = 0;
+      this.assetsTotal = 0;
+
+      // Stan pętli i wejścia
+      this.rafId = null;
+      this.lastFrameTime = 0;
+      this.time = 0;
+      this.initialized = false;
+      this.keys = Object.create(null);
+
+      // Stan Gamepad API (wykrywanie zbocza narastającego przycisków)
+      this._gpPrev = { dash: false, ult: false, pause: false };
+      this._gpAxis = { x: 0, y: 0 };
+
+      // Wirtualny joystick (mysz/dotyk)
+      this.pointer = {
+        active: false,
+        id: null,
+        originX: 0,
+        originY: 0,
+        curX: 0,
+        curY: 0,
+        dx: 0,
+        dy: 0
+      };
+
+      // Cache chunków rekwizytów polany
+      this.chunkCache = new Map();
+      this.chunkBiome = 'meadow';
+
+      // Stan rundy
+      this.modeState = 'hub'; // 'hub' | 'playing' | 'paused' | 'levelup' | 'chest' | 'merchant' | 'pact' | 'victory' | 'gameover'
+      this.run = null;
+
+      // Handlery zdarzeń (aby nie podpinać wielokrotnie)
+      this._boundResize = () => this._handleResize();
+      this._boundKeyDown = (e) => this._handleKeyDown(e);
+      this._boundKeyUp = (e) => this._handleKeyUp(e);
+      this._boundBlur = () => { this.keys = Object.create(null); this._resetPointer(); };
+      this._boundPointerDown = (e) => this._handlePointerDown(e);
+      this._boundPointerMove = (e) => this._handlePointerMove(e);
+      this._boundPointerUp = (e) => this._handlePointerUp(e);
+      this._boundContextMenu = (e) => this._handleContextMenu(e);
+      this._boundLoop = (ts) => this._loop(ts);
+    }
+
+    _getMetaStore() {
+      if (this.customMetaStore) return this.customMetaStore;
+      const data = getData();
+      return data ? data.MetaStore : null;
+    }
+
+    _audio(fnName, ...args) {
+      if (this.headless) return;
+      safeAudio(fnName, ...args);
+    }
+
+    /* ------------------------------------------------------------------------
+       1. INICJALIZACJA, TRYB HEADLESS, ZASOBY I WEJŚCIE
+    ------------------------------------------------------------------------ */
+
+    init(canvas, callbacks) {
+      this.headless = false;
+      this.customMetaStore = null;
+      this.canvas = canvas || null;
+      this.ctx = this.canvas && typeof this.canvas.getContext === 'function'
+        ? this.canvas.getContext('2d')
+        : null;
+      this.callbacks = callbacks || {};
+
+      this._loadAssets();
+      this._handleResize();
+
+      if (!this.initialized && typeof window !== 'undefined') {
+        window.addEventListener('resize', this._boundResize);
+        window.addEventListener('keydown', this._boundKeyDown);
+        window.addEventListener('keyup', this._boundKeyUp);
+        window.addEventListener('blur', this._boundBlur);
+        this.initialized = true;
+      }
+
+      if (this.canvas && typeof this.canvas.addEventListener === 'function') {
+        this.canvas.removeEventListener('pointerdown', this._boundPointerDown);
+        this.canvas.addEventListener('pointerdown', this._boundPointerDown);
+        this.canvas.removeEventListener('contextmenu', this._boundContextMenu);
+        this.canvas.addEventListener('contextmenu', this._boundContextMenu);
+        if (typeof window !== 'undefined') {
+          window.removeEventListener('pointermove', this._boundPointerMove);
+          window.removeEventListener('pointerup', this._boundPointerUp);
+          window.removeEventListener('pointercancel', this._boundPointerUp);
+          window.addEventListener('pointermove', this._boundPointerMove);
+          window.addEventListener('pointerup', this._boundPointerUp);
+          window.addEventListener('pointercancel', this._boundPointerUp);
+        }
+      }
+
+      const vfx = getVFX();
+      if (vfx && typeof vfx.init === 'function') {
+        try {
+          vfx.init(this.viewW, this.viewH);
+        } catch (_) {}
+      }
+
+      // Synchronizuj zapisany suwak przezroczystości zaklęć
+      const ms = this._getMetaStore();
+      if (ms && vfx && typeof vfx.setSpellOpacity === 'function') {
+        const savedOpacity = ms.getState().settings.vfxOpacity;
+        if (typeof savedOpacity === 'number') {
+          vfx.setSpellOpacity(savedOpacity);
+        }
+      }
+
+      this._startLoop();
+      return true;
+    }
+
+    initHeadless(customMetaStore, callbacks) {
+      this.headless = true;
+      this.canvas = null;
+      this.ctx = null;
+      this.customMetaStore = customMetaStore || null;
+      this.callbacks = callbacks || {};
+      this.viewW = 1280;
+      this.viewH = 720;
+      this.dpr = 1;
+      this.time = 0;
+      this.keys = Object.create(null);
+      this.botInput = { moveX: 0, moveY: 0, wantDash: false, wantUlt: false };
+      this._resetPointer();
+      this.chunkCache.clear();
+      this.modeState = 'hub';
+      this.run = null;
+      return true;
+    }
+
+    setBotInput(input) {
+      const inp = input || {};
+      const mx = Number(inp.moveX);
+      const my = Number(inp.moveY);
+      this.botInput.moveX = Number.isFinite(mx) ? clamp(mx, -1, 1) : 0;
+      this.botInput.moveY = Number.isFinite(my) ? clamp(my, -1, 1) : 0;
+      if (inp.wantDash !== undefined) this.botInput.wantDash = Boolean(inp.wantDash);
+      if (inp.wantUlt !== undefined) this.botInput.wantUlt = Boolean(inp.wantUlt);
+    }
+
+    setVfxOpacity(v) {
+      const val = clamp(Number.isFinite(Number(v)) ? Number(v) : 1.0, 0.3, 1.0);
+      const vfx = getVFX();
+      if (vfx && typeof vfx.setSpellOpacity === 'function') {
+        vfx.setSpellOpacity(val);
+      }
+      const ms = this._getMetaStore();
+      if (ms && typeof ms.setVfxOpacity === 'function') {
+        return ms.setVfxOpacity(val);
+      }
+      return val;
+    }
+
+    getVfxOpacity() {
+      const vfx = getVFX();
+      if (vfx && typeof vfx.getSpellOpacity === 'function') {
+        return vfx.getSpellOpacity();
+      }
+      const ms = this._getMetaStore();
+      if (ms) {
+        const s = ms.getState().settings;
+        if (s && typeof s.vfxOpacity === 'number') return s.vfxOpacity;
+      }
+      return 1.0;
+    }
+
+    _loadAssets() {
+      const data = getData();
+      const paths = (data && data.ASSET_PATHS) || {};
+      const entries = Object.entries(paths);
+      this.assetsTotal = entries.length;
+      this.assetsLoaded = 0;
+
+      if (entries.length === 0) {
+        this._emit('onAssetsProgress', 0, 0);
+        return;
+      }
+
+      const hasImageCtor = typeof Image !== 'undefined';
+      for (const [key, src] of entries) {
+        if (this.assets[key] && this.assets[key].complete) {
+          this.assetsLoaded++;
+          continue;
+        }
+        if (!hasImageCtor) {
+          this.assets[key] = { src, complete: false, naturalWidth: 0, naturalHeight: 0 };
+          this.assetsLoaded++;
+          continue;
+        }
+        const img = new Image();
+        const done = () => {
+          this.assetsLoaded = Math.min(this.assetsTotal, this.assetsLoaded + 1);
+          this._emit('onAssetsProgress', this.assetsLoaded, this.assetsTotal);
+        };
+        img.onload = done;
+        img.onerror = done;
+        img.src = src;
+        this.assets[key] = img;
+      }
+
+      this._emit('onAssetsProgress', this.assetsLoaded, this.assetsTotal);
+    }
+
+    _handleResize() {
+      if (!this.canvas) return;
+      const w = (typeof window !== 'undefined' && window.innerWidth) || this.canvas.width || 1280;
+      const h = (typeof window !== 'undefined' && window.innerHeight) || this.canvas.height || 720;
+      const rawDpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+      this.dpr = clamp(rawDpr, 1, 2);
+      this.viewW = Math.max(320, Math.round(w));
+      this.viewH = Math.max(240, Math.round(h));
+
+      this.canvas.width = Math.round(this.viewW * this.dpr);
+      this.canvas.height = Math.round(this.viewH * this.dpr);
+      if (this.canvas.style) {
+        this.canvas.style.width = `${this.viewW}px`;
+        this.canvas.style.height = `${this.viewH}px`;
+      }
+
+      const vfx = getVFX();
+      if (vfx && typeof vfx.resize === 'function') {
+        try {
+          vfx.resize(this.viewW, this.viewH);
+        } catch (_) {}
+      }
+    }
+
+    _handleKeyDown(e) {
+      if (!e) return;
+      const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      this._audio('unlock');
+      const code = e.code || '';
+      const key = (e.key || '').toLowerCase();
+      this.keys[code] = true;
+      this.keys[key] = true;
+
+      if (this.modeState === 'levelup') {
+        if (code === 'Digit1' || key === '1') { e.preventDefault(); this.chooseCard(0); return; }
+        if (code === 'Digit2' || key === '2') { e.preventDefault(); this.chooseCard(1); return; }
+        if (code === 'Digit3' || key === '3') { e.preventDefault(); this.chooseCard(2); return; }
+      }
+
+      if (code === 'KeyP' || code === 'Escape' || key === 'p' || key === 'escape') {
+        if (this.modeState === 'playing' || this.modeState === 'paused') {
+          e.preventDefault();
+          this.togglePause();
+        }
+        return;
+      }
+
+      if (code === 'KeyE' || key === 'e') {
+        if (this.modeState === 'playing') {
+          e.preventDefault();
+          this.triggerUltimate();
+        }
+        return;
+      }
+
+      if (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight' || key === ' ') {
+        if (this.modeState === 'playing') {
+          e.preventDefault();
+          this.triggerDash();
+        }
+      }
+    }
+
+    _handleKeyUp(e) {
+      if (!e) return;
+      const code = e.code || '';
+      const key = (e.key || '').toLowerCase();
+      this.keys[code] = false;
+      this.keys[key] = false;
+    }
+
+    _handleContextMenu(e) {
+      if (!e) return;
+      if (this.modeState === 'playing') {
+        e.preventDefault();
+      }
+    }
+
+    _handlePointerDown(e) {
+      if (!e) return;
+      this._audio('unlock');
+      if (this.modeState !== 'playing') return;
+      // Prawy przycisk myszy na canvasie odpala Wielki Czar (Ult)!
+      if (e.pointerType === 'mouse' && e.button === 2) {
+        e.preventDefault();
+        this.triggerUltimate();
+        return;
+      }
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const rect = this.canvas && this.canvas.getBoundingClientRect
+        ? this.canvas.getBoundingClientRect()
+        : { left: 0, top: 0 };
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      this.pointer.active = true;
+      this.pointer.id = e.pointerId;
+      this.pointer.originX = x;
+      this.pointer.originY = y;
+      this.pointer.curX = x;
+      this.pointer.curY = y;
+      this.pointer.dx = 0;
+      this.pointer.dy = 0;
+    }
+
+    _handlePointerMove(e) {
+      if (!this.pointer.active || !e) return;
+      if (this.pointer.id !== null && e.pointerId !== this.pointer.id) return;
+      const rect = this.canvas && this.canvas.getBoundingClientRect
+        ? this.canvas.getBoundingClientRect()
+        : { left: 0, top: 0 };
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      this.pointer.curX = x;
+      this.pointer.curY = y;
+      const vx = x - this.pointer.originX;
+      const vy = y - this.pointer.originY;
+      const len = Math.hypot(vx, vy);
+      if (len > 8) {
+        const mag = Math.min(1, len / 62);
+        this.pointer.dx = (vx / len) * mag;
+        this.pointer.dy = (vy / len) * mag;
+      } else {
+        this.pointer.dx = 0;
+        this.pointer.dy = 0;
+      }
+    }
+
+    _handlePointerUp(e) {
+      if (!this.pointer.active) return;
+      if (e && this.pointer.id !== null && e.pointerId !== this.pointer.id) return;
+      this._resetPointer();
+    }
+
+    _resetPointer() {
+      this.pointer.active = false;
+      this.pointer.id = null;
+      this.pointer.dx = 0;
+      this.pointer.dy = 0;
+    }
+
+    _pollGamepad() {
+      this._gpAxis.x = 0;
+      this._gpAxis.y = 0;
+      if (this.headless || typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+        return;
+      }
+      let pads;
+      try {
+        pads = navigator.getGamepads();
+      } catch (_) {
+        return;
+      }
+      if (!pads) return;
+      let gp = null;
+      for (let i = 0; i < pads.length; i++) {
+        if (pads[i] && pads[i].connected) {
+          gp = pads[i];
+          break;
+        }
+      }
+      if (!gp) {
+        this._gpPrev.dash = false;
+        this._gpPrev.ult = false;
+        this._gpPrev.pause = false;
+        return;
+      }
+
+      const axes = gp.axes || [];
+      let ax = Number(axes[0]) || 0;
+      let ay = Number(axes[1]) || 0;
+      if (Math.hypot(ax, ay) < 0.18) {
+        ax = 0;
+        ay = 0;
+      }
+      const btns = gp.buttons || [];
+      const isPressed = (idx) => Boolean(btns[idx] && (btns[idx].pressed || btns[idx].value > 0.5));
+      if (ax === 0 && ay === 0) {
+        if (isPressed(12)) ay -= 1;
+        if (isPressed(13)) ay += 1;
+        if (isPressed(14)) ax -= 1;
+        if (isPressed(15)) ax += 1;
+      }
+      this._gpAxis.x = ax;
+      this._gpAxis.y = ay;
+
+      const dashNow = isPressed(0) || isPressed(5); // A lub RB
+      const ultNow = isPressed(2) || isPressed(4);  // X lub LB
+      const pauseNow = isPressed(9);                // Start
+
+      if (pauseNow && !this._gpPrev.pause) {
+        if (this.modeState === 'playing' || this.modeState === 'paused') {
+          this.togglePause();
+        }
+      }
+      if (dashNow && !this._gpPrev.dash && this.modeState === 'playing') {
+        this.triggerDash();
+      }
+      if (ultNow && !this._gpPrev.ult && this.modeState === 'playing') {
+        this.triggerUltimate();
+      }
+
+      this._gpPrev.dash = dashNow;
+      this._gpPrev.ult = ultNow;
+      this._gpPrev.pause = pauseNow;
+    }
+
+    _emit(name, ...args) {
+      const fn = this.callbacks && this.callbacks[name];
+      if (typeof fn === 'function') {
+        try {
+          fn(...args);
+        } catch (err) {
+          if (typeof console !== 'undefined' && console.error) {
+            console.error(`[LisekGame] callback ${name} error:`, err);
+          }
+        }
+      }
+    }
+
+    _startLoop() {
+      if (this.headless) return;
+      if (this.rafId !== null) return;
+      if (typeof requestAnimationFrame !== 'function') return;
+      this.lastFrameTime = nowSec();
+      this.rafId = requestAnimationFrame(this._boundLoop);
+    }
+
+    _loop(ts) {
+      const now = Number.isFinite(ts) ? ts / 1000 : nowSec();
+      let dt = now - this.lastFrameTime;
+      this.lastFrameTime = now;
+      if (!Number.isFinite(dt) || dt < 0) dt = 0.016;
+      dt = Math.min(dt, 0.05);
+
+      this._pollGamepad();
+      this.step(dt);
+      this.render();
+
+      if (typeof requestAnimationFrame === 'function') {
+        this.rafId = requestAnimationFrame(this._boundLoop);
+      }
+    }
+
+    /* ------------------------------------------------------------------------
+       2. PUBLICZNE METODY STEROWANIA RUNDĄ
+    ------------------------------------------------------------------------ */
+
+    getAssets() {
+      return this.assets;
+    }
+
+    isRunning() {
+      return this.modeState === 'playing' || this.modeState === 'paused' ||
+             this.modeState === 'levelup' || this.modeState === 'chest' ||
+             this.modeState === 'merchant' || this.modeState === 'pact' ||
+             this.modeState === 'victory';
+    }
+
+    startRun(opts) {
+      const data = getData();
+      if (!data) throw new Error('LisekData is required before startRun');
+
+      const ms = this._getMetaStore();
+      const o = opts || {};
+
+      // Obsługa Wyzwania Dnia (nadpisuje Liska, etap, tryb i modyfikatory Mrocznego Księżyca)
+      const daily = o.dailyChallenge && typeof o.dailyChallenge === 'object' ? { ...o.dailyChallenge } : null;
+      const foxId = daily && daily.foxId ? daily.foxId : o.foxId;
+      const stageId = daily && daily.stageId ? daily.stageId : o.stageId;
+      const modeId = daily && daily.modeId ? daily.modeId : o.modeId;
+
+      const fox = data.getFox(foxId);
+      const stage = data.getStage(stageId);
+      const mode = data.getSessionMode(modeId);
+      const meta = ms ? ms.getMetaBonuses() : {};
+
+      if (ms && !daily) {
+        ms.updateSelection({ foxId: fox.id, stageId: stage.id, modeId: mode.id });
+      }
+
+      // Mroczny Księżyc (Hades Heat)
+      let rawDarkMoonIds;
+      if (daily && Array.isArray(daily.darkMoonIds)) {
+        rawDarkMoonIds = daily.darkMoonIds.slice();
+      } else if (Array.isArray(o.darkMoonIds)) {
+        rawDarkMoonIds = o.darkMoonIds.slice();
+      } else if (ms && ms.getState().activeDarkMoonIds) {
+        rawDarkMoonIds = ms.getState().activeDarkMoonIds.slice();
+      } else {
+        rawDarkMoonIds = [];
+      }
+      const darkMoon = typeof data.computeDarkMoonTotals === 'function'
+        ? data.computeDarkMoonTotals(rawDarkMoonIds)
+        : { level: 0, stardustBonusPct: 0, stardustMult: 1, enemySpeedMult: 1, enemyHpMult: 1, bossHpMult: 1, bossSpeedMult: 1, spawnRateMult: 1, healMult: 1, enemyDmgMult: 1 };
+
+      // Specjalna reguła Wyzwania Dnia
+      let dailyMods = {};
+      if (daily) {
+        if (daily.specialRuleModifiers && typeof daily.specialRuleModifiers === 'object') {
+          dailyMods = { ...daily.specialRuleModifiers };
+        } else if (daily.specialRuleId && data.DAILY_SPECIAL_RULES_BY_ID && data.DAILY_SPECIAL_RULES_BY_ID[daily.specialRuleId]) {
+          dailyMods = { ...data.DAILY_SPECIAL_RULES_BY_ID[daily.specialRuleId].modifiers };
+        }
+      }
+
+      // Synchronizuj przezroczystość zaklęć z MetaStore
+      if (!this.headless && ms) {
+        const vfx = getVFX();
+        const savedOpacity = ms.getState().settings.vfxOpacity;
+        if (vfx && typeof vfx.setSpellOpacity === 'function' && typeof savedOpacity === 'number') {
+          vfx.setSpellOpacity(savedOpacity);
+        }
+      }
+
+      const ultDef = typeof data.getUltimate === 'function'
+        ? data.getUltimate(fox.id)
+        : { id: 'star_supernova', foxId: fox.id, name: 'Supernowa Gwiazd', icon: '🌟', color: '#ffe484', chargeKills: 38, duration: 1.8, params: {} };
+
+      const baseMaxHp = Math.max(25, Math.round((100 + (fox.bonuses.maxHpBonus || 0) + (meta.maxHpBonus || 0)) * (dailyMods.maxHpMult || 1)));
+      const startWeaponId = fox.startWeapon || 'fireflies';
+
+      this.chunkCache.clear();
+      this.chunkBiome = stage.biomeStyle || 'meadow';
+      this.keys = Object.create(null);
+      this._resetPointer();
+
+      const scarabRate = dailyMods.scarabRateMult || 1;
+      const startBanner = daily
+        ? `📅 ${daily.title} — ${daily.specialRuleDesc || stage.name}`
+        : darkMoon.level > 0
+          ? `${stage.name} — 🌙 Mroczny Księżyc ${darkMoon.level}`
+          : `${stage.name} — ${stage.subtitle}`;
+
+      this.run = {
+        fox,
+        stage,
+        mode,
+        meta,
+        darkMoonIds: rawDarkMoonIds,
+        darkMoon,
+        dailyChallenge: daily,
+        dailyMods,
+
+        elapsed: 0,
+        targetDuration: mode.durationSec,
+        endless: false,
+        victory: false,
+        victoryRecorded: false,
+        recordedSnapshot: null,
+        hudTimer: 0,
+        musicIntensityTimer: 0,
+        hitStopTimer: 0,
+        hitStopCd: 0,
+        bannerText: startBanner,
+        bannerTimer: 3.6,
+
+        // Gracz
+        player: {
+          x: 0,
+          y: 0,
+          vx: 0,
+          vy: 0,
+          facing: 1,
+          lastDirX: 1,
+          lastDirY: 0,
+          hp: baseMaxHp,
+          maxHp: baseMaxHp,
+          radius: 17,
+          xp: 0,
+          xpNeed: 18,
+          level: 1,
+          invulnTimer: 0.6,
+          hitFlash: 0,
+          walkPhase: 0,
+          pawDistAccum: 0,
+          dashCd: 0,
+          dashMaxCd: 2.8,
+          dashTimer: 0,
+          dashDirX: 1,
+          dashDirY: 0,
+          afterimages: [],
+          revivesLeft: meta.revives || 0,
+          harpSpeedTimer: 0,
+          shieldPulseTimer: 0,
+          regenAccum: 0
+        },
+
+        // Wielki Czar (Ult)
+        ult: {
+          def: ultDef,
+          charge: 0,
+          maxCharge: Math.round((ultDef.chargeKills || 38) * (1 + (darkMoon.level || 0) * 0.16)),
+          ready: false,
+          active: false,
+          activeTimeLeft: 0,
+          activeDuration: ultDef.duration || 2.0,
+          originX: 0,
+          originY: 0,
+          tickTimer: 0,
+          waveTimer: 0,
+          wavesFired: 0,
+          orbits: [],
+          orbitAngle: 0,
+          royalKillsAccum: 0,
+          royalDustEarned: 0
+        },
+
+        // Permanentne premie/ryzyka z kramu Borsuka i Ołtarza Paktu w bieżącej rundzie
+        runBonuses: {
+          dmgPct: 0,
+          speedPct: 0,
+          cdReductionPct: 0,
+          pickupRadiusPct: 0,
+          stardustPct: 0,
+          maxHpMult: 1.0,
+          pactEnemySpeedMult: 1.0,
+          pactEnemyDmgMult: 1.0,
+          eliteChestDrop: false,
+          eliteStardustDrop: 0
+        },
+
+        // Kamera i wstrząs
+        camX: 0,
+        camY: 0,
+        shakeTime: 0,
+        shakeMag: 0,
+
+        // Postęp, telemetria i meta
+        score: 0,
+        kills: 0,
+        killsByType: Object.create(null),
+        bossesDefeated: [],
+        stardustInRun: 0,
+        shrinesCleared: 0,
+        merchantPurchases: 0,
+        pactsAccepted: 0,
+        ultimatesUsed: 0,
+        weaponDamageMap: Object.create(null),
+        weaponKillsMap: Object.create(null),
+        lastDamageSource: null,
+        causeOfDeath: null,
+
+        // Ekwipunek
+        weapons: { [startWeaponId]: 1 },
+        weaponOrder: [startWeaponId],
+        passives: Object.create(null),
+        passiveOrder: [],
+        evolutions: Object.create(null), // weaponId -> evoId
+        evolutionIds: [],
+        banishedWeapons: new Set(),
+        banishedPassives: new Set(),
+        rerollsLeft: 1 + (meta.rerolls || 0) + (fox.bonuses.extraRerolls || 0),
+        banishesLeft: 1 + (meta.banishes || 0) + (fox.bonuses.extraBanishes || 0),
+
+        // Kolejka awansów i modali
+        pendingLevelUps: 0,
+        currentCards: null,
+        pendingChest: null,
+        queuedChests: 0,
+
+        // Timery broni i stan chowańców
+        weaponTimers: Object.create(null),
+        fireflyAngle: 0,
+        fireflyTrails: [],
+        sunFlareTimer: 0,
+        bees: [],
+
+        // Obiekty na polu bitwy
+        enemies: [],
+        enemyProjectiles: [],
+        playerProjectiles: [], // boomerang, acorn, crescent, lantern, starShard, solarFlare, cyclonePetal
+        starfalls: [],
+        firePools: [],
+        shockwaves: [], // dewnova, harp, frost_pulse, oak_root, moon_burst
+        lightningBolts: [],
+        moonClones: [],
+        bossTelegraphs: [],
+        pickups: [],
+        chests: [],
+        particles: [],
+        floatTexts: [],
+        pawprints: [],
+        coverSparks: [],
+        flashingProps: [],
+
+        // Wydarzenia, bossowie, kapliczki, spotkania
+        spawnTimer: 0.6,
+        rareScarabTimer: randRange(48, 72) / scarabRate,
+        waveEventTimer: randRange(78, 92),
+        waveEventIdx: 0,
+        miniBoss1Spawned: false,
+        miniBoss2Spawned: false,
+        finalBossSpawned: false,
+        nextEndlessBossAt: mode.durationSec + 140,
+        activeBoss: null,
+
+        shrine: null,
+        nextShrineAt: randRange(52, 68),
+
+        merchant: null,
+        merchant1Spawned: false,
+        merchant2Spawned: false,
+        nextEndlessMerchantAt: mode.durationSec + 180,
+
+        pactAltar: null,
+        pact1Spawned: false,
+        pact2Spawned: false,
+        nextEndlessPactAt: mode.durationSec + 220,
+
+        activeBuffs: [], // { id, name, icon, timeLeft, dmgBonus, speedBonus }
+
+        phoenixAnim: null,
+        evoBannerAnim: null,
+
+        // Bufor przeliczonych statystyk
+        stats: null
+      };
+
+      this._recomputeStats();
+      this.run.player.hp = this.run.player.maxHp;
+      this.modeState = 'playing';
+
+      this._audio('unlock');
+      this._audio('startMusic', stage.biomeStyle || 'meadow');
+      this._audio('setIntensity', 0.15);
+
+      // Początkowa lekka grupka przyjaznych celów na start
+      this._spawnInitialWave();
+      this._pushHudUpdate(true);
+      this._emit('onToast', daily ? `📅 Wyzwanie Dnia: ${daily.title}!` : `🗺️ Rozpoczynasz wyprawę: ${stage.name}!`, daily ? 'gold' : 'info');
+    }
+
+    _spawnInitialWave() {
+      if (!this.run) return;
+      const pool = this.run.stage.enemyPool;
+      const firstType = pool[0] || 'slime';
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU + randRange(-0.2, 0.2);
+        const dist = randRange(340, 460);
+        this._spawnEnemy(firstType, Math.cos(a) * dist, Math.sin(a) * dist);
+      }
+    }
+
+    _recomputeStats() {
+      const r = this.run;
+      if (!r) return;
+      const foxB = r.fox.bonuses || {};
+      const meta = r.meta || {};
+      const p = r.passives;
+      const rb = r.runBonuses;
+      const dm = r.dailyMods || {};
+
+      const windLvl = p.windcloak || 0;
+      const magLvl = p.magnet || 0;
+      const cloverLvl = p.clover || 0;
+      const tomeLvl = p.tome || 0;
+      const heartLvl = p.honeyheart || 0;
+      const powerLvl = p.powercrystal || 0;
+      const moonLvl = p.moonamulet || 0;
+      const dustLvl = p.dustpouch || 0;
+
+      // Aktywne wzmocnienia Kapliczki i Harfy
+      let buffDmg = 0;
+      let buffSpeed = 0;
+      for (const b of r.activeBuffs) {
+        if (b.dmgBonus) buffDmg += b.dmgBonus;
+        if (b.speedBonus) buffSpeed += b.speedBonus;
+      }
+      if (r.player.harpSpeedTimer > 0) buffSpeed += 0.14;
+
+      // Premie aktywnego Wielkiego Czaru (Ult)
+      let ultSpeedMult = 1.0;
+      let ultDashCdMult = 1.0;
+      if (r.ult && r.ult.active) {
+        const up = r.ult.def.params || {};
+        if (r.fox.id === 'autumn') {
+          ultSpeedMult = up.speedMult || 1.45;
+          ultDashCdMult = up.dashCdMult || 0.50;
+        } else if (r.fox.id === 'moon') {
+          ultSpeedMult = up.speedMult || 1.25;
+        }
+      }
+
+      const dmgMult = (foxB.dmgMult || 1) * (meta.dmgMult || 1) * (1 + powerLvl * 0.12 + buffDmg + rb.dmgPct) * (dm.dmgMult || 1);
+      const speedMult = (foxB.speedMult || 1) * (meta.speedMult || 1) * (1 + windLvl * 0.10 + buffSpeed + rb.speedPct) * (dm.speedMult || 1) * ultSpeedMult;
+      const speed = 225 * speedMult;
+
+      const rawCdMult = (meta.cooldownMult || 1) * (1 - tomeLvl * 0.10) * (1 - rb.cdReductionPct) * (dm.cooldownMult || 1);
+      const cdFloor = dm.cooldownMult && dm.cooldownMult < 0.7 ? 0.18 : 0.32;
+      const cdMult = Math.max(cdFloor, rawCdMult);
+
+      const areaMult = (meta.areaMult || 1) * (1 + moonLvl * 0.12);
+      const critChance = clamp(0.06 + (foxB.critBonus || 0) + (meta.critChanceBonus || 0) + cloverLvl * 0.08 + (dm.critBonus || 0), 0.05, 0.92);
+      const baseCritMult = 1.65 + cloverLvl * 0.12;
+      const critMult = dm.critMultOverride ? Math.max(baseCritMult, dm.critMultOverride) : baseCritMult;
+      const luck = (foxB.luckBonus || 0) + cloverLvl * 0.10 + (dm.luckBonus || 0);
+      const pickupRadius = 96 * (1 + magLvl * 0.35 + rb.pickupRadiusPct);
+      const xpMult = (meta.xpMult || 1) * (r.stage.xpMult || 1) * (r.mode.xpRateMult || 1) * (1 + dustLvl * 0.15);
+      const stardustPassiveMult = (1 + dustLvl * 0.18) * (1 + rb.stardustPct);
+      const regenPerSec = heartLvl * 0.8;
+
+      const dashMaxCd = Math.max(0.45, 2.75 * (foxB.dashCdMult || 1) * Math.max(0.38, 1 - windLvl * 0.12) * (dm.dashCdMult || 1) * ultDashCdMult);
+      const rawMaxHp = (100 + (foxB.maxHpBonus || 0) + (meta.maxHpBonus || 0) + heartLvl * 22) * (dm.maxHpMult || 1) * rb.maxHpMult;
+      const maxHp = Math.max(20, Math.round(rawMaxHp));
+
+      const prevMax = r.player.maxHp;
+      r.player.maxHp = maxHp;
+      if (maxHp > prevMax) {
+        r.player.hp = Math.min(maxHp, r.player.hp + (maxHp - prevMax));
+      } else {
+        r.player.hp = Math.min(maxHp, r.player.hp);
+      }
+      r.player.dashMaxCd = dashMaxCd;
+
+      r.stats = {
+        dmgMult,
+        speed,
+        speedMult,
+        cdMult,
+        areaMult,
+        critChance,
+        critMult,
+        luck,
+        pickupRadius,
+        xpMult,
+        stardustPassiveMult,
+        regenPerSec,
+        tomeSpeedBonus: (1 + tomeLvl * 0.10) * (dm.orbitSpeedMult || 1),
+        dashMaxCd
+      };
+    }
+
+    togglePause() {
+      if (!this.run) return;
+      if (this.modeState === 'playing') {
+        this.setPaused(true);
+      } else if (this.modeState === 'paused') {
+        this.setPaused(false);
+      }
+    }
+
+    setPaused(paused) {
+      if (!this.run) return;
+      if (paused && this.modeState === 'playing') {
+        this.modeState = 'paused';
+        this._resetPointer();
+        this.keys = Object.create(null);
+        this._emit('onPauseChange', true, this._buildPauseSummary());
+      } else if (!paused && this.modeState === 'paused') {
+        this.modeState = 'playing';
+        this._emit('onPauseChange', false, this._buildPauseSummary());
+      }
+    }
+
+    _buildPauseSummary() {
+      const r = this.run;
+      if (!r) return null;
+      this._recomputeStats();
+      return {
+        weapons: this._serializeWeapons(),
+        passives: this._serializePassives(),
+        vfxOpacity: this.getVfxOpacity(),
+        stats: {
+          dmgMult: +r.stats.dmgMult.toFixed(2),
+          speed: Math.round(r.stats.speed),
+          critChance: Math.round(r.stats.critChance * 100),
+          cdMult: +r.stats.cdMult.toFixed(2),
+          areaMult: +r.stats.areaMult.toFixed(2),
+          revivesLeft: r.player.revivesLeft,
+          kills: r.kills,
+          score: Math.round(r.score),
+          stardustInRun: Math.round(r.stardustInRun),
+          stageName: r.stage.name,
+          foxName: r.fox.name,
+          modeName: r.mode.name,
+          darkMoonLevel: r.darkMoon.level
+        }
+      };
+    }
+
+    continueEndless() {
+      if (!this.run) return;
+      this.run.endless = true;
+      this.run.nextEndlessBossAt = this.run.elapsed + 135;
+      this.run.bannerText = '∞ Tryb Nieskończony — Kronika trwa dalej!';
+      this.run.bannerTimer = 4.0;
+      this.modeState = 'playing';
+      this._audio('setBiome', this.run.stage.biomeStyle || 'meadow');
+      this._emit('onToast', '∞ Wkraczasz w Tryb Nieskończony! Fale rosną w siłę!', 'gold');
+      this._pushHudUpdate(true);
+    }
+
+    quitToHub() {
+      if (this.run && (this.modeState === 'playing' || this.modeState === 'paused' ||
+          this.modeState === 'levelup' || this.modeState === 'chest' ||
+          this.modeState === 'merchant' || this.modeState === 'pact')) {
+        // Zapisz częściowe postępy przy wyjściu po co najmniej 20s lub 5 zabójstwach
+        if (!this.run.victoryRecorded && (this.run.elapsed >= 20 || this.run.kills >= 5)) {
+          this._recordMetaProgress(false);
+        }
+      }
+      this.modeState = 'hub';
+      this.run = null;
+      this._resetPointer();
+      this.keys = Object.create(null);
+      this._audio('stopMusic');
+    }
+
+    triggerDash() {
+      const r = this.run;
+      if (!r || this.modeState !== 'playing') return false;
+      const pl = r.player;
+      if (pl.dashCd > 0 || pl.dashTimer > 0) return false;
+
+      let dx = pl.lastDirX;
+      let dy = pl.lastDirY;
+      const move = this._readMoveInput();
+      if (move.len > 0.1) {
+        dx = move.x;
+        dy = move.y;
+      }
+      const n = Math.hypot(dx, dy) || 1;
+      dx /= n;
+      dy /= n;
+
+      // Lisek Księżycowy: zostawia świetlisty wybuchowy klon w miejscu startu Susu!
+      if (r.fox.bonuses && r.fox.bonuses.dashStarClone) {
+        r.moonClones.push({
+          x: pl.x,
+          y: pl.y,
+          facing: pl.facing,
+          timer: 0,
+          delay: 0.65,
+          radius: (r.fox.bonuses.cloneRadius || 122) * r.stats.areaMult,
+          damage: (r.fox.bonuses.cloneDamage || 56) * r.stats.dmgMult * (1 + r.player.level * 0.08)
+        });
+      }
+
+      pl.dashDirX = dx;
+      pl.dashDirY = dy;
+      pl.dashTimer = 0.20;
+      pl.dashCd = pl.dashMaxCd;
+      pl.invulnTimer = Math.max(pl.invulnTimer, 0.34);
+
+      this._audio('dash');
+      this._spawnBurst(pl.x, pl.y, r.fox.palette.accent || '#ffe484', 12, 160);
+      this._pushHudUpdate(true);
+      return true;
+    }
+
+    /* ------------------------------------------------------------------------
+       2B. 6 KLASOWYCH WIELKICH CZARÓW (ULTIMATE)
+    ------------------------------------------------------------------------ */
+
+    triggerUltimate() {
+      const r = this.run;
+      if (!r || this.modeState !== 'playing') return false;
+      const u = r.ult;
+      if (!u || !u.ready || u.active) return false;
+
+      const pl = r.player;
+      const foxId = r.fox.id;
+      const def = u.def;
+      const p = def.params || {};
+
+      u.charge = 0;
+      u.ready = false;
+      u.active = true;
+      u.activeDuration = def.duration || 2.0;
+      u.activeTimeLeft = u.activeDuration;
+      u.originX = pl.x;
+      u.originY = pl.y;
+      u.tickTimer = 0;
+      u.waveTimer = 0;
+      u.wavesFired = 0;
+      u.orbits = [];
+      u.orbitAngle = 0;
+      u.royalKillsAccum = 0;
+      u.royalDustEarned = 0;
+      r.ultimatesUsed++;
+
+      r.bannerText = `${def.icon} WIELKI CZAR: ${def.name}!`;
+      r.bannerTimer = 2.8;
+
+      this._audio('ultimate', foxId);
+      this._triggerHitStop(0.04, true);
+      this._addShake(0.38, 10);
+      this._spawnBurst(pl.x, pl.y, def.color || '#ffe484', 36, 290);
+
+      if (foxId === 'star') {
+        // Supernowa Gwiazd: zmiata wszystkie pociski wrogów + ogromne obrażenia AoE na ekranie!
+        r.enemyProjectiles.length = 0;
+        const rad = (p.shockwaveRadius || 960);
+        const baseDmg = (p.screenWideDamage || 320) * r.stats.dmgMult;
+        for (const e of r.enemies) {
+          if (e.hp <= 0) continue;
+          if (distSq(pl.x, pl.y, e.x, e.y) <= (rad + e.radius) ** 2) {
+            const mult = e.isBoss ? (p.bossDamageMult || 1.25) : 1.0;
+            this._hitEnemy(e, baseDmg * mult, {
+              sourceId: 'ultimate',
+              color: '#ffe484',
+              forceCrit: true,
+              knockback: p.knockback || 360,
+              fromX: pl.x,
+              fromY: pl.y,
+              freezeDur: e.isBoss ? 0 : (p.stunDuration || 1.2)
+            });
+          }
+        }
+      } else if (foxId === 'autumn') {
+        // Tornado Złotych Liści: +prędkość, krótszy CD Susu, ciągłe cięcie i silny magnes XP
+        pl.invulnTimer = Math.max(pl.invulnTimer, p.invulnStartSec || 0.6);
+        this._recomputeStats();
+      } else if (foxId === 'frost') {
+        // Zatrzymanie Czasu w Lodzie: zamraża wszystkich wrogów i pociski + początkowe obrażenia
+        const initDmg = (p.initialDamage || 95) * r.stats.dmgMult;
+        for (const e of r.enemies) {
+          if (e.hp <= 0) continue;
+          if (distSq(pl.x, pl.y, e.x, e.y) <= 950 * 950) {
+            if (!e.isBoss) {
+              e.freezeTimer = Math.max(e.freezeTimer, u.activeDuration);
+            } else {
+              e.slowTimer = Math.max(e.slowTimer, u.activeDuration);
+              e.slowFactor = Math.min(e.slowFactor || 1, p.bossSlowFactor || 0.20);
+            }
+            this._hitEnemy(e, initDmg, { sourceId: 'ultimate', color: '#8ce8ff' });
+          }
+        }
+      } else if (foxId === 'flame') {
+        // Lot Ognistego Feniksa: natychmiastowe leczenie 25% HP + 3 fale ognia podpalające ekran
+        const healAmt = Math.max(1, Math.round(pl.maxHp * (p.healPct || 0.25)));
+        pl.hp = Math.min(pl.maxHp, pl.hp + healAmt);
+        this._addFloatText(pl.x, pl.y - 42, `+${healAmt} HP`, '#78f5ad', 1.3);
+        this._audio('heal');
+        this._fireFlameUltWave();
+        u.wavesFired = 1;
+        u.waveTimer = (u.activeDuration / Math.max(1, p.waves || 3));
+      } else if (foxId === 'moon') {
+        // Zaćmienie Cieni: 3.5s nietykalności + 4 orbitujące wybuchowe klony gwiezdne
+        pl.invulnTimer = Math.max(pl.invulnTimer, u.activeDuration);
+        const cloneCount = p.cloneCount || 4;
+        for (let i = 0; i < cloneCount; i++) {
+          const a = (i / cloneCount) * TAU;
+          const orbR = p.orbitRadius || 115;
+          u.orbits.push({
+            angleOffset: a,
+            x: pl.x + Math.cos(a) * orbR,
+            y: pl.y + Math.sin(a) * orbR,
+            hitCooldowns: new Map()
+          });
+        }
+        this._recomputeStats();
+      } else if (foxId === 'royal') {
+        // Złoty Deszcz Pyłu: fale harfy po ekranie, bonusowy Pył i jagody za zabójstwa
+        if (p.xpMagnet) {
+          for (const pk of r.pickups) {
+            if (pk.type === 'xp' || pk.type === 'stardust') pk.magnetized = true;
+          }
+        }
+        this._fireRoyalUltWave();
+        u.wavesFired = 1;
+        u.waveTimer = (u.activeDuration / Math.max(1, p.waves || 5));
+      }
+
+      this._emit('onToast', `${def.icon} ${def.name}!`, 'gold');
+      this._pushHudUpdate(true);
+      return true;
+    }
+
+    _fireFlameUltWave() {
+      const r = this.run;
+      const pl = r.player;
+      const p = r.ult.def.params || {};
+      if (p.clearProjectilesInWave) {
+        r.enemyProjectiles.length = 0;
+      }
+      const waveDmg = (p.waveDamage || 145) * r.stats.dmgMult;
+      const burnDps = (p.burnDps || 42) * r.stats.dmgMult;
+      const burnDur = p.burnDuration || 4.5;
+      for (const e of r.enemies) {
+        if (e.hp <= 0) continue;
+        if (distSq(pl.x, pl.y, e.x, e.y) <= 880 * 880) {
+          e.burnTimer = Math.max(e.burnTimer, burnDur);
+          e.burnDps = Math.max(e.burnDps || 0, burnDps);
+          e.burnSourceId = 'ultimate';
+          this._hitEnemy(e, waveDmg, {
+            sourceId: 'ultimate',
+            color: '#ff7b3b',
+            forceBurn: true,
+            knockback: 180,
+            fromX: pl.x,
+            fromY: pl.y
+          });
+        }
+      }
+      this._spawnBurst(pl.x, pl.y, '#ff7b3b', 22, 260);
+    }
+
+    _fireRoyalUltWave() {
+      const r = this.run;
+      const pl = r.player;
+      const p = r.ult.def.params || {};
+      const rad = (p.waveRadius || 340) * r.stats.areaMult;
+      const dmg = (p.waveDamage || 120) * r.stats.dmgMult;
+      r.shockwaves.push({
+        kind: 'harp',
+        evolved: true,
+        sourceId: 'ultimate',
+        x: pl.x,
+        y: pl.y,
+        radius: rad,
+        damage: dmg,
+        vulnPct: 0.20,
+        bonusDustChance: 0.35,
+        delay: 0,
+        t: 0,
+        dur: 0.62,
+        hitIds: new Set(),
+        magnetDone: false
+      });
+      this._audio('spell', 'harp');
+    }
+
+    _updateUltimate(dt) {
+      const r = this.run;
+      const u = r.ult;
+      if (!u || !u.active) return;
+
+      const pl = r.player;
+      const foxId = r.fox.id;
+      const p = u.def.params || {};
+
+      u.activeTimeLeft -= dt;
+
+      if (foxId === 'autumn') {
+        // Ciągły wir liści tnący wrogów wokół i wciągający XP
+        const pullR2 = (p.pullXpRadius || 720) ** 2;
+        for (const pk of r.pickups) {
+          if ((pk.type === 'xp' || pk.type === 'stardust') && !pk.magnetized) {
+            if (distSq(pl.x, pl.y, pk.x, pk.y) <= pullR2) pk.magnetized = true;
+          }
+        }
+        u.tickTimer -= dt;
+        if (u.tickTimer <= 0) {
+          u.tickTimer = p.tickInterval || 0.22;
+          const vRad = (p.vortexRadius || 215) * r.stats.areaMult;
+          const dmg = (p.tickDamage || 48) * r.stats.dmgMult;
+          for (const e of r.enemies) {
+            if (e.hp <= 0) continue;
+            if (distSq(pl.x, pl.y, e.x, e.y) <= (vRad + e.radius) ** 2) {
+              this._hitEnemy(e, dmg, {
+                sourceId: 'ultimate',
+                color: '#ff9d47',
+                knockback: 95,
+                fromX: pl.x,
+                fromY: pl.y
+              });
+            }
+          }
+        }
+      } else if (foxId === 'frost') {
+        // Utrzymuj zamrożenie wrogów w zasięgu ekranu podczas Zatrzymania Czasu
+        for (const e of r.enemies) {
+          if (e.hp <= 0) continue;
+          if (distSq(pl.x, pl.y, e.x, e.y) <= 950 * 950) {
+            if (!e.isBoss) {
+              e.freezeTimer = Math.max(e.freezeTimer, 0.25);
+            } else {
+              e.slowTimer = Math.max(e.slowTimer, 0.25);
+              e.slowFactor = Math.min(e.slowFactor || 1, p.bossSlowFactor || 0.20);
+            }
+          }
+        }
+      } else if (foxId === 'flame') {
+        const totalWaves = p.waves || 3;
+        if (u.wavesFired < totalWaves) {
+          u.waveTimer -= dt;
+          if (u.waveTimer <= 0) {
+            u.wavesFired++;
+            u.waveTimer = u.activeDuration / totalWaves;
+            this._fireFlameUltWave();
+          }
+        }
+      } else if (foxId === 'moon') {
+        pl.invulnTimer = Math.max(pl.invulnTimer, 0.25);
+        u.orbitAngle += (p.orbitSpeed || 4.2) * dt;
+        const orbR = (p.orbitRadius || 115) * r.stats.areaMult;
+        const touchDmg = (p.cloneExplosionDamage || 165) * 0.42 * r.stats.dmgMult;
+        for (const cl of u.orbits) {
+          const a = u.orbitAngle + cl.angleOffset;
+          cl.x = pl.x + Math.cos(a) * orbR;
+          cl.y = pl.y + Math.sin(a) * orbR;
+          for (const e of r.enemies) {
+            if (e.hp <= 0) continue;
+            const prev = cl.hitCooldowns.get(e) || -99;
+            if (r.elapsed - prev < 0.35) continue;
+            if (distSq(cl.x, cl.y, e.x, e.y) <= (32 + e.radius) ** 2) {
+              cl.hitCooldowns.set(e, r.elapsed);
+              this._hitEnemy(e, touchDmg, { sourceId: 'ultimate', color: '#c2d8ff' });
+            }
+          }
+        }
+      } else if (foxId === 'royal') {
+        const totalWaves = p.waves || 5;
+        if (u.wavesFired < totalWaves) {
+          u.waveTimer -= dt;
+          if (u.waveTimer <= 0) {
+            u.wavesFired++;
+            u.waveTimer = u.activeDuration / totalWaves;
+            this._fireRoyalUltWave();
+          }
+        }
+      }
+
+      if (u.activeTimeLeft <= 0) {
+        // Zakończenie Wielkiego Czaru
+        if (foxId === 'moon' && u.orbits.length > 0) {
+          const expR = (p.cloneExplosionRadius || 145) * r.stats.areaMult;
+          const expDmg = (p.cloneExplosionDamage || 165) * r.stats.dmgMult;
+          for (const cl of u.orbits) {
+            r.shockwaves.push({ kind: 'moon_burst', x: cl.x, y: cl.y, radius: expR, t: 0, dur: 0.44 });
+            this._spawnBurst(cl.x, cl.y, '#c2d8ff', 18, 220);
+            for (const e of r.enemies) {
+              if (e.hp <= 0) continue;
+              if (distSq(cl.x, cl.y, e.x, e.y) <= (expR + e.radius) ** 2) {
+                this._hitEnemy(e, expDmg, {
+                  sourceId: 'ultimate',
+                  color: '#c2d8ff',
+                  knockback: 210,
+                  fromX: cl.x,
+                  fromY: cl.y
+                });
+              }
+            }
+          }
+          this._audio('spell', 'starfall');
+        }
+        u.active = false;
+        u.activeTimeLeft = 0;
+        u.orbits = [];
+        this._recomputeStats();
+        this._pushHudUpdate(true);
+      }
+    }
+
+    /* ------------------------------------------------------------------------
+       2C. SPOTKANIA W TRAKCIE RUNDY: BORSUK-ALCHEMIK I OŁTARZ PAKTU
+    ------------------------------------------------------------------------ */
+
+    _buildMerchantPayload() {
+      const r = this.run;
+      if (!r || !r.merchant) return null;
+      const pl = r.player;
+      const items = r.merchant.items.map((it, idx) => {
+        const hpCost = it.costType === 'hp_pct' ? Math.max(1, Math.round(pl.hp * (it.hpCostPct || 0.20))) : 0;
+        const canAfford = !it.bought && (it.costType === 'hp_pct' ? pl.hp > hpCost : r.stardustInRun >= it.cost);
+        return {
+          index: idx,
+          id: it.id,
+          name: it.name,
+          icon: it.icon,
+          color: it.color,
+          costType: it.costType,
+          cost: it.cost,
+          hpCostPct: it.hpCostPct || 0,
+          hpCost,
+          shortEffect: it.shortEffect,
+          description: it.description,
+          bought: Boolean(it.bought),
+          canAfford
+        };
+      });
+      return {
+        stardustInRun: Math.round(r.stardustInRun),
+        hp: Math.max(0, Math.round(pl.hp)),
+        maxHp: pl.maxHp,
+        greeting: r.merchant.greeting,
+        items
+      };
+    }
+
+    buyMerchantItem(idx) {
+      const r = this.run;
+      if (!r || this.modeState !== 'merchant' || !r.merchant) return false;
+      const item = r.merchant.items[idx];
+      if (!item || item.bought) return false;
+
+      const pl = r.player;
+      const data = getData();
+
+      if (item.costType === 'hp_pct') {
+        const hpCost = Math.max(1, Math.round(pl.hp * (item.hpCostPct || 0.20)));
+        if (pl.hp <= hpCost) {
+          this._emit('onToast', '❤️ Zbyt mało HP na Przeklętą Fiolkę!', 'danger');
+          return false;
+        }
+        pl.hp = Math.max(1, pl.hp - hpCost);
+        this._addFloatText(pl.x, pl.y - 34, `-${hpCost} HP`, '#ff5e7e', 1.15);
+      } else {
+        if (r.stardustInRun < item.cost) {
+          this._emit('onToast', '✨ Za mało Gwiezdnego Pyłu w tej rundzie!', 'info');
+          return false;
+        }
+        r.stardustInRun -= item.cost;
+      }
+
+      item.bought = true;
+      r.merchantPurchases++;
+      this._audio('shopBuy');
+
+      const eff = item.effect || {};
+      if (eff.type === 'heal_pct') {
+        const healAmt = Math.round(pl.maxHp * (eff.value || 0.65));
+        pl.hp = Math.min(pl.maxHp, pl.hp + healAmt);
+        this._addFloatText(pl.x, pl.y - 38, `+${healAmt} HP`, '#7ef2a6', 1.25);
+        this._audio('heal');
+        this._emit('onToast', `🧪 Eliksir Pełni przywrócił +${healAmt} HP!`, 'gold');
+      } else if (eff.type === 'upgrade_random_weapon') {
+        const upgradeable = [];
+        for (const wId of r.weaponOrder) {
+          if (r.evolutions[wId]) continue;
+          const wDef = data && data.WEAPONS[wId];
+          if (wDef && (r.weapons[wId] || 0) < wDef.maxLevel) upgradeable.push({ kind: 'weapon', def: wDef });
+        }
+        if (upgradeable.length > 0) {
+          const pick = upgradeable[randInt(0, upgradeable.length - 1)];
+          r.weapons[pick.def.id] = (r.weapons[pick.def.id] || 0) + 1;
+          this._emit('onToast', `📜 Zwój Mistrzostwa: ${pick.def.icon} ${pick.def.name} Poz. ${r.weapons[pick.def.id]}!`, 'gold');
+        } else {
+          // Fallback jeśli bronie wymaksowane — ulepsz losowy relikt lub daj +15% obrażeń
+          const passUp = [];
+          for (const pId of r.passiveOrder) {
+            const pDef = data && data.PASSIVES[pId];
+            if (pDef && (r.passives[pId] || 0) < pDef.maxLevel) passUp.push(pDef);
+          }
+          if (passUp.length > 0) {
+            const pickP = passUp[randInt(0, passUp.length - 1)];
+            r.passives[pickP.id] = (r.passives[pickP.id] || 0) + 1;
+            this._emit('onToast', `📜 Zwój Mistrzostwa: ${pickP.icon} ${pickP.name} Poz. ${r.passives[pickP.id]}!`, 'gold');
+          } else {
+            r.runBonuses.dmgPct += 0.15;
+            this._emit('onToast', '📜 Zwój Mistrzostwa: +15% obrażeń do końca rundy!', 'gold');
+          }
+        }
+      } else if (eff.type === 'open_chest') {
+        r.queuedChests++;
+        this._emit('onToast', '🎁 Kieszonkowa Skrzynia kupiona! Otworzy się po wyjściu z kramu!', 'gold');
+      } else if (eff.type === 'magnet_all_and_buff') {
+        for (const pk of r.pickups) {
+          if (pk.type === 'xp' || pk.type === 'stardust') pk.magnetized = true;
+        }
+        r.runBonuses.pickupRadiusPct += (eff.pickupRadiusPct || 0.25);
+        this._audio('magnet');
+        this._emit('onToast', '🧲 Złoty Magnes Borsuka: całe XP leci do Liska (+25% zasięgu)!', 'gold');
+      } else if (eff.type === 'buff_damage') {
+        r.runBonuses.dmgPct += (eff.dmgPct || 0.35);
+        this._emit('onToast', '⚗️ Przeklęta Fiolka Furii: +35% obrażeń do końca rundy!', 'gold');
+      } else if (eff.type === 'buff_speed_haste') {
+        r.runBonuses.speedPct += (eff.speedPct || 0.15);
+        r.runBonuses.cdReductionPct += (eff.cooldownReductionPct || 0.12);
+        this._emit('onToast', '⚡ Esencja Szybkości: +15% prędkości i -12% CD!', 'gold');
+      }
+
+      this._recomputeStats();
+      const payload = this._buildMerchantPayload();
+      this._emit('onMerchantOpen', payload);
+      this._pushHudUpdate(true);
+      return true;
+    }
+
+    closeMerchantModal() {
+      const r = this.run;
+      if (!r || this.modeState !== 'merchant') return false;
+      r.merchant = null;
+
+      if (r.queuedChests > 0) {
+        r.queuedChests--;
+        this._openTreasureChest({ stardust: 20 });
+      } else if (r.pendingLevelUps > 0) {
+        this._openNextLevelUp();
+      } else {
+        this.modeState = 'playing';
+      }
+      this._pushHudUpdate(true);
+      return true;
+    }
+
+    acceptPact(idx) {
+      const r = this.run;
+      if (!r || this.modeState !== 'pact' || !r.pactAltar) return false;
+      const offer = r.pactAltar.offers[idx];
+      if (!offer) return false;
+
+      const pl = r.player;
+      const altarX = r.pactAltar.x;
+      const altarY = r.pactAltar.y;
+      r.pactAltar = null;
+      r.pactsAccepted++;
+
+      this._audio('pactAccept');
+      this._spawnBurst(altarX, altarY, offer.color || '#c084fc', 30, 240);
+      this._addShake(0.28, 7);
+
+      let shouldOpenChest = false;
+
+      if (offer.id === 'blood_pact') {
+        r.runBonuses.maxHpMult *= (1 - (offer.risk && offer.risk.maxHpPctLoss || 0.25));
+        const dust = (offer.reward && offer.reward.stardust) || 22;
+        r.stardustInRun += dust;
+        shouldOpenChest = true;
+        this._emit('onToast', `🩸 Pakt Krwi zawarty! -25% maks. HP, +${dust} ✨ i Skrzynia Skarbów!`, 'gold');
+      } else if (offer.id === 'wrath_pact') {
+        r.runBonuses.dmgPct += (offer.reward && offer.reward.dmgPct) || 0.40;
+        r.runBonuses.pactEnemySpeedMult *= (offer.risk && offer.risk.enemySpeedMult) || 1.20;
+        this._emit('onToast', '🔥 Pakt Gniewu: +40% obrażeń (wrogowie +20% szybsi)!', 'gold');
+      } else if (offer.id === 'hunter_pact') {
+        r.runBonuses.eliteChestDrop = true;
+        r.runBonuses.eliteStardustDrop = Math.max(r.runBonuses.eliteStardustDrop, (offer.reward && offer.reward.eliteStardustDrop) || 25);
+        const count = (offer.risk && offer.risk.spawnElites) || 2;
+        const pool = r.stage.enemyPool || ['mushroom'];
+        for (let k = 0; k < count; k++) {
+          const a = (k / count) * TAU + Math.random() * 0.5;
+          const typeId = pool[Math.min(pool.length - 1, Math.max(0, pool.length - 1 - (k % 2)))];
+          this._spawnEnemy(typeId, altarX + Math.cos(a) * 180, altarY + Math.sin(a) * 180, {
+            isElite: true,
+            eliteDropsChest: k === 0,
+            hpMult: 3.8,
+            speedMult: 1.15,
+            sizeMult: 1.38
+          });
+        }
+        this._emit('onToast', '🎯 Pakt Łowcy: przyzwano 2 Elity! (1. = Skrzynia, 2. = +25 ✨ i Magnes!)', 'gold');
+      } else if (offer.id === 'golden_storm_pact') {
+        r.ult.charge = r.ult.maxCharge;
+        r.ult.ready = true;
+        r.runBonuses.stardustPct += (offer.reward && offer.reward.stardustPct) || 0.30;
+        r.runBonuses.pactEnemyDmgMult *= (offer.risk && offer.risk.enemyDmgMult) || 1.20;
+        this._audio('ultReady');
+        this._emit('onToast', '⚡ Pakt Złotej Burzy: Wielki Czar 100% i +30% Pyłu (wrogowie +20% dmg)!', 'gold');
+      } else if (offer.id === 'rebirth_pact') {
+        r.runBonuses.maxHpMult *= (1 - (offer.risk && offer.risk.maxHpPctLoss || 0.15));
+        pl.revivesLeft += (offer.reward && offer.reward.extraRevives) || 1;
+        this._emit('onToast', '🪶 Pakt Odrodzenia: +1 Odrodzenie Feniksa (-15% maks. HP)!', 'gold');
+      }
+
+      this._recomputeStats();
+
+      if (shouldOpenChest) {
+        this._openTreasureChest({ stardust: 10 });
+      } else if (r.pendingLevelUps > 0) {
+        this._openNextLevelUp();
+      } else {
+        this.modeState = 'playing';
+      }
+      this._pushHudUpdate(true);
+      return true;
+    }
+
+    declinePact() {
+      const r = this.run;
+      if (!r || this.modeState !== 'pact') return false;
+      r.pactAltar = null;
+      if (r.pendingLevelUps > 0) {
+        this._openNextLevelUp();
+      } else {
+        this.modeState = 'playing';
+      }
+      this._pushHudUpdate(true);
+      return true;
+    }
+
+    /* ------------------------------------------------------------------------
+       3. AWANS POZIOMU, KARTY, PRZELOSOWANIE, WYGNANIE, SKRZYNIE
+    ------------------------------------------------------------------------ */
+
+    _generateLevelUpCards() {
+      const data = getData();
+      const r = this.run;
+      const cards = [];
+      const usedKeys = new Set();
+
+      const maxWeapons = (r.dailyMods && r.dailyMods.maxWeapons) ? r.dailyMods.maxWeapons : MAX_WEAPONS;
+      const weaponCount = r.weaponOrder.length;
+      const passiveCount = r.passiveOrder.length;
+
+      // 1. Sprawdź dostępne ewolucje (wysoka szansa pojawienia się jako Złota Legendarna Karta!)
+      const readyEvos = data.getAvailableEvolutions(r.weapons, r.passives, r.evolutionIds);
+      if (readyEvos.length > 0 && Math.random() < 0.78) {
+        const evo = readyEvos[randInt(0, readyEvos.length - 1)];
+        const wDef = data.WEAPONS[evo.weaponId];
+        const pDef = data.PASSIVES[evo.passiveId];
+        cards.push({
+          kind: 'evolution',
+          id: evo.id,
+          weaponId: evo.weaponId,
+          passiveId: evo.passiveId,
+          name: evo.name,
+          icon: evo.icon,
+          color: evo.color,
+          rarity: 'legendary',
+          tag: '✨ EWOLUCJA!',
+          desc: evo.description,
+          pairHint: `🌟 Połączenie: ${wDef ? wDef.name : evo.weaponId} + ${pDef ? pDef.name : evo.passiveId}`,
+          evoHint: null
+        });
+        usedKeys.add('evo:' + evo.id);
+      }
+
+      // 2. Zbuduj ważoną pulę kandydatów (bronie + relikty)
+      const candidates = [];
+
+      for (const w of data.WEAPONS_LIST) {
+        if (r.banishedWeapons.has(w.id)) continue;
+        if (r.evolutions[w.id]) continue;
+        const curLvl = r.weapons[w.id] || 0;
+        if (curLvl >= w.maxLevel) continue;
+        if (curLvl === 0 && weaponCount >= maxWeapons) continue;
+
+        let weight = curLvl > 0 ? 15 + curLvl * 3 : 9;
+        // Synergia: wyższa waga, jeśli gracz ma już sparowany relikt!
+        if (w.pairPassiveId && (r.passives[w.pairPassiveId] || 0) > 0) weight += 10;
+        if (curLvl === w.maxLevel - 1) weight += 6;
+
+        const nextLvl = curLvl + 1;
+        const pDef = w.pairPassiveId ? data.PASSIVES[w.pairPassiveId] : null;
+        const eDef = w.evolutionId ? data.EVOLUTIONS[w.evolutionId] : null;
+        let pairHint = '';
+        let evoHint = null;
+        if (pDef && eDef) {
+          const hasPair = (r.passives[pDef.id] || 0) > 0;
+          pairHint = hasPair
+            ? `✨ Para gotowa: ${pDef.icon} ${pDef.name} → ${eDef.name}`
+            : `🔗 Ewolucja z: ${pDef.icon} ${pDef.name} → ${eDef.name}`;
+          evoHint = {
+            partnerId: pDef.id,
+            partnerName: pDef.name,
+            partnerIcon: pDef.icon,
+            evoId: eDef.id,
+            evoName: eDef.name,
+            evoIcon: eDef.icon,
+            ownedPartner: hasPair
+          };
+        }
+
+        candidates.push({
+          weight,
+          key: 'w:' + w.id,
+          card: {
+            kind: 'weapon',
+            id: w.id,
+            name: w.name,
+            icon: w.icon,
+            color: w.color,
+            rarity: nextLvl >= 5 ? 'epic' : nextLvl >= 3 ? 'rare' : 'common',
+            tag: curLvl === 0 ? 'NOWE ZAKLĘCIE' : `POZ. ${nextLvl}`,
+            desc: w.levelDescs[nextLvl - 1] || w.shortDesc,
+            pairHint,
+            evoHint
+          }
+        });
+      }
+
+      for (const p of data.PASSIVES_LIST) {
+        if (r.banishedPassives.has(p.id)) continue;
+        const curLvl = r.passives[p.id] || 0;
+        if (curLvl >= p.maxLevel) continue;
+        if (curLvl === 0 && passiveCount >= MAX_PASSIVES) continue;
+
+        let weight = curLvl > 0 ? 11 + curLvl * 2 : 9;
+        // Wyższa waga jeśli gracz posiada broń parującą się z tym reliktem!
+        const pairedWLvl = p.evolutionWeaponId ? (r.weapons[p.evolutionWeaponId] || 0) : 0;
+        if (pairedWLvl > 0) {
+          weight += curLvl === 0 ? (pairedWLvl >= 4 ? 28 : 18) : 7;
+        }
+
+        const nextLvl = curLvl + 1;
+        const wDef = p.evolutionWeaponId ? data.WEAPONS[p.evolutionWeaponId] : null;
+        const eDef = p.evolutionId ? data.EVOLUTIONS[p.evolutionId] : null;
+        let pairHint = '';
+        let evoHint = null;
+        if (wDef && eDef) {
+          const hasW = (r.weapons[wDef.id] || 0) > 0;
+          pairHint = hasW
+            ? `✨ Ewoluuje: ${wDef.icon} ${wDef.name} → ${eDef.name}`
+            : `🔗 Para dla: ${wDef.icon} ${wDef.name}`;
+          evoHint = {
+            partnerId: wDef.id,
+            partnerName: wDef.name,
+            partnerIcon: wDef.icon,
+            evoId: eDef.id,
+            evoName: eDef.name,
+            evoIcon: eDef.icon,
+            ownedPartner: hasW
+          };
+        }
+
+        candidates.push({
+          weight,
+          key: 'p:' + p.id,
+          card: {
+            kind: 'passive',
+            id: p.id,
+            name: p.name,
+            icon: p.icon,
+            color: p.color,
+            rarity: nextLvl >= 5 ? 'epic' : nextLvl >= 3 ? 'rare' : 'common',
+            tag: curLvl === 0 ? 'NOWY RELIKT' : `POZ. ${nextLvl}`,
+            desc: p.levelDescs[nextLvl - 1] || p.descPerLevel,
+            pairHint,
+            evoHint
+          }
+        });
+      }
+
+      // Losowanie bez powtórzeń do 3 kart
+      while (cards.length < 3 && candidates.length > 0) {
+        let totalW = 0;
+        for (const c of candidates) totalW += c.weight;
+        let roll = Math.random() * totalW;
+        let pickedIdx = 0;
+        for (let i = 0; i < candidates.length; i++) {
+          roll -= candidates[i].weight;
+          if (roll <= 0) { pickedIdx = i; break; }
+        }
+        const [picked] = candidates.splice(pickedIdx, 1);
+        if (!usedKeys.has(picked.key)) {
+          usedKeys.add(picked.key);
+          cards.push(picked.card);
+        }
+      }
+
+      // Karty zapasowe (gdy wszystkie bronie/relikty wymaksowane lub wygnane)
+      if (cards.length < 3) {
+        cards.push({
+          kind: 'heal',
+          id: 'meadow_feast',
+          name: 'Miodowa Uczta Polany',
+          icon: '🍓',
+          color: '#78f0a8',
+          rarity: 'rare',
+          tag: 'LECZENIE',
+          desc: 'Przywraca 45% maksymalnego zdrowia Liska i rozsyła falę ochronną.',
+          pairHint: '',
+          evoHint: null
+        });
+      }
+      if (cards.length < 3) {
+        cards.push({
+          kind: 'stardust',
+          id: 'star_cache',
+          name: 'Garść Gwiezdnego Pyłu',
+          icon: '✨',
+          color: '#ffe066',
+          rarity: 'epic',
+          tag: 'SKARB',
+          desc: 'Dodaje +25 Gwiezdnego Pyłu do łupów wyprawy oraz +500 pkt wyniku.',
+          pairHint: '',
+          evoHint: null
+        });
+      }
+      if (cards.length < 3) {
+        cards.push({
+          kind: 'heal',
+          id: 'starlight_blessing',
+          name: 'Błogosławieństwo Świetlików',
+          icon: '🌟',
+          color: '#9ee8ff',
+          rarity: 'epic',
+          tag: 'WZMOCNIENIE',
+          desc: 'Odnawia 30% HP oraz zwiększa obrażenia o +20% na 25 sekund.',
+          pairHint: '',
+          evoHint: null
+        });
+      }
+
+      return cards.slice(0, 3);
+    }
+
+    _openNextLevelUp() {
+      const r = this.run;
+      if (!r || r.pendingLevelUps <= 0) return;
+      r.pendingLevelUps--;
+      r.currentCards = this._generateLevelUpCards();
+      this.modeState = 'levelup';
+      this._resetPointer();
+      this.keys = Object.create(null);
+      this._audio('levelUp');
+      this._emit('onLevelUp', {
+        level: r.player.level,
+        cards: r.currentCards,
+        rerollsLeft: r.rerollsLeft,
+        banishesLeft: r.banishesLeft
+      });
+      this._pushHudUpdate(true);
+    }
+
+    chooseCard(cardIndex) {
+      const r = this.run;
+      if (!r || this.modeState !== 'levelup' || !r.currentCards) return false;
+      const card = r.currentCards[cardIndex];
+      if (!card) return false;
+
+      this._applyCard(card);
+      r.currentCards = null;
+
+      if (r.pendingLevelUps > 0) {
+        this._openNextLevelUp();
+      } else {
+        this.modeState = 'playing';
+      }
+      this._pushHudUpdate(true);
+      return true;
+    }
+
+    _applyCard(card) {
+      const data = getData();
+      const r = this.run;
+      if (!card || !r) return;
+
+      if (card.kind === 'evolution') {
+        const evo = data.EVOLUTIONS[card.id];
+        if (evo) this._grantEvolution(evo);
+      } else if (card.kind === 'weapon') {
+        const cur = r.weapons[card.id] || 0;
+        if (cur === 0) r.weaponOrder.push(card.id);
+        r.weapons[card.id] = Math.min(5, cur + 1);
+        this._audio('uiClick');
+      } else if (card.kind === 'passive') {
+        const cur = r.passives[card.id] || 0;
+        if (cur === 0) r.passiveOrder.push(card.id);
+        r.passives[card.id] = Math.min(5, cur + 1);
+        if (card.id === 'honeyheart') {
+          r.player.hp = Math.min(r.player.maxHp + 22, r.player.hp + 22);
+        }
+        this._audio('uiClick');
+      } else if (card.kind === 'heal') {
+        const healAmt = Math.round(r.player.maxHp * (card.id === 'starlight_blessing' ? 0.30 : 0.45));
+        r.player.hp = Math.min(r.player.maxHp, r.player.hp + healAmt);
+        this._addFloatText(r.player.x, r.player.y - 38, `+${healAmt} HP`, '#78f5ad', 1.2);
+        if (card.id === 'starlight_blessing') {
+          this._addBuff('star_bless', 'Blask Świetlików (+20% Dmg)', '🌟', 25, 0.20, 0);
+        }
+        this._audio('heal');
+      } else if (card.kind === 'stardust') {
+        r.stardustInRun += 25;
+        r.score += 500;
+        this._addFloatText(r.player.x, r.player.y - 38, '+25 ✨', '#ffe066', 1.25);
+        this._audio('chest');
+      }
+
+      this._recomputeStats();
+    }
+
+    _grantEvolution(evo) {
+      const r = this.run;
+      if (!r || !evo) return;
+      if (r.evolutions[evo.weaponId]) return;
+      r.evolutions[evo.weaponId] = evo.id;
+      if (!r.evolutionIds.includes(evo.id)) r.evolutionIds.push(evo.id);
+      r.score += 1000;
+      r.bannerText = `✨ EWOLUCJA: ${evo.name}!`;
+      r.bannerTimer = 4.2;
+      r.evoBannerAnim = { evo, timer: 0, dur: 2.2 };
+
+      this._audio('evolution');
+      this._spawnBurst(r.player.x, r.player.y, evo.color || '#ffe066', 32, 260);
+      this._addShake(0.32, 8);
+      this._emit('onEvolution', evo);
+      this._emit('onToast', `✨ Legendarna Ewolucja: ${evo.icon} ${evo.name}!`, 'evo');
+    }
+
+    rerollCards() {
+      const r = this.run;
+      if (!r || this.modeState !== 'levelup' || r.rerollsLeft <= 0) return false;
+      r.rerollsLeft--;
+      r.currentCards = this._generateLevelUpCards();
+      this._audio('uiClick');
+      this._emit('onLevelUp', {
+        level: r.player.level,
+        cards: r.currentCards,
+        rerollsLeft: r.rerollsLeft,
+        banishesLeft: r.banishesLeft
+      });
+      this._pushHudUpdate(true);
+      return true;
+    }
+
+    banishCard(cardIndex) {
+      const r = this.run;
+      if (!r || this.modeState !== 'levelup' || r.banishesLeft <= 0 || !r.currentCards) return false;
+      const card = r.currentCards[cardIndex];
+      if (!card) return false;
+
+      if (card.kind === 'weapon') {
+        r.banishedWeapons.add(card.id);
+      } else if (card.kind === 'passive') {
+        r.banishedPassives.add(card.id);
+      } else {
+        // Nie pozwalamy zmarnować wygnania na ewolucję lub leczenie — jeśli jednak kliknięto, zwracamy false z podpowiedzią
+        this._emit('onToast', 'Wygnanie działa na karty zaklęć i reliktów!', 'info');
+        return false;
+      }
+
+      r.banishesLeft--;
+      this._audio('uiClick');
+      this._emit('onToast', `🚫 Wygnano z puli: ${card.name}`, 'info');
+
+      // Wylosuj świeżą kartę zastępczą (lub nowy zestaw 3 kart bez wygnanej)
+      const freshSet = this._generateLevelUpCards();
+      const existingIds = new Set(r.currentCards.filter((_, i) => i !== cardIndex).map((c) => `${c.kind}:${c.id}`));
+      const replacement = freshSet.find((c) => !existingIds.has(`${c.kind}:${c.id}`));
+      if (replacement) {
+        r.currentCards = r.currentCards.map((c, i) => (i === cardIndex ? replacement : c));
+      } else {
+        r.currentCards = freshSet;
+      }
+
+      this._emit('onLevelUp', {
+        level: r.player.level,
+        cards: r.currentCards,
+        rerollsLeft: r.rerollsLeft,
+        banishesLeft: r.banishesLeft
+      });
+      this._pushHudUpdate(true);
+      return true;
+    }
+
+    _openTreasureChest(chest) {
+      const data = getData();
+      const r = this.run;
+      if (!r) return;
+
+      // Ruletka Skrzyni Skarbów: 1× (Złota) / 3× (Potrójna) / 5× (Legendarna Pięciokrotna)!
+      const luck = r.stats ? r.stats.luck : 0;
+      const dailyChestBoost = (r.dailyMods && r.dailyMods.chestBonusChance) ? 0.12 : 0;
+      const p5 = clamp(0.08 + luck * 0.16 + dailyChestBoost * 0.5, 0.08, 0.34);
+      const p3 = clamp(0.28 + luck * 0.24 + dailyChestBoost, 0.28, 0.56);
+      const roll = Math.random();
+      let tier = 1;
+      let tierLabel = '🧰 ZŁOTA SKRZYNIA SKARBÓW';
+      if (roll < p5) {
+        tier = 5;
+        tierLabel = '👑 LEGENDARNA PIĘCIOKROTNA SKRZYNIA!';
+      } else if (roll < p5 + p3) {
+        tier = 3;
+        tierLabel = '✨ POTRÓJNA ZŁOTA SKRZYNIA!';
+      }
+
+      const items = [];
+      const maxWeapons = (r.dailyMods && r.dailyMods.maxWeapons) ? r.dailyMods.maxWeapons : MAX_WEAPONS;
+
+      // 1. GWARANTOWANA ewolucja (ma absolutne pierwszeństwo!)
+      const readyEvos = data.getAvailableEvolutions(r.weapons, r.passives, r.evolutionIds);
+      for (let i = 0; i < readyEvos.length && items.length < tier; i++) {
+        const evoGranted = readyEvos[i];
+        this._grantEvolution(evoGranted);
+        items.push({
+          kind: 'evolution',
+          id: evoGranted.id,
+          name: evoGranted.name,
+          icon: evoGranted.icon,
+          color: evoGranted.color,
+          tag: '✨ EWOLUCJA!',
+          desc: evoGranted.description,
+          isEvolution: true
+        });
+      }
+
+      // 2. Wypełnij pozostałe sloty do `tier` (ulepszenia posiadanych, potem nowe, potem skarby Pyłu)
+      while (items.length < tier) {
+        const upgradeable = [];
+        for (const wId of r.weaponOrder) {
+          if (r.evolutions[wId]) continue;
+          const wDef = data.WEAPONS[wId];
+          if (wDef && (r.weapons[wId] || 0) < wDef.maxLevel) {
+            upgradeable.push({ kind: 'weapon', def: wDef, cur: r.weapons[wId] });
+          }
+        }
+        for (const pId of r.passiveOrder) {
+          const pDef = data.PASSIVES[pId];
+          if (pDef && (r.passives[pId] || 0) < pDef.maxLevel) {
+            upgradeable.push({ kind: 'passive', def: pDef, cur: r.passives[pId] });
+          }
+        }
+
+        if (upgradeable.length > 0) {
+          const pick = upgradeable[randInt(0, upgradeable.length - 1)];
+          const nextLvl = pick.cur + 1;
+          if (pick.kind === 'weapon') {
+            r.weapons[pick.def.id] = nextLvl;
+            items.push({
+              kind: 'weapon',
+              id: pick.def.id,
+              name: pick.def.name,
+              icon: pick.def.icon,
+              color: pick.def.color,
+              tag: `POZ. ${nextLvl}`,
+              desc: pick.def.levelDescs[nextLvl - 1] || pick.def.shortDesc,
+              isEvolution: false
+            });
+          } else {
+            r.passives[pick.def.id] = nextLvl;
+            if (pick.def.id === 'honeyheart') {
+              r.player.hp = Math.min(r.player.maxHp + 22, r.player.hp + 22);
+            }
+            items.push({
+              kind: 'passive',
+              id: pick.def.id,
+              name: pick.def.name,
+              icon: pick.def.icon,
+              color: pick.def.color,
+              tag: `POZ. ${nextLvl}`,
+              desc: pick.def.levelDescs[nextLvl - 1] || pick.def.descPerLevel,
+              isEvolution: false
+            });
+          }
+          // Jeśli właśnie odblokowano nową ewolucję i mamy jeszcze sloty w skrzyni 3x/5x — sprawdź!
+          const nextEvos = data.getAvailableEvolutions(r.weapons, r.passives, r.evolutionIds);
+          if (nextEvos.length > 0 && items.length < tier) {
+            const ev = nextEvos[0];
+            this._grantEvolution(ev);
+            items.push({
+              kind: 'evolution',
+              id: ev.id,
+              name: ev.name,
+              icon: ev.icon,
+              color: ev.color,
+              tag: '✨ EWOLUCJA!',
+              desc: ev.description,
+              isEvolution: true
+            });
+          }
+        } else {
+          // Spróbuj dobrać nowe zaklęcie/relikt jeśli jest wolny slot
+          const newPool = [];
+          if (r.weaponOrder.length < maxWeapons) {
+            for (const w of data.WEAPONS_LIST) {
+              if (!r.weapons[w.id] && !r.banishedWeapons.has(w.id)) newPool.push({ kind: 'weapon', def: w });
+            }
+          }
+          if (r.passiveOrder.length < MAX_PASSIVES) {
+            for (const p of data.PASSIVES_LIST) {
+              if (!r.passives[p.id] && !r.banishedPassives.has(p.id)) newPool.push({ kind: 'passive', def: p });
+            }
+          }
+          if (newPool.length > 0) {
+            const np = newPool[randInt(0, newPool.length - 1)];
+            if (np.kind === 'weapon') {
+              r.weaponOrder.push(np.def.id);
+              r.weapons[np.def.id] = 1;
+              items.push({
+                kind: 'weapon',
+                id: np.def.id,
+                name: np.def.name,
+                icon: np.def.icon,
+                color: np.def.color,
+                tag: 'NOWE ZAKLĘCIE',
+                desc: np.def.levelDescs[0] || np.def.shortDesc,
+                isEvolution: false
+              });
+            } else {
+              r.passiveOrder.push(np.def.id);
+              r.passives[np.def.id] = 1;
+              items.push({
+                kind: 'passive',
+                id: np.def.id,
+                name: np.def.name,
+                icon: np.def.icon,
+                color: np.def.color,
+                tag: 'NOWY RELIKT',
+                desc: np.def.levelDescs[0] || np.def.descPerLevel,
+                isEvolution: false
+              });
+            }
+          } else {
+            // Wszystko wymaksowane — sakiewka Gwiezdnego Pyłu!
+            r.stardustInRun += 10;
+            items.push({
+              kind: 'stardust',
+              id: 'chest_stardust_cache',
+              name: 'Sakiewka Gwiezdnego Pyłu',
+              icon: '✨',
+              color: '#ffe066',
+              tag: '+10 ✨',
+              desc: 'Lśniąca garść Gwiezdnego Pyłu z głębi skrzyni.',
+              isEvolution: false
+            });
+          }
+        }
+      }
+
+      const tierMult = tier === 5 ? 1.8 : tier === 3 ? 1.35 : 1.0;
+      const stardustBonus = Math.round((chest && chest.stardust ? chest.stardust : 8) * tierMult * (1 + luck * 0.35));
+      const healAmount = Math.round(r.player.maxHp * (tier === 5 ? 0.45 : tier === 3 ? 0.35 : 0.28) * (r.darkMoon.healMult || 1));
+      r.stardustInRun += stardustBonus;
+      r.player.hp = Math.min(r.player.maxHp, r.player.hp + healAmount);
+      r.score += 350 * tier;
+      this._recomputeStats();
+
+      this._audio('chest');
+      this._spawnBurst(r.player.x, r.player.y, '#ffe066', tier === 5 ? 42 : 26, 240);
+
+      r.pendingChest = { tier, tierLabel, items, stardustBonus, healAmount };
+      this.modeState = 'chest';
+      this._resetPointer();
+      this.keys = Object.create(null);
+
+      this._emit('onChestOpen', r.pendingChest);
+      this._pushHudUpdate(true);
+    }
+
+    closeChestModal() {
+      const r = this.run;
+      if (!r || this.modeState !== 'chest') return false;
+      r.pendingChest = null;
+      if (r.queuedChests > 0) {
+        r.queuedChests--;
+        this._openTreasureChest({ stardust: 10 });
+      } else if (r.pendingLevelUps > 0) {
+        this._openNextLevelUp();
+      } else {
+        this.modeState = 'playing';
+      }
+      this._pushHudUpdate(true);
+      return true;
+    }
+
+    /* ------------------------------------------------------------------------
+       4. GŁÓWNY KROK SYMULACJI (60 FPS)
+    ------------------------------------------------------------------------ */
+
+    _triggerHitStop(sec, force) {
+      if (this.headless || !this.run) return;
+      const r = this.run;
+      if (!force && r.hitStopCd > 0) return;
+      r.hitStopTimer = Math.max(r.hitStopTimer, sec);
+      if (!force) r.hitStopCd = 0.18;
+    }
+
+    step(dt) {
+      const safeDt = clamp(Number.isFinite(dt) ? dt : 0.016, 0, 0.05);
+      this.time += safeDt;
+
+      const r = this.run;
+      if (!r || this.modeState !== 'playing') return;
+
+      // Hit-Stop (wstrzymanie fizyki na ułamek sekundy przy wielkich trafieniach — wyłączone w headless!)
+      if (!this.headless) {
+        if (r.hitStopCd > 0) r.hitStopCd = Math.max(0, r.hitStopCd - safeDt);
+        if (r.hitStopTimer > 0) {
+          r.hitStopTimer = Math.max(0, r.hitStopTimer - safeDt);
+          return;
+        }
+      }
+
+      this._stepCore(safeDt);
+    }
+
+    stepHeadless(dt) {
+      const safeDt = clamp(Number.isFinite(dt) ? dt : 0.016, 0, 0.1);
+      this.time += safeDt;
+
+      const r = this.run;
+      if (!r || this.modeState !== 'playing') return;
+
+      if (this.botInput.wantDash) {
+        this.botInput.wantDash = false;
+        this.triggerDash();
+      }
+      if (this.botInput.wantUlt) {
+        this.botInput.wantUlt = false;
+        this.triggerUltimate();
+      }
+
+      this._stepCore(safeDt);
+    }
+
+    _stepCore(safeDt) {
+      const r = this.run;
+      if (!r || this.modeState !== 'playing') return;
+
+      r.elapsed += safeDt;
+      if (r.bannerTimer > 0) {
+        r.bannerTimer = Math.max(0, r.bannerTimer - safeDt);
+        if (r.bannerTimer === 0) r.bannerText = '';
+      }
+      if (r.evoBannerAnim) {
+        r.evoBannerAnim.timer += safeDt;
+        if (r.evoBannerAnim.timer >= r.evoBannerAnim.dur) r.evoBannerAnim = null;
+      }
+      if (r.phoenixAnim) {
+        r.phoenixAnim.t += safeDt;
+        if (r.phoenixAnim.t >= r.phoenixAnim.dur) r.phoenixAnim = null;
+      }
+
+      // Wstrząs ekranu
+      if (r.shakeTime > 0) {
+        r.shakeTime = Math.max(0, r.shakeTime - safeDt);
+      }
+
+      this._updateBuffs(safeDt);
+      this._updatePlayer(safeDt);
+      this._updateUltimate(safeDt);
+      this._updateSpawning(safeDt);
+      this._updateShrine(safeDt);
+      this._updateEncounters(safeDt);
+      if (this.modeState !== 'playing') return;
+      this._updateWeapons(safeDt);
+      this._updateMoonClones(safeDt);
+      this._updatePlayerProjectiles(safeDt);
+      this._updateStarfalls(safeDt);
+      this._updateFirePools(safeDt);
+      this._updateShockwaves(safeDt);
+      this._updateLightning(safeDt);
+      this._updateBossTelegraphs(safeDt);
+      if (this.modeState !== 'playing') return;
+      this._updateEnemies(safeDt);
+      if (this.modeState !== 'playing') return;
+      this._updateEnemyProjectiles(safeDt);
+      if (this.modeState !== 'playing') return;
+      this._updatePickupsAndChests(safeDt);
+      if (this.modeState !== 'playing') return;
+      this._updateParticlesAndText(safeDt);
+
+      // Kamera płynnie podąża za Liskiem
+      const camLerp = 1 - Math.exp(-8.5 * safeDt);
+      r.camX = lerp(r.camX, r.player.x, camLerp);
+      r.camY = lerp(r.camY, r.player.y, camLerp);
+
+      // Dynamiczna intensywność muzyki warstwowej (~4 Hz, pomijana w headless)
+      if (!this.headless) {
+        r.musicIntensityTimer += safeDt;
+        if (r.musicIntensityTimer >= 0.25) {
+          r.musicIntensityTimer = 0;
+          const enemyPressure = clamp(r.enemies.length / 65, 0, 0.72);
+          const lowHpBoost = (r.player.hp / Math.max(1, r.player.maxHp)) < 0.30 ? 0.30 : 0;
+          const bossBoost = (r.activeBoss && r.activeBoss.hp > 0) ? 0.45 : 0;
+          this._audio('setIntensity', clamp(enemyPressure + lowHpBoost + bossBoost, 0, 1));
+        }
+      }
+
+      // Sprawdź ewentualne oczekujące awanse poziomu
+      if (r.pendingLevelUps > 0 && this.modeState === 'playing') {
+        this._openNextLevelUp();
+        return;
+      }
+
+      // HUD ~13 Hz (w headless tylko gdy zarejestrowany callback)
+      if (!this.headless || (this.callbacks && typeof this.callbacks.onHudUpdate === 'function')) {
+        r.hudTimer += safeDt;
+        if (r.hudTimer >= 0.075) {
+          r.hudTimer = 0;
+          this._pushHudUpdate(false);
+        }
+      }
+    }
+
+    _readMoveInput() {
+      if (this.headless) {
+        let bx = this.botInput.moveX;
+        let by = this.botInput.moveY;
+        const blen = Math.hypot(bx, by);
+        if (blen > 1) {
+          bx /= blen;
+          by /= blen;
+        }
+        return { x: bx, y: by, len: Math.min(1, blen) };
+      }
+
+      let ix = 0;
+      let iy = 0;
+      if (this.keys.KeyW || this.keys.ArrowUp || this.keys.w) iy -= 1;
+      if (this.keys.KeyS || this.keys.ArrowDown || this.keys.s) iy += 1;
+      if (this.keys.KeyA || this.keys.ArrowLeft || this.keys.a) ix -= 1;
+      if (this.keys.KeyD || this.keys.ArrowRight || this.keys.d) ix += 1;
+
+      if (ix === 0 && iy === 0 && (this._gpAxis.x !== 0 || this._gpAxis.y !== 0)) {
+        ix = this._gpAxis.x;
+        iy = this._gpAxis.y;
+      }
+      if (ix === 0 && iy === 0 && this.pointer.active) {
+        ix = this.pointer.dx;
+        iy = this.pointer.dy;
+      }
+      const len = Math.hypot(ix, iy);
+      if (len > 1) {
+        ix /= len;
+        iy /= len;
+      }
+      return { x: ix, y: iy, len: Math.min(1, len) };
+    }
+
+    _updateBuffs(dt) {
+      const r = this.run;
+      let changed = false;
+      for (let i = r.activeBuffs.length - 1; i >= 0; i--) {
+        r.activeBuffs[i].timeLeft -= dt;
+        if (r.activeBuffs[i].timeLeft <= 0) {
+          r.activeBuffs.splice(i, 1);
+          changed = true;
+        }
+      }
+      if (r.player.harpSpeedTimer > 0) {
+        r.player.harpSpeedTimer -= dt;
+        if (r.player.harpSpeedTimer <= 0) {
+          r.player.harpSpeedTimer = 0;
+          changed = true;
+        }
+      }
+      if (changed) this._recomputeStats();
+    }
+
+    _addBuff(id, name, icon, duration, dmgBonus, speedBonus) {
+      const r = this.run;
+      const existing = r.activeBuffs.find((b) => b.id === id);
+      if (existing) {
+        existing.timeLeft = Math.max(existing.timeLeft, duration);
+      } else {
+        r.activeBuffs.push({ id, name, icon, timeLeft: duration, dmgBonus: dmgBonus || 0, speedBonus: speedBonus || 0 });
+      }
+      this._recomputeStats();
+    }
+
+    _updatePlayer(dt) {
+      const r = this.run;
+      const pl = r.player;
+
+      if (pl.invulnTimer > 0) pl.invulnTimer = Math.max(0, pl.invulnTimer - dt);
+      if (pl.hitFlash > 0) pl.hitFlash = Math.max(0, pl.hitFlash - dt * 3.4);
+      if (pl.dashCd > 0) pl.dashCd = Math.max(0, pl.dashCd - dt);
+
+      // Regeneracja HP z Miodowego Serca
+      if (r.stats.regenPerSec > 0 && pl.hp < pl.maxHp) {
+        pl.regenAccum += r.stats.regenPerSec * dt;
+        if (pl.regenAccum >= 1) {
+          const whole = Math.floor(pl.regenAccum);
+          pl.regenAccum -= whole;
+          pl.hp = Math.min(pl.maxHp, pl.hp + whole);
+        }
+      }
+
+      const prevX = pl.x;
+      const prevY = pl.y;
+
+      // Ruch lub Magiczny Sus
+      if (pl.dashTimer > 0) {
+        pl.dashTimer = Math.max(0, pl.dashTimer - dt);
+        const dashSpeed = r.stats.speed * 3.25;
+        pl.vx = pl.dashDirX * dashSpeed;
+        pl.vy = pl.dashDirY * dashSpeed;
+        pl.x += pl.vx * dt;
+        pl.y += pl.vy * dt;
+
+        // Powidok susu
+        if (!this.headless && (pl.afterimages.length === 0 || distSq(pl.afterimages[pl.afterimages.length - 1].x, pl.afterimages[pl.afterimages.length - 1].y, pl.x, pl.y) > 220)) {
+          pl.afterimages.push({ x: pl.x, y: pl.y, facing: pl.facing, alpha: 0.65 });
+        }
+      } else {
+        const move = this._readMoveInput();
+        pl.vx = move.x * r.stats.speed;
+        pl.vy = move.y * r.stats.speed;
+        pl.x += pl.vx * dt;
+        pl.y += pl.vy * dt;
+        if (move.len > 0.08) {
+          pl.lastDirX = move.x / (move.len || 1);
+          pl.lastDirY = move.y / (move.len || 1);
+          if (Math.abs(move.x) > 0.05) pl.facing = move.x < 0 ? -1 : 1;
+          pl.walkPhase += dt * (8.5 * r.stats.speedMult);
+        } else {
+          pl.walkPhase *= Math.max(0, 1 - dt * 6);
+        }
+      }
+
+      // Ślady łapek Liska co ~28 px podczas biegu (max 45, czas życia 2.6s)
+      if (!this.headless) {
+        const moved = Math.hypot(pl.x - prevX, pl.y - prevY);
+        if (moved > 0.5) {
+          pl.pawDistAccum += moved;
+          if (pl.pawDistAccum >= 28) {
+            pl.pawDistAccum %= 28;
+            const moveAng = Math.atan2(pl.y - prevY, pl.x - prevX);
+            r.pawprints.push({
+              x: pl.x,
+              y: pl.y + 4,
+              angle: moveAng,
+              life: 2.6,
+              maxLife: 2.6
+            });
+            if (r.pawprints.length > 45) r.pawprints.shift();
+          }
+        }
+        for (let i = r.pawprints.length - 1; i >= 0; i--) {
+          r.pawprints[i].life -= dt;
+          if (r.pawprints[i].life <= 0) r.pawprints.splice(i, 1);
+        }
+      }
+
+      // Zanikanie powidoków
+      for (let i = pl.afterimages.length - 1; i >= 0; i--) {
+        pl.afterimages[i].alpha -= dt * 2.4;
+        if (pl.afterimages[i].alpha <= 0) pl.afterimages.splice(i, 1);
+      }
+    }
+
+    _damagePlayer(amount, sourceName) {
+      const r = this.run;
+      const pl = r.player;
+      if (pl.invulnTimer > 0 || this.modeState !== 'playing') return;
+
+      const dmg = Math.max(1, Math.round(amount));
+      pl.hp -= dmg;
+      pl.invulnTimer = 0.50;
+      pl.hitFlash = 1.0;
+      if (sourceName) r.lastDamageSource = sourceName;
+
+      this._audio('playerHurt');
+      this._addShake(0.20, 6);
+      this._addFloatText(pl.x, pl.y - 34, `-${dmg}`, '#ff6b7a', 1.15);
+      this._spawnBurst(pl.x, pl.y, '#ff6b7a', 10, 140);
+
+      // Pasyw Liska Mroźnego: fala spowolnienia wokół liska po otrzymaniu obrażeń!
+      if (r.fox.id === 'frost' || (r.fox.bonuses && r.fox.bonuses.slowOnHit)) {
+        const rad = 185 * r.stats.areaMult;
+        r.shockwaves.push({
+          kind: 'frost_pulse',
+          x: pl.x,
+          y: pl.y,
+          radius: rad,
+          t: 0,
+          dur: 0.45
+        });
+        for (const e of r.enemies) {
+          const d2 = distSq(pl.x, pl.y, e.x, e.y);
+          if (d2 <= rad * rad) {
+            e.slowTimer = Math.max(e.slowTimer, 3.0);
+            e.slowFactor = Math.min(e.slowFactor || 1, 0.55);
+            const d = Math.sqrt(d2) || 1;
+            const push = e.isBoss ? 25 : 135;
+            e.knockVx += ((e.x - pl.x) / d) * push;
+            e.knockVy += ((e.y - pl.y) / d) * push;
+          }
+        }
+      }
+
+      if (pl.hp <= 0) {
+        if (pl.revivesLeft > 0) {
+          this._triggerPhoenixRevive();
+        } else {
+          pl.hp = 0;
+          r.causeOfDeath = r.lastDamageSource || 'Nieznany wróg';
+          this._finishRun(false);
+        }
+      }
+
+      this._pushHudUpdate(true);
+    }
+
+    _triggerPhoenixRevive() {
+      const r = this.run;
+      const pl = r.player;
+      pl.revivesLeft--;
+      pl.hp = Math.max(1, Math.round(pl.maxHp * 0.60));
+      pl.invulnTimer = 2.5;
+      pl.hitFlash = 0;
+
+      r.phoenixAnim = { x: pl.x, y: pl.y, t: 0, dur: 1.45 };
+      r.bannerText = '🔥 ODRODZENIE FENIKSA!';
+      r.bannerTimer = 3.0;
+
+      this._audio('revive');
+      this._addShake(0.42, 12);
+      this._spawnBurst(pl.x, pl.y, '#ffaa44', 38, 300);
+
+      // Odrzuć i poparz wszystkich pobliskich wrogów, usuń pociski wroga
+      const blastR = 340;
+      for (const e of r.enemies) {
+        const d2 = distSq(pl.x, pl.y, e.x, e.y);
+        if (d2 <= blastR * blastR) {
+          const d = Math.sqrt(d2) || 1;
+          const force = e.isBoss ? 80 : 380;
+          e.knockVx += ((e.x - pl.x) / d) * force;
+          e.knockVy += ((e.y - pl.y) / d) * force;
+          this._hitEnemy(e, (e.isBoss ? 120 : 180) * r.stats.dmgMult, { sourceId: 'phoenix', color: '#ff9642', forceBurn: true });
+        }
+      }
+      r.enemyProjectiles.length = 0;
+
+      this._emit('onToast', '🔥 Pióro Feniksa! Odradzasz się z 60% HP i falą ognia!', 'gold');
+    }
+
+    /* ------------------------------------------------------------------------
+       5. FALE WROGÓW, BOSSOWIE, KAPLICZKA I SPOTKANIA (BORSUK / PAKT)
+    ------------------------------------------------------------------------ */
+
+    _getDayProgress() {
+      const r = this.run;
+      if (!r) return 0;
+      if (!r.endless) {
+        return clamp(r.elapsed / Math.max(1, r.targetDuration), 0, 1);
+      }
+      // W trybie nieskończonym delikatna pętla nocy i zorzy
+      return 0.65 + 0.35 * (0.5 + 0.5 * Math.sin((r.elapsed - r.targetDuration) * 0.04));
+    }
+
+    _getPhaseLabel() {
+      const r = this.run;
+      if (!r) return '';
+      if (r.endless) return '∞ Nieskończona Noc';
+      const labels = r.stage.phaseLabels || ['Polana'];
+      const p = this._getDayProgress();
+      const idx = Math.min(labels.length - 1, Math.floor(p * labels.length));
+      return labels[idx];
+    }
+
+    _triggerWaveEvent() {
+      const r = this.run;
+      const pl = r.player;
+      const eventType = r.waveEventIdx % 2 === 0 ? 'ring' : 'scarab_rush';
+      r.waveEventIdx++;
+
+      if (eventType === 'ring') {
+        const count = randInt(16, 22);
+        const pool = r.stage.enemyPool || ['moth'];
+        const ringEnemy = pool.includes('moth') ? 'moth' : (pool.includes('bat') ? 'bat' : pool[0]);
+        const ringR = 420;
+        const canSpawn = Math.max(4, Math.min(count, MAX_ENEMIES - r.enemies.length + 6));
+        for (let i = 0; i < canSpawn; i++) {
+          const a = (i / canSpawn) * TAU;
+          this._spawnEnemy(ringEnemy, pl.x + Math.cos(a) * ringR, pl.y + Math.sin(a) * ringR);
+        }
+        r.bannerText = '🌀 KRĄG LEŚNYCH STWORÓW OTACZA LISKA!';
+        r.bannerTimer = 3.6;
+        this._emit('onToast', '🌀 Wydarzenie Falowe: Krąg Stworów otacza polanę!', 'danger');
+      } else {
+        const dist = 380;
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * TAU + Math.random() * 0.5;
+          this._spawnEnemy(r.stage.rareEnemyId || 'scarab', pl.x + Math.cos(a) * dist, pl.y + Math.sin(a) * dist);
+        }
+        r.bannerText = '🪲 ZŁOTA GORĄCZKA ŻUCZKÓW (3×)!';
+        r.bannerTimer = 3.8;
+        this._emit('onToast', '🪲 Złota Gorączka Żuczków! Złap 3 Złote Żuczki naraz!', 'gold');
+      }
+      this._pushHudUpdate(true);
+    }
+
+    _updateSpawning(dt) {
+      const r = this.run;
+      const mode = r.mode;
+      const stage = r.stage;
+      const prog = r.elapsed / Math.max(1, r.targetDuration);
+      const dm = r.darkMoon;
+      const scarabRate = (r.dailyMods && r.dailyMods.scarabRateMult) || 1;
+
+      // Mini-boss 1
+      if (!r.miniBoss1Spawned && mode.miniBossFrac && prog >= mode.miniBossFrac) {
+        r.miniBoss1Spawned = true;
+        this._spawnBoss(stage.miniBossId, false);
+      }
+      // Mini-boss 2 (tryb Epicki)
+      if (!r.miniBoss2Spawned && mode.secondMiniBossFrac && prog >= mode.secondMiniBossFrac) {
+        r.miniBoss2Spawned = true;
+        this._spawnBoss(stage.secondMiniBossId || stage.miniBossId, false);
+      }
+      // Finałowy Boss
+      if (!r.finalBossSpawned && prog >= 1.0) {
+        r.finalBossSpawned = true;
+        this._spawnBoss(stage.finalBossId, true);
+      }
+      // Bossowie w trybie Nieskończonym
+      if (r.endless && !r.activeBoss && r.elapsed >= r.nextEndlessBossAt) {
+        const data = getData();
+        const list = data.BOSSES_LIST;
+        const pick = list[randInt(0, list.length - 1)];
+        this._spawnBoss(pick.id, false);
+        r.nextEndlessBossAt = r.elapsed + 145;
+      }
+
+      // Okresowe Wydarzenia Falowe (co ~85s: Krąg Stworów lub Złota Gorączka 3 Żuczków)
+      r.waveEventTimer -= dt;
+      if (r.waveEventTimer <= 0) {
+        r.waveEventTimer = randRange(80, 92);
+        this._triggerWaveEvent();
+      }
+
+      // Rzadki Złoty Żuczek (ucieka i upuszcza Skrzynię Skarbów!)
+      r.rareScarabTimer -= dt;
+      if (r.rareScarabTimer <= 0) {
+        r.rareScarabTimer = randRange(65, 95) / scarabRate;
+        const a = Math.random() * TAU;
+        const dist = Math.max(this.viewW, this.viewH) * 0.56 + 60;
+        this._spawnEnemy(stage.rareEnemyId || 'scarab', r.player.x + Math.cos(a) * dist, r.player.y + Math.sin(a) * dist);
+        this._emit('onToast', '🪲 Pojawił się rzadki Złoty Żuczek! Złap go po Skrzynię!', 'gold');
+      }
+
+      // Regularne fale (skalowane przez Mroczny Księżyc: Chmara Lasu)
+      r.spawnTimer -= dt;
+      if (r.spawnTimer <= 0) {
+        const intensity = r.endless ? 1.55 + (r.elapsed - r.targetDuration) / 360 : 0.45 + prog * 1.15;
+        const spawnMult = (mode.spawnRateMult || 1) * (dm.spawnRateMult || 1);
+        const interval = Math.max(0.22, (1.42 / (intensity * spawnMult)));
+        r.spawnTimer = interval;
+
+        const targetCap = Math.min(MAX_ENEMIES, Math.floor((26 + intensity * 62) * Math.min(1.35, dm.spawnRateMult || 1)));
+        if (r.enemies.length < targetCap) {
+          const pool = stage.enemyPool || ['slime'];
+          // Stopniowo odblokowujemy trudniejsze stworki z puli biomu
+          const unlockedCount = Math.max(2, Math.min(pool.length, Math.floor(2 + prog * pool.length)));
+          const packSize = Math.min(targetCap - r.enemies.length, randInt(1, Math.ceil((2.2 + intensity * 2.1) * Math.sqrt(dm.spawnRateMult || 1))));
+          const spawnDist = Math.max(this.viewW, this.viewH) * 0.56 + 75;
+          const baseAngle = Math.random() * TAU;
+
+          const chosenType = pool[randInt(0, unlockedCount - 1)];
+          // Nietoperze latają w stadach
+          const count = chosenType === 'bat' ? Math.min(packSize + 3, targetCap - r.enemies.length) : packSize;
+
+          for (let i = 0; i < count; i++) {
+            const ang = baseAngle + randRange(-0.42, 0.42);
+            const dist = spawnDist + randRange(0, 90);
+            const typeId = (i === 0 || chosenType === 'bat') ? chosenType : pool[randInt(0, unlockedCount - 1)];
+            this._spawnEnemy(typeId, r.player.x + Math.cos(ang) * dist, r.player.y + Math.sin(ang) * dist);
+          }
+        }
+      }
+    }
+
+    _spawnMerchant() {
+      const data = getData();
+      const r = this.run;
+      const pl = r.player;
+      const ang = Math.random() * TAU;
+      const dist = randRange(360, 440);
+      const rolled = data && typeof data.rollMerchantItems === 'function'
+        ? data.rollMerchantItems(4)
+        : [];
+      r.merchant = {
+        x: pl.x + Math.cos(ang) * dist,
+        y: pl.y + Math.sin(ang) * dist,
+        radius: 68,
+        life: 85,
+        seed: Math.random() * 100,
+        greeting: MERCHANT_GREETINGS[randInt(0, MERCHANT_GREETINGS.length - 1)],
+        items: rolled.map((it) => ({ ...it, bought: false }))
+      };
+      r.bannerText = '🦡 Borsuk-Alchemik rozbił swój wędrowny kram w pobliżu!';
+      r.bannerTimer = 4.0;
+      this._emit('onToast', '🦡 Borsuk-Alchemik zawitał na polanę! Znajdź zieloną ikonę B na radarze!', 'gold');
+      this._pushHudUpdate(true);
+    }
+
+    _spawnPactAltar() {
+      const data = getData();
+      const r = this.run;
+      const pl = r.player;
+      const ang = Math.random() * TAU;
+      const dist = randRange(370, 460);
+      const offers = data && typeof data.rollPactOffers === 'function'
+        ? data.rollPactOffers(2)
+        : [];
+      r.pactAltar = {
+        x: pl.x + Math.cos(ang) * dist,
+        y: pl.y + Math.sin(ang) * dist,
+        radius: 64,
+        life: 85,
+        seed: Math.random() * 100,
+        offers
+      };
+      r.bannerText = '🔮 Starożytny Ołtarz Paktu wyłonił się z mgły!';
+      r.bannerTimer = 3.8;
+      this._emit('onToast', '🔮 Pojawił się Ołtarz Paktu! Podejdź, jeśli odważysz się zawrzeć umowę!', 'gold');
+      this._pushHudUpdate(true);
+    }
+
+    _updateEncounters(dt) {
+      const r = this.run;
+      const pl = r.player;
+      const prog = r.elapsed / Math.max(1, r.targetDuration);
+
+      // Borsuk-Alchemik: 38% (i 72% w Epickiej, oraz cyklicznie w Nieskończonej)
+      if (!r.merchant) {
+        if (!r.merchant1Spawned && prog >= 0.38) {
+          r.merchant1Spawned = true;
+          this._spawnMerchant();
+        } else if (!r.merchant2Spawned && r.mode.id === 'epic' && prog >= 0.72) {
+          r.merchant2Spawned = true;
+          this._spawnMerchant();
+        } else if (r.endless && r.elapsed >= r.nextEndlessMerchantAt) {
+          r.nextEndlessMerchantAt = r.elapsed + 210;
+          this._spawnMerchant();
+        }
+      } else {
+        r.merchant.life -= dt;
+        const d2 = distSq(pl.x, pl.y, r.merchant.x, r.merchant.y);
+        if (d2 <= r.merchant.radius * r.merchant.radius) {
+          this.modeState = 'merchant';
+          this._resetPointer();
+          this.keys = Object.create(null);
+          this._audio('merchantOpen');
+          this._emit('onMerchantOpen', this._buildMerchantPayload());
+          this._pushHudUpdate(true);
+          return;
+        }
+        if (r.merchant.life <= 0) {
+          r.merchant = null;
+          this._pushHudUpdate(true);
+        }
+      }
+
+      // Ołtarz Paktu: 22% i 62% czasu rundy (oraz cyklicznie w Nieskończonej)
+      if (!r.pactAltar) {
+        if (!r.pact1Spawned && prog >= 0.22) {
+          r.pact1Spawned = true;
+          this._spawnPactAltar();
+        } else if (!r.pact2Spawned && prog >= 0.62) {
+          r.pact2Spawned = true;
+          this._spawnPactAltar();
+        } else if (r.endless && r.elapsed >= r.nextEndlessPactAt) {
+          r.nextEndlessPactAt = r.elapsed + 240;
+          this._spawnPactAltar();
+        }
+      } else {
+        r.pactAltar.life -= dt;
+        const d2 = distSq(pl.x, pl.y, r.pactAltar.x, r.pactAltar.y);
+        if (d2 <= r.pactAltar.radius * r.pactAltar.radius) {
+          this.modeState = 'pact';
+          this._resetPointer();
+          this.keys = Object.create(null);
+          this._emit('onPactOpen', {
+            hp: Math.max(0, Math.round(pl.hp)),
+            maxHp: pl.maxHp,
+            offers: r.pactAltar.offers
+          });
+          this._pushHudUpdate(true);
+          return;
+        }
+        if (r.pactAltar.life <= 0) {
+          r.pactAltar = null;
+          this._pushHudUpdate(true);
+        }
+      }
+    }
+
+    _spawnEnemy(typeId, x, y, extraOpts) {
+      const data = getData();
+      const r = this.run;
+      const def = data.ENEMIES[typeId] || data.ENEMIES.slime;
+      const o = extraOpts || {};
+      const dm = r.darkMoon;
+      const rb = r.runBonuses;
+
+      const prog = r.elapsed / Math.max(1, r.targetDuration);
+      const dmLvl = dm.level || 0;
+      const dmHpPressure = 1 + dmLvl * 0.22;
+      const dmDmgPressure = 1 + dmLvl * 0.20;
+      const dmSpdPressure = 1 + dmLvl * 0.06;
+      const timeScale = r.endless
+        ? (3.2 + (r.elapsed - r.targetDuration) / 110)
+        : (1 + prog * 1.95 + prog * prog * 1.45);
+      const hpScale = timeScale * (r.stage.difficultyMult || 1) * (o.hpMult || 1) * (dm.enemyHpMult || 1) * dmHpPressure;
+      const dmgScale = (1 + prog * 0.95 + prog * prog * 0.50) * Math.pow(r.stage.difficultyMult || 1, 0.72) * (dm.enemyDmgMult || 1) * dmDmgPressure * (rb.pactEnemyDmgMult || 1);
+      const stageSpdRamp = 1 + Math.min(0.45, prog * 0.25) * (1 + (r.stage.index || 0) * 0.08);
+      const spdScale = (o.speedMult || 1) * stageSpdRamp * (dm.enemySpeedMult || 1) * dmSpdPressure * (rb.pactEnemySpeedMult || 1);
+
+      const maxHp = Math.max(8, Math.round(def.hp * hpScale));
+      const enemy = {
+        id: def.id,
+        def,
+        isBoss: false,
+        isFinalBoss: false,
+        isElite: Boolean(o.isElite),
+        eliteDropsChest: Boolean(o.eliteDropsChest),
+        isSplitShard: Boolean(o.isSplitShard),
+        x,
+        y,
+        vx: 0,
+        vy: 0,
+        knockVx: 0,
+        knockVy: 0,
+        facing: x < r.player.x ? 1 : -1,
+        hp: maxHp,
+        maxHp,
+        speed: def.speed * spdScale,
+        dmg: Math.max(3, Math.round(def.dmg * dmgScale * (o.isElite ? 1.30 : 1))),
+        radius: def.size * (o.sizeMult || 1),
+        spriteSize: def.spriteSize * (o.sizeMult || 1),
+        hitFlash: 0,
+        slowTimer: 0,
+        slowFactor: 1,
+        freezeTimer: 0,
+        burnTimer: 0,
+        burnDps: 0,
+        burnTick: 0,
+        burnSourceId: null,
+        vulnTimer: 0,
+        vulnPct: 0,
+        animPhase: Math.random() * TAU,
+        actionTimer: randRange(1.4, 3.2),
+        chargeTimer: 0,
+        chargeDirX: 0,
+        chargeDirY: 0,
+        fireflyHitCd: 0
+      };
+
+      r.enemies.push(enemy);
+      return enemy;
+    }
+
+    _spawnBoss(bossId, isFinalBoss) {
+      const data = getData();
+      const r = this.run;
+      const def = data.BOSSES[bossId] || data.BOSSES.mushroom_king;
+      const dm = r.darkMoon;
+      const rb = r.runBonuses;
+
+      const prog = r.elapsed / Math.max(1, r.targetDuration);
+      const dmLvl = dm.level || 0;
+      const endlessScale = r.endless ? (1.7 + (r.elapsed - r.targetDuration) / 190) : 1.0;
+      const miniFactor = isFinalBoss ? 1.0 : 0.65;
+      const evoScale = 1 + r.evolutionIds.length * 0.35;
+      const hpMult = Math.pow(r.stage.difficultyMult || 1, 0.72) * miniFactor * endlessScale * evoScale * (0.95 + prog * 0.25) * (dm.bossHpMult || 1) * (1 + dmLvl * 0.24);
+
+      const ang = Math.random() * TAU;
+      const dist = 420;
+      const maxHp = Math.round(def.hp * hpMult);
+
+      const boss = {
+        id: def.id,
+        def,
+        isBoss: true,
+        isFinalBoss: Boolean(isFinalBoss),
+        isElite: false,
+        phase: 1,
+        x: r.player.x + Math.cos(ang) * dist,
+        y: r.player.y + Math.sin(ang) * dist,
+        vx: 0,
+        vy: 0,
+        knockVx: 0,
+        knockVy: 0,
+        facing: 1,
+        hp: maxHp,
+        maxHp,
+        speed: def.speed * (dm.bossSpeedMult || 1) * (1 + dmLvl * 0.05) * (rb.pactEnemySpeedMult || 1),
+        dmg: Math.round(def.dmg * Math.pow(r.stage.difficultyMult || 1, 0.68) * endlessScale * (dm.enemyDmgMult || 1) * (1 + dmLvl * 0.20) * (rb.pactEnemyDmgMult || 1)),
+        radius: def.size,
+        spriteSize: def.spriteSize,
+        hitFlash: 0,
+        slowTimer: 0,
+        slowFactor: 1,
+        freezeTimer: 0,
+        burnTimer: 0,
+        burnDps: 0,
+        burnTick: 0,
+        burnSourceId: null,
+        vulnTimer: 0,
+        vulnPct: 0,
+        animPhase: 0,
+        patternIdx: 0,
+        patternTimer: 1.6,
+        leapState: null,
+        dashState: null,
+        fireflyHitCd: 0
+      };
+
+      r.enemies.push(boss);
+      r.activeBoss = boss;
+      r.bannerText = isFinalBoss
+        ? `👑 FINAŁOWY BOSS: ${def.name}!`
+        : `⚠️ MINI-BOSS: ${def.name}!`;
+      r.bannerTimer = 4.5;
+
+      this._audio('bossWarn');
+      this._audio('setBiome', 'boss');
+      this._addShake(0.4, 9);
+      this._emit('onToast', `${isFinalBoss ? '👑' : '⚠️'} Nadciąga ${def.name} — ${def.title}!`, 'danger');
+      this._pushHudUpdate(true);
+      return boss;
+    }
+
+    _updateShrine(dt) {
+      const r = this.run;
+      if (!r.shrine && r.elapsed >= r.nextShrineAt) {
+        const ang = Math.random() * TAU;
+        const dist = randRange(420, 590);
+        r.shrine = {
+          x: r.player.x + Math.cos(ang) * dist,
+          y: r.player.y + Math.sin(ang) * dist,
+          radius: 86,
+          progress: 0,
+          chargeTime: 3.8,
+          playerInside: false,
+          soundTick: 0
+        };
+        r.bannerText = '⛩️ Kapliczka Runiczna przebudziła się w pobliżu!';
+        r.bannerTimer = 3.5;
+        this._emit('onToast', '⛩️ Odnajdź Kapliczkę Runiczną i postój w kręgu po Błogosławieństwo!', 'gold');
+        this._pushHudUpdate(true);
+      }
+
+      if (r.shrine) {
+        const sh = r.shrine;
+        const d = Math.hypot(r.player.x - sh.x, r.player.y - sh.y);
+        sh.playerInside = d <= sh.radius + r.player.radius * 0.5;
+        if (sh.playerInside) {
+          sh.progress = Math.min(1, sh.progress + dt / sh.chargeTime);
+          sh.soundTick += dt;
+          if (sh.soundTick >= 0.42) {
+            sh.soundTick = 0;
+            this._audio('shrineCharge', sh.progress);
+          }
+          if (sh.progress >= 1) {
+            this._completeShrine(sh);
+          }
+        } else if (sh.progress > 0) {
+          sh.progress = Math.max(0, sh.progress - dt * 0.18);
+        }
+      }
+    }
+
+    _completeShrine(sh) {
+      const r = this.run;
+      r.shrinesCleared++;
+      r.score += 600;
+      this._audio('shrineComplete');
+      this._spawnBurst(sh.x, sh.y, '#ffe066', 32, 240);
+
+      const roll = randInt(0, 3);
+      if (roll === 0) {
+        r.player.hp = r.player.maxHp;
+        this._addFloatText(r.player.x, r.player.y - 42, 'PEŁNE HP!', '#7ef5ad', 1.35);
+        this._emit('onToast', '⛩️ Błogosławieństwo Kapliczki: Pełne Uzdrowienie!', 'gold');
+      } else if (roll === 1) {
+        for (const pk of r.pickups) {
+          if (pk.type === 'xp' || pk.type === 'stardust') pk.magnetized = true;
+        }
+        this._audio('magnet');
+        this._addFloatText(r.player.x, r.player.y - 42, 'WIELKI MAGNES!', '#8ce8ff', 1.35);
+        this._emit('onToast', '⛩️ Błogosławieństwo Kapliczki: Wielki Magnes Wróżek!', 'gold');
+      } else if (roll === 2) {
+        this._addBuff('shrine_power', 'Moc Kapliczki (+30% Dmg)', '⛩️', 25, 0.30, 0.15);
+        this._addFloatText(r.player.x, r.player.y - 42, '+30% MOCY (25s)!', '#ffd670', 1.35);
+        this._emit('onToast', '⛩️ Błogosławieństwo Kapliczki: +30% Obrażeń i +15% Prędkości (25s)!', 'gold');
+      } else {
+        r.stardustInRun += 8;
+        r.chests.push({ x: sh.x, y: sh.y, stardust: 10, seed: Math.random() * 100 });
+        this._addFloatText(sh.x, sh.y - 36, 'ZŁOTA SKRZYNIA +8 ✨', '#ffe066', 1.3);
+        this._emit('onToast', '⛩️ Błogosławieństwo Kapliczki: Złota Skrzynia i +8 Pyłu!', 'gold');
+      }
+
+      r.shrine = null;
+      r.nextShrineAt = r.elapsed + randRange(75, 105);
+      this._pushHudUpdate(true);
+    }
+
+    /* ------------------------------------------------------------------------
+       6. SYSTEM 10 BRONI + 8 LEGENDARNYCH EWOLUCJI
+    ------------------------------------------------------------------------ */
+
+    _findNearestEnemies(x, y, maxRange, limit) {
+      const r = this.run;
+      const maxR2 = maxRange * maxRange;
+      const list = [];
+      for (let i = 0; i < r.enemies.length; i++) {
+        const e = r.enemies[i];
+        if (e.hp <= 0) continue;
+        const d2 = distSq(x, y, e.x, e.y);
+        if (d2 <= maxR2) list.push({ e, d2 });
+      }
+      list.sort((a, b) => a.d2 - b.d2);
+      return list.slice(0, limit).map((item) => item.e);
+    }
+
+    _updateWeapons(dt) {
+      const data = getData();
+      const r = this.run;
+      const pl = r.player;
+
+      for (const wId of r.weaponOrder) {
+        const lvl = r.weapons[wId] || 0;
+        if (lvl <= 0) continue;
+        const wDef = data.WEAPONS[wId];
+        if (!wDef) continue;
+
+        const evoId = r.evolutions[wId] || null;
+        const evoDef = evoId ? data.EVOLUTIONS[evoId] : null;
+        const st = evoDef ? evoDef.stats : wDef.stats[Math.min(wDef.stats.length - 1, lvl - 1)];
+
+        if (wId === 'fireflies') {
+          this._updateFireflies(dt, lvl, st, evoId);
+          continue;
+        }
+        if (wId === 'bees') {
+          this._updateBees(dt, lvl, st);
+          continue;
+        }
+
+        const cd = (st.cooldown || 1.5) * r.stats.cdMult;
+        r.weaponTimers[wId] = (r.weaponTimers[wId] || 0) - dt;
+        if (r.weaponTimers[wId] <= 0) {
+          r.weaponTimers[wId] = cd;
+          this._fireWeapon(wId, lvl, st, evoId);
+        }
+      }
+    }
+
+    _updateFireflies(dt, lvl, st, evoId) {
+      const r = this.run;
+      const pl = r.player;
+      const isSunCrown = evoId === 'sun_crown';
+      const srcId = isSunCrown ? 'sun_crown' : 'fireflies';
+      const orbSpeed = st.orbitSpeed * r.stats.tomeSpeedBonus;
+      r.fireflyAngle += orbSpeed * dt;
+
+      const baseRadius = st.orbitRadius * r.stats.areaMult;
+      const hitRad = st.hitRadius * r.stats.areaMult;
+      const dmg = st.damage * r.stats.dmgMult;
+
+      // Korona Słońca: podwójny pierścień płonących gwiazd (wewnętrzny + zewnętrzny)!
+      const orbs = [];
+      if (isSunCrown) {
+        const innerCount = 4;
+        const outerCount = st.count || 8;
+        for (let i = 0; i < innerCount; i++) {
+          const a = -r.fireflyAngle * 1.15 + (i / innerCount) * TAU;
+          orbs.push({ x: pl.x + Math.cos(a) * (baseRadius * 0.58), y: pl.y + Math.sin(a) * (baseRadius * 0.58), idx: i });
+        }
+        for (let i = 0; i < outerCount; i++) {
+          const a = r.fireflyAngle + (i / outerCount) * TAU;
+          orbs.push({ x: pl.x + Math.cos(a) * baseRadius, y: pl.y + Math.sin(a) * baseRadius, idx: innerCount + i });
+        }
+      } else {
+        const count = st.count || 2;
+        for (let i = 0; i < count; i++) {
+          const a = r.fireflyAngle + (i / count) * TAU;
+          orbs.push({ x: pl.x + Math.cos(a) * baseRadius, y: pl.y + Math.sin(a) * baseRadius, idx: i });
+        }
+      }
+
+      // Ślady świetlików
+      if (!this.headless) {
+        while (r.fireflyTrails.length < orbs.length) r.fireflyTrails.push([]);
+        for (let i = 0; i < orbs.length; i++) {
+          const tr = r.fireflyTrails[i];
+          tr.push({ x: orbs[i].x, y: orbs[i].y });
+          if (tr.length > 9) tr.shift();
+        }
+      }
+      r._currentFireflyOrbs = orbs;
+
+      // Kolizje z wrogami
+      for (let i = 0; i < r.enemies.length; i++) {
+        const e = r.enemies[i];
+        if (e.hp <= 0 || e.fireflyHitCd > 0) continue;
+        for (let j = 0; j < orbs.length; j++) {
+          const o = orbs[j];
+          const radSum = hitRad + e.radius;
+          if (distSq(o.x, o.y, e.x, e.y) <= radSum * radSum) {
+            e.fireflyHitCd = isSunCrown ? 0.24 : 0.34;
+            this._hitEnemy(e, dmg, {
+              sourceId: srcId,
+              color: isSunCrown ? '#ffae3b' : '#ffe066',
+              knockback: isSunCrown ? 110 : 75,
+              fromX: pl.x,
+              fromY: pl.y,
+              forceBurn: isSunCrown
+            });
+            if (st.sparkBurst || isSunCrown) {
+              this._spawnBurst(o.x, o.y, '#ffe066', 6, 120);
+            }
+            break;
+          }
+        }
+      }
+
+      // Korona Słońca: co 0,9 s wystrzeliwuje 4 przebijające promienie słonecznego żaru!
+      if (isSunCrown) {
+        r.sunFlareTimer -= dt;
+        if (r.sunFlareTimer <= 0) {
+          r.sunFlareTimer = (st.solarFlareInterval || 0.9) * r.stats.cdMult;
+          const flareCount = st.solarFlareCount || 4;
+          const targets = this._findNearestEnemies(pl.x, pl.y, 640, flareCount);
+          for (let i = 0; i < flareCount; i++) {
+            const t = targets[i % Math.max(1, targets.length)];
+            const ang = t
+              ? Math.atan2(t.y - pl.y, t.x - pl.x) + (targets.length < flareCount ? (i * 0.14) : 0)
+              : (this.time * 1.6 + (i / flareCount) * TAU);
+            r.playerProjectiles.push({
+              kind: 'solarFlare',
+              sourceId: 'sun_crown',
+              x: pl.x,
+              y: pl.y,
+              vx: Math.cos(ang) * 640,
+              vy: Math.sin(ang) * 640,
+              angle: ang,
+              radius: 20 * r.stats.areaMult,
+              damage: dmg * 1.45,
+              life: 1.05,
+              hitIds: new Set(),
+              trail: []
+            });
+          }
+          if (targets.length > 0) this._audio('spell', 'fireflies');
+        }
+      }
+    }
+
+    _updateBees(dt, lvl, st) {
+      const r = this.run;
+      const pl = r.player;
+      const targetCount = st.count || 3;
+
+      while (r.bees.length < targetCount) {
+        const a = Math.random() * TAU;
+        r.bees.push({
+          x: pl.x + Math.cos(a) * 55,
+          y: pl.y + Math.sin(a) * 55,
+          vx: 0,
+          vy: 0,
+          angle: a,
+          orbitOffset: a,
+          attackCd: randRange(0, 0.4),
+          trail: []
+        });
+      }
+      if (r.bees.length > targetCount) r.bees.length = targetCount;
+
+      const dmg = st.damage * r.stats.dmgMult;
+      const spd = (st.speed || 380) * (1 + (r.stats.speedMult - 1) * 0.4);
+      const hitCd = (st.cooldown || 0.85) * r.stats.cdMult;
+      const nearby = this._findNearestEnemies(pl.x, pl.y, 380 * r.stats.areaMult, targetCount + 2);
+
+      for (let i = 0; i < r.bees.length; i++) {
+        const bee = r.bees[i];
+        bee.attackCd = Math.max(0, bee.attackCd - dt);
+        bee.orbitOffset += dt * 3.2;
+
+        const target = nearby.length > 0 ? nearby[i % nearby.length] : null;
+        let tx, ty;
+        if (target && target.hp > 0) {
+          tx = target.x + Math.cos(bee.orbitOffset * 1.7 + i) * 14;
+          ty = target.y + Math.sin(bee.orbitOffset * 1.7 + i) * 14;
+        } else {
+          tx = pl.x + Math.cos(bee.orbitOffset + (i / targetCount) * TAU) * 76;
+          ty = pl.y + Math.sin(bee.orbitOffset + (i / targetCount) * TAU) * 76;
+        }
+
+        const dx = tx - bee.x;
+        const dy = ty - bee.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const desiredVx = (dx / d) * spd;
+        const desiredVy = (dy / d) * spd;
+        bee.vx = lerp(bee.vx, desiredVx, Math.min(1, dt * 8.5));
+        bee.vy = lerp(bee.vy, desiredVy, Math.min(1, dt * 8.5));
+        bee.x += bee.vx * dt;
+        bee.y += bee.vy * dt;
+        bee.angle = Math.atan2(bee.vy, bee.vx);
+
+        if (!this.headless) {
+          bee.trail.push({ x: bee.x, y: bee.y });
+          if (bee.trail.length > 7) bee.trail.shift();
+        }
+
+        if (target && target.hp > 0 && bee.attackCd <= 0) {
+          const hitR = target.radius + 18;
+          if (distSq(bee.x, bee.y, target.x, target.y) <= hitR * hitR) {
+            bee.attackCd = hitCd;
+            this._hitEnemy(target, dmg, {
+              sourceId: 'bees',
+              color: '#ffd94a',
+              slowDur: st.honeySlow ? 1.5 : 0
+            });
+            this._audio('spell', 'bees');
+            this._spawnBurst(bee.x, bee.y, '#ffe066', 4, 85);
+          }
+        }
+      }
+    }
+
+    _fireWeapon(wId, lvl, st, evoId) {
+      const r = this.run;
+      const pl = r.player;
+      const dmg = (st.damage || st.impactDamage || 20) * r.stats.dmgMult;
+
+      if (wId === 'boomerang') {
+        const isEvo = evoId === 'season_cyclone';
+        const srcId = isEvo ? 'season_cyclone' : 'boomerang';
+        const count = st.count || 1;
+        const targets = this._findNearestEnemies(pl.x, pl.y, 540, count);
+        for (let i = 0; i < count; i++) {
+          let ang;
+          if (isEvo) {
+            ang = this.time * 1.4 + (i / count) * TAU;
+          } else if (targets[i]) {
+            ang = Math.atan2(targets[i].y - pl.y, targets[i].x - pl.x);
+          } else {
+            ang = Math.atan2(pl.lastDirY, pl.lastDirX) + (i - (count - 1) * 0.5) * 0.36;
+          }
+          r.playerProjectiles.push({
+            kind: 'boomerang',
+            sourceId: srcId,
+            evolved: isEvo,
+            level: isEvo ? 6 : lvl,
+            x: pl.x,
+            y: pl.y,
+            vx: Math.cos(ang) * (st.speed || 480),
+            vy: Math.sin(ang) * (st.speed || 480),
+            speed: st.speed || 480,
+            angle: ang,
+            spin: 0,
+            radius: (st.radius || 20) * r.stats.areaMult,
+            damage: dmg,
+            outTime: (st.range || 320) / (st.speed || 480),
+            t: 0,
+            life: isEvo ? 2.1 : 1.75,
+            petalTick: 0,
+            hitCooldowns: new Map(),
+            trail: []
+          });
+        }
+        this._audio('spell', 'boomerang');
+      } else if (wId === 'starfall') {
+        const isEvo = evoId === 'supernova_rain';
+        const srcId = isEvo ? 'supernova_rain' : 'starfall';
+        const count = st.count || 1;
+        const targets = this._findNearestEnemies(pl.x, pl.y, 490, count * 2);
+        for (let i = 0; i < count; i++) {
+          let tx, ty;
+          if (targets.length > 0) {
+            const pick = targets[i % targets.length];
+            tx = pick.x + randRange(-30, 30);
+            ty = pick.y + randRange(-30, 30);
+          } else {
+            const a = Math.random() * TAU;
+            const d = randRange(90, 290);
+            tx = pl.x + Math.cos(a) * d;
+            ty = pl.y + Math.sin(a) * d;
+          }
+          r.starfalls.push({
+            sourceId: srcId,
+            x: tx,
+            y: ty,
+            radius: (st.radius || 80) * r.stats.areaMult,
+            damage: dmg,
+            evolved: isEvo,
+            guaranteedCrit: Boolean(st.guaranteedCrit),
+            shards: st.shards || 0,
+            t: 0,
+            delay: isEvo ? 0.42 : 0.55,
+            impacted: false,
+            impactDur: 0.48
+          });
+        }
+        this._audio('spell', 'starfall');
+      } else if (wId === 'dewnova') {
+        const isEvo = evoId === 'eternal_frost';
+        const srcId = isEvo ? 'eternal_frost' : 'dewnova';
+        const pulses = st.pulses || 1;
+        for (let p = 0; p < pulses; p++) {
+          r.shockwaves.push({
+            kind: 'dewnova',
+            sourceId: srcId,
+            evolved: isEvo,
+            x: pl.x,
+            y: pl.y,
+            radius: (st.radius || 130) * r.stats.areaMult,
+            damage: dmg,
+            slowDur: st.slowDuration || 2.2,
+            freezeDur: st.freezeDuration || 0,
+            knockback: st.knockback || 160,
+            healOnPulse: st.healOnPulse || 0,
+            delay: p * 0.22,
+            t: -p * 0.22,
+            dur: 0.52,
+            hitIds: new Set(),
+            healed: false
+          });
+        }
+        this._audio('spell', 'dewnova');
+      } else if (wId === 'lightning') {
+        const isEvo = evoId === 'fairy_storm';
+        const srcId = isEvo ? 'fairy_storm' : 'lightning';
+        const bolts = st.bolts || 1;
+        const chains = st.chains || 3;
+        const jumpRange = (st.jumpRange || 190) * r.stats.areaMult;
+        const starts = this._findNearestEnemies(pl.x, pl.y, 440 * r.stats.areaMult, bolts);
+
+        if (starts.length > 0) {
+          this._audio('spell', 'lightning');
+          for (const first of starts) {
+            const pts = [{ x: pl.x, y: pl.y - 16 }];
+            const visited = new Set();
+            let cur = first;
+            for (let c = 0; c < chains && cur; c++) {
+              visited.add(cur);
+              pts.push({ x: cur.x, y: cur.y - 10 });
+              this._hitEnemy(cur, dmg, { sourceId: srcId, color: isEvo ? '#d6a8ff' : '#b89cff' });
+              this._spawnBurst(cur.x, cur.y, '#c8a8ff', 5, 110);
+
+              // Szukaj kolejnego celu w zasięgu skoku
+              let best = null;
+              let bestD2 = jumpRange * jumpRange;
+              for (const cand of r.enemies) {
+                if (cand.hp <= 0 || visited.has(cand)) continue;
+                const d2 = distSq(cur.x, cur.y, cand.x, cand.y);
+                if (d2 < bestD2) {
+                  bestD2 = d2;
+                  best = cand;
+                }
+              }
+              cur = best;
+            }
+            if (!this.headless) {
+              r.lightningBolts.push({ points: pts, alpha: 1.0, life: 0.34, maxLife: 0.34 });
+            }
+          }
+
+          if (isEvo && st.magnetPulse) {
+            for (const pk of r.pickups) {
+              if (pk.type === 'xp' && distSq(pl.x, pl.y, pk.x, pk.y) <= 460 * 460) {
+                pk.magnetized = true;
+              }
+            }
+          }
+        }
+      } else if (wId === 'acorns') {
+        const isEvo = evoId === 'ancient_oak';
+        const srcId = isEvo ? 'ancient_oak' : 'acorns';
+        const count = st.count || 2;
+        const targets = this._findNearestEnemies(pl.x, pl.y, 560, count);
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * TAU + Math.random() * 0.4;
+          r.playerProjectiles.push({
+            kind: 'acorn',
+            sourceId: srcId,
+            evolved: isEvo,
+            x: pl.x + Math.cos(ang) * 16,
+            y: pl.y + Math.sin(ang) * 16,
+            vx: Math.cos(ang) * (st.speed || 350),
+            vy: Math.sin(ang) * (st.speed || 350),
+            speed: st.speed || 350,
+            angle: ang,
+            radius: (isEvo ? 18 : 13) * r.stats.areaMult,
+            explosionRadius: (st.explosionRadius || 62) * r.stats.areaMult,
+            damage: dmg,
+            target: targets[i % Math.max(1, targets.length)] || null,
+            life: 2.3,
+            trail: []
+          });
+        }
+        this._audio('spell', 'acorns');
+      } else if (wId === 'lanterns') {
+        const isEvo = evoId === 'phoenix_lantern';
+        const srcId = isEvo ? 'phoenix_lantern' : 'lanterns';
+        const count = st.count || 1;
+        const targets = this._findNearestEnemies(pl.x, pl.y, 440, count);
+        for (let i = 0; i < count; i++) {
+          let tx, ty;
+          if (targets[i]) {
+            tx = targets[i].x + randRange(-25, 25);
+            ty = targets[i].y + randRange(-25, 25);
+          } else {
+            const a = Math.random() * TAU;
+            const d = randRange(120, 260);
+            tx = pl.x + Math.cos(a) * d;
+            ty = pl.y + Math.sin(a) * d;
+          }
+          r.playerProjectiles.push({
+            kind: 'lantern',
+            sourceId: srcId,
+            evolved: isEvo,
+            startX: pl.x,
+            startY: pl.y,
+            x: pl.x,
+            y: pl.y,
+            targetX: tx,
+            targetY: ty,
+            angle: Math.atan2(ty - pl.y, tx - pl.x),
+            t: 0,
+            dur: 0.52,
+            impactDamage: (st.impactDamage || 24) * r.stats.dmgMult,
+            tickDamage: (st.tickDamage || 12) * r.stats.dmgMult,
+            poolRadius: (st.poolRadius || 72) * r.stats.areaMult,
+            poolDuration: st.poolDuration || 3.2,
+            healInPool: st.healInPool || 0
+          });
+        }
+        this._audio('spell', 'lanterns');
+      } else if (wId === 'crescents') {
+        const count = st.count || 1;
+        const nearest = this._findNearestEnemies(pl.x, pl.y, 460, 1)[0];
+        const baseAng = nearest
+          ? Math.atan2(nearest.y - pl.y, nearest.x - pl.x)
+          : Math.atan2(pl.lastDirY, pl.lastDirX);
+
+        const spawnArc = (dirAng, qty) => {
+          for (let i = 0; i < qty; i++) {
+            const spread = qty > 1 ? (i - (qty - 1) * 0.5) * 0.24 : 0;
+            const a = dirAng + spread;
+            r.playerProjectiles.push({
+              kind: 'crescent',
+              sourceId: 'crescents',
+              x: pl.x + Math.cos(a) * 18,
+              y: pl.y + Math.sin(a) * 18,
+              vx: Math.cos(a) * (st.speed || 540),
+              vy: Math.sin(a) * (st.speed || 540),
+              angle: a,
+              radius: (st.radius || 36) * r.stats.areaMult,
+              damage: dmg,
+              critBonus: st.critBonus || 0.10,
+              life: 0.85,
+              maxLife: 0.85,
+              hitIds: new Set()
+            });
+          }
+        };
+
+        if (st.bidirectional) {
+          const half = Math.max(1, Math.floor(count / 2));
+          spawnArc(baseAng, half);
+          spawnArc(baseAng + Math.PI, count - half);
+        } else {
+          spawnArc(baseAng, count);
+        }
+        this._audio('spell', 'crescents');
+      } else if (wId === 'harp') {
+        const isEvo = evoId === 'astral_symphony';
+        const srcId = isEvo ? 'astral_symphony' : 'harp';
+        const waves = st.waves || 1;
+        for (let w = 0; w < waves; w++) {
+          r.shockwaves.push({
+            kind: 'harp',
+            sourceId: srcId,
+            evolved: isEvo,
+            x: pl.x,
+            y: pl.y,
+            radius: (st.radius || 160) * r.stats.areaMult,
+            damage: dmg,
+            vulnPct: st.vulnerabilityPct || 0,
+            bonusDustChance: st.bonusDustChance || 0,
+            delay: w * 0.18,
+            t: -w * 0.18,
+            dur: 0.58,
+            hitIds: new Set(),
+            magnetDone: false
+          });
+        }
+        // Złota Harfa daje krótkie, radosne przyspieszenie Liska!
+        pl.harpSpeedTimer = Math.max(pl.harpSpeedTimer, 1.25);
+        this._recomputeStats();
+        this._audio('spell', 'harp');
+      }
+    }
+
+    _updateMoonClones(dt) {
+      const r = this.run;
+      for (let i = r.moonClones.length - 1; i >= 0; i--) {
+        const mc = r.moonClones[i];
+        mc.timer += dt;
+        if (mc.timer >= mc.delay) {
+          // Detonacja gwiezdnego klona!
+          r.shockwaves.push({
+            kind: 'moon_burst',
+            x: mc.x,
+            y: mc.y,
+            radius: mc.radius,
+            t: 0,
+            dur: 0.42
+          });
+          for (const e of r.enemies) {
+            if (e.hp <= 0) continue;
+            if (distSq(mc.x, mc.y, e.x, e.y) <= (mc.radius + e.radius) * (mc.radius + e.radius)) {
+              this._hitEnemy(e, mc.damage, {
+                sourceId: 'moon_clone',
+                color: '#c2d8ff',
+                knockback: 180,
+                fromX: mc.x,
+                fromY: mc.y
+              });
+            }
+          }
+          this._audio('spell', 'starfall');
+          this._spawnBurst(mc.x, mc.y, '#c2d8ff', 20, 210);
+          r.moonClones.splice(i, 1);
+        }
+      }
+    }
+
+    _updatePlayerProjectiles(dt) {
+      const r = this.run;
+      const pl = r.player;
+
+      for (let i = r.playerProjectiles.length - 1; i >= 0; i--) {
+        const pr = r.playerProjectiles[i];
+
+        if (pr.kind === 'boomerang') {
+          pr.t += dt;
+          pr.life -= dt;
+          pr.spin += dt * (pr.evolved ? 16 : 12);
+
+          if (pr.t > pr.outTime) {
+            const dx = pl.x - pr.x;
+            const dy = pl.y - pr.y;
+            const d = Math.hypot(dx, dy) || 1;
+            const retSpeed = pr.speed * 1.35;
+            pr.vx = lerp(pr.vx, (dx / d) * retSpeed, Math.min(1, dt * 6.5));
+            pr.vy = lerp(pr.vy, (dy / d) * retSpeed, Math.min(1, dt * 6.5));
+            if (d < 28 && !pr.evolved) {
+              r.playerProjectiles.splice(i, 1);
+              continue;
+            }
+          }
+          pr.x += pr.vx * dt;
+          pr.y += pr.vy * dt;
+          if (!this.headless) {
+            pr.trail.push({ x: pr.x, y: pr.y });
+            if (pr.trail.length > 10) pr.trail.shift();
+          }
+
+          // Ewolucja Cyklon Czterech Pór: rozrzuca ostre płatki liści wokół!
+          if (pr.evolved) {
+            pr.petalTick += dt;
+            if (pr.petalTick >= 0.24) {
+              pr.petalTick = 0;
+              const pAng = pr.spin * 1.3;
+              r.playerProjectiles.push({
+                kind: 'cyclonePetal',
+                sourceId: 'season_cyclone',
+                x: pr.x,
+                y: pr.y,
+                vx: Math.cos(pAng) * 440,
+                vy: Math.sin(pAng) * 440,
+                angle: pAng,
+                radius: 12 * r.stats.areaMult,
+                damage: pr.damage * 0.45,
+                life: 0.48,
+                hitIds: new Set()
+              });
+            }
+          }
+
+          for (const e of r.enemies) {
+            if (e.hp <= 0) continue;
+            const lastHit = pr.hitCooldowns.get(e) || -99;
+            if (pr.t - lastHit < 0.24) continue;
+            const radSum = pr.radius + e.radius;
+            if (distSq(pr.x, pr.y, e.x, e.y) <= radSum * radSum) {
+              pr.hitCooldowns.set(e, pr.t);
+              this._hitEnemy(e, pr.damage, {
+                sourceId: pr.sourceId || (pr.evolved ? 'season_cyclone' : 'boomerang'),
+                color: pr.evolved ? '#ffae42' : '#ff9d47'
+              });
+            }
+          }
+
+          if (pr.life <= 0) r.playerProjectiles.splice(i, 1);
+        } else if (pr.kind === 'acorn') {
+          pr.life -= dt;
+          if (!pr.target || pr.target.hp <= 0) {
+            pr.target = this._findNearestEnemies(pr.x, pr.y, 440, 1)[0] || null;
+          }
+          if (pr.target) {
+            const dx = pr.target.x - pr.x;
+            const dy = pr.target.y - pr.y;
+            const d = Math.hypot(dx, dy) || 1;
+            pr.vx = lerp(pr.vx, (dx / d) * pr.speed, Math.min(1, dt * 7.5));
+            pr.vy = lerp(pr.vy, (dy / d) * pr.speed, Math.min(1, dt * 7.5));
+          }
+          pr.x += pr.vx * dt;
+          pr.y += pr.vy * dt;
+          pr.angle = Math.atan2(pr.vy, pr.vx);
+          if (!this.headless) {
+            pr.trail.push({ x: pr.x, y: pr.y });
+            if (pr.trail.length > 8) pr.trail.shift();
+          }
+
+          let hit = false;
+          for (const e of r.enemies) {
+            if (e.hp <= 0) continue;
+            const radSum = pr.radius + e.radius;
+            if (distSq(pr.x, pr.y, e.x, e.y) <= radSum * radSum) {
+              hit = true;
+              break;
+            }
+          }
+
+          if (hit || pr.life <= 0) {
+            const expR = pr.explosionRadius;
+            for (const e of r.enemies) {
+              if (e.hp <= 0) continue;
+              if (distSq(pr.x, pr.y, e.x, e.y) <= (expR + e.radius) * (expR + e.radius)) {
+                this._hitEnemy(e, pr.damage, {
+                  sourceId: pr.sourceId || (pr.evolved ? 'ancient_oak' : 'acorns'),
+                  color: pr.evolved ? '#80ff66' : '#a3e672',
+                  knockback: pr.evolved ? 140 : 75,
+                  fromX: pr.x,
+                  fromY: pr.y
+                });
+              }
+            }
+            if (pr.evolved) {
+              r.shockwaves.push({ kind: 'oak_root', x: pr.x, y: pr.y, radius: expR, t: 0, dur: 0.4 });
+            }
+            this._spawnBurst(pr.x, pr.y, pr.evolved ? '#80ff66' : '#b8f288', pr.evolved ? 14 : 8, 150);
+            r.playerProjectiles.splice(i, 1);
+          }
+        } else if (pr.kind === 'lantern') {
+          pr.t += dt;
+          const p = clamp(pr.t / pr.dur, 0, 1);
+          pr.x = lerp(pr.startX, pr.targetX, p);
+          pr.y = lerp(pr.startY, pr.targetY, p) - Math.sin(p * Math.PI) * 78;
+          if (p >= 1) {
+            // Wybuch lampionu + kałuża ognia DoT!
+            const rad = pr.poolRadius;
+            const srcId = pr.sourceId || (pr.evolved ? 'phoenix_lantern' : 'lanterns');
+            for (const e of r.enemies) {
+              if (e.hp <= 0) continue;
+              if (distSq(pr.targetX, pr.targetY, e.x, e.y) <= (rad + e.radius) * (rad + e.radius)) {
+                this._hitEnemy(e, pr.impactDamage, {
+                  sourceId: srcId,
+                  color: pr.evolved ? '#ff5868' : '#ff8c3b',
+                  forceBurn: pr.evolved
+                });
+              }
+            }
+            r.firePools.push({
+              sourceId: srcId,
+              x: pr.targetX,
+              y: pr.targetY,
+              radius: rad,
+              tickDamage: pr.tickDamage,
+              evolved: pr.evolved,
+              healInPool: pr.healInPool,
+              life: pr.poolDuration,
+              maxLife: pr.poolDuration,
+              tickTimer: 0.25,
+              secondBoomDone: !pr.evolved
+            });
+            this._spawnBurst(pr.targetX, pr.targetY, pr.evolved ? '#ff6442' : '#ff9842', pr.evolved ? 18 : 11, 165);
+            r.playerProjectiles.splice(i, 1);
+          }
+        } else if (pr.kind === 'crescent' || pr.kind === 'solarFlare' || pr.kind === 'starShard' || pr.kind === 'cyclonePetal') {
+          pr.life -= dt;
+          pr.x += pr.vx * dt;
+          pr.y += pr.vy * dt;
+          if (!this.headless && pr.trail) {
+            pr.trail.push({ x: pr.x, y: pr.y });
+            if (pr.trail.length > 6) pr.trail.shift();
+          }
+
+          const defaultSrc = pr.kind === 'crescent' ? 'crescents'
+            : pr.kind === 'solarFlare' ? 'sun_crown'
+            : pr.kind === 'starShard' ? 'supernova_rain'
+            : 'season_cyclone';
+
+          for (const e of r.enemies) {
+            if (e.hp <= 0 || pr.hitIds.has(e)) continue;
+            const radSum = pr.radius + e.radius;
+            if (distSq(pr.x, pr.y, e.x, e.y) <= radSum * radSum) {
+              pr.hitIds.add(e);
+              this._hitEnemy(e, pr.damage, {
+                sourceId: pr.sourceId || defaultSrc,
+                color: pr.kind === 'crescent' ? '#b4d2ff' : pr.kind === 'cyclonePetal' ? '#ff9b42' : '#ffe066',
+                critBonus: pr.critBonus || 0,
+                forceBurn: pr.kind === 'solarFlare'
+              });
+              if (pr.kind === 'starShard' || pr.kind === 'cyclonePetal') {
+                pr.life = 0;
+                break;
+              }
+            }
+          }
+          if (pr.life <= 0) r.playerProjectiles.splice(i, 1);
+        }
+      }
+    }
+
+    _updateStarfalls(dt) {
+      const r = this.run;
+      for (let i = r.starfalls.length - 1; i >= 0; i--) {
+        const sf = r.starfalls[i];
+        sf.t += dt;
+        if (!sf.impacted && sf.t >= sf.delay) {
+          sf.impacted = true;
+          sf.t = 0;
+          const srcId = sf.sourceId || (sf.evolved ? 'supernova_rain' : 'starfall');
+          for (const e of r.enemies) {
+            if (e.hp <= 0) continue;
+            if (distSq(sf.x, sf.y, e.x, e.y) <= (sf.radius + e.radius) * (sf.radius + e.radius)) {
+              this._hitEnemy(e, sf.damage, {
+                sourceId: srcId,
+                color: '#ffe47a',
+                forceCrit: sf.guaranteedCrit,
+                knockback: 130,
+                fromX: sf.x,
+                fromY: sf.y
+              });
+            }
+          }
+          this._spawnBurst(sf.x, sf.y, '#ffe47a', sf.evolved ? 20 : 12, 190);
+          this._addShake(0.12, sf.evolved ? 4.5 : 2.5);
+
+          // Deszcz Supernowych: zostawia strefy żaru + wystrzeliwuje wtórne odłamki!
+          if (sf.evolved) {
+            r.firePools.push({
+              sourceId: 'supernova_rain',
+              x: sf.x,
+              y: sf.y,
+              radius: sf.radius * 0.68,
+              tickDamage: sf.damage * 0.24,
+              evolved: false,
+              healInPool: 0,
+              life: 2.8,
+              maxLife: 2.8,
+              tickTimer: 0.35,
+              secondBoomDone: true
+            });
+            const shards = sf.shards || 4;
+            for (let s = 0; s < shards; s++) {
+              const a = (s / shards) * TAU + Math.random() * 0.5;
+              r.playerProjectiles.push({
+                kind: 'starShard',
+                sourceId: 'supernova_rain',
+                x: sf.x,
+                y: sf.y,
+                vx: Math.cos(a) * 460,
+                vy: Math.sin(a) * 460,
+                angle: a,
+                radius: 13,
+                damage: sf.damage * 0.48,
+                life: 0.62,
+                hitIds: new Set(),
+                trail: []
+              });
+            }
+          }
+        } else if (sf.impacted && sf.t >= sf.impactDur) {
+          r.starfalls.splice(i, 1);
+        }
+      }
+    }
+
+    _updateFirePools(dt) {
+      const r = this.run;
+      const pl = r.player;
+      for (let i = r.firePools.length - 1; i >= 0; i--) {
+        const fp = r.firePools[i];
+        fp.life -= dt;
+        fp.tickTimer -= dt;
+        const srcId = fp.sourceId || (fp.evolved ? 'phoenix_lantern' : 'lanterns');
+
+        // Lampiony Feniksa: wtórny wybuch w połowie trwania kałuży!
+        if (!fp.secondBoomDone && fp.life <= fp.maxLife * 0.55) {
+          fp.secondBoomDone = true;
+          for (const e of r.enemies) {
+            if (e.hp <= 0) continue;
+            if (distSq(fp.x, fp.y, e.x, e.y) <= (fp.radius * 1.15 + e.radius) ** 2) {
+              this._hitEnemy(e, fp.tickDamage * 2.1, { sourceId: srcId, color: '#ff6442', forceBurn: true });
+            }
+          }
+          this._spawnBurst(fp.x, fp.y, '#ff8842', 16, 175);
+        }
+
+        if (fp.tickTimer <= 0) {
+          fp.tickTimer = 0.42;
+          for (const e of r.enemies) {
+            if (e.hp <= 0) continue;
+            if (distSq(fp.x, fp.y, e.x, e.y) <= (fp.radius + e.radius) ** 2) {
+              this._hitEnemy(e, fp.tickDamage, { sourceId: srcId, color: fp.evolved ? '#ff6452' : '#ff8c3b' });
+            }
+          }
+          // Lampiony Feniksa leczą Liska stojącego w kręgu świętego ognia
+          if (fp.healInPool > 0 && pl.hp < pl.maxHp && distSq(fp.x, fp.y, pl.x, pl.y) <= fp.radius * fp.radius) {
+            pl.hp = Math.min(pl.maxHp, pl.hp + fp.healInPool * 0.42 * (r.darkMoon.healMult || 1));
+          }
+        }
+
+        if (fp.life <= 0) r.firePools.splice(i, 1);
+      }
+    }
+
+    _updateShockwaves(dt) {
+      const r = this.run;
+      const pl = r.player;
+      for (let i = r.shockwaves.length - 1; i >= 0; i--) {
+        const sw = r.shockwaves[i];
+        sw.t += dt;
+        if (sw.t < 0) continue;
+
+        if (sw.kind === 'dewnova' || sw.kind === 'harp') {
+          sw.x = pl.x;
+          sw.y = pl.y;
+          const prog = clamp(sw.t / sw.dur, 0, 1);
+          const curR = sw.radius * (0.25 + 0.75 * prog);
+
+          if (sw.kind === 'dewnova' && sw.evolved && !sw.healed && sw.healOnPulse > 0) {
+            sw.healed = true;
+            if (pl.hp < pl.maxHp) {
+              pl.hp = Math.min(pl.maxHp, pl.hp + sw.healOnPulse * (r.darkMoon.healMult || 1));
+            }
+          }
+
+          if (sw.kind === 'harp' && sw.evolved && !sw.magnetDone) {
+            sw.magnetDone = true;
+            for (const pk of r.pickups) {
+              if (pk.type === 'xp' && distSq(pl.x, pl.y, pk.x, pk.y) <= (sw.radius * 1.45) ** 2) {
+                pk.magnetized = true;
+              }
+            }
+          }
+
+          const srcId = sw.sourceId || (sw.kind === 'dewnova' ? (sw.evolved ? 'eternal_frost' : 'dewnova') : (sw.evolved ? 'astral_symphony' : 'harp'));
+          for (const e of r.enemies) {
+            if (e.hp <= 0 || sw.hitIds.has(e)) continue;
+            if (distSq(sw.x, sw.y, e.x, e.y) <= (curR + e.radius) ** 2) {
+              sw.hitIds.add(e);
+              if (sw.kind === 'dewnova') {
+                this._hitEnemy(e, sw.damage, {
+                  sourceId: srcId,
+                  color: '#7ce8ff',
+                  slowDur: sw.slowDur,
+                  freezeDur: sw.evolved && !e.isBoss ? sw.freezeDur : 0,
+                  knockback: sw.knockback,
+                  fromX: sw.x,
+                  fromY: sw.y
+                });
+                if (sw.evolved && !e.isBoss && pl.hp < pl.maxHp && Math.random() < 0.14) {
+                  pl.hp = Math.min(pl.maxHp, pl.hp + 1);
+                }
+              } else {
+                if (sw.vulnPct > 0) {
+                  e.vulnTimer = Math.max(e.vulnTimer, 4.0);
+                  e.vulnPct = Math.max(e.vulnPct, sw.vulnPct);
+                }
+                if (sw.bonusDustChance > 0) e.astralMarked = true;
+                this._hitEnemy(e, sw.damage, { sourceId: srcId, color: sw.evolved ? '#f2b8ff' : '#f7d168' });
+              }
+            }
+          }
+        }
+
+        if (sw.t >= sw.dur) r.shockwaves.splice(i, 1);
+      }
+    }
+
+    _updateLightning(dt) {
+      const r = this.run;
+      for (let i = r.lightningBolts.length - 1; i >= 0; i--) {
+        const b = r.lightningBolts[i];
+        b.life -= dt;
+        b.alpha = clamp(b.life / b.maxLife, 0, 1);
+        if (b.life <= 0) r.lightningBolts.splice(i, 1);
+      }
+    }
+
+    /* ------------------------------------------------------------------------
+       7. SYSTEM OBRAŻEŃ, EFEKTÓW STATUSOWYCH I ZABÓJSTW
+    ------------------------------------------------------------------------ */
+
+    _hitEnemy(e, baseDmg, opts) {
+      const r = this.run;
+      if (!r || !e || e.hp <= 0) return;
+      const o = opts || {};
+
+      let dmg = baseDmg;
+      if (e.vulnTimer > 0 && e.vulnPct > 0) dmg *= (1 + e.vulnPct);
+
+      // Wielki Czar Liska Mroźnego: +50% szansy na kryty i bonus przeciw zamrożonym!
+      let frostCritBonus = 0;
+      if (r.ult && r.ult.active && r.fox.id === 'frost' && (e.freezeTimer > 0 || e.slowTimer > 0)) {
+        const up = r.ult.def.params || {};
+        frostCritBonus = up.bonusCritOnFrozen || 0.50;
+        if (up.shatterBonusMult && e.freezeTimer > 0) dmg *= up.shatterBonusMult;
+      }
+
+      const critChance = clamp(r.stats.critChance + (o.critBonus || 0) + frostCritBonus, 0, 0.98);
+      const isCrit = Boolean(o.forceCrit) || Math.random() < critChance;
+      if (isCrit) dmg *= r.stats.critMult;
+      if (e.isBoss) dmg *= 0.78;
+      dmg = Math.max(1, Math.round(dmg));
+
+      // Telemetria DPS broni
+      const srcId = o.sourceId || r.weaponOrder[0] || 'fireflies';
+      r.weaponDamageMap[srcId] = (r.weaponDamageMap[srcId] || 0) + dmg;
+
+      e.hp -= dmg;
+      e.hitFlash = 1.0;
+
+      // Hit-Stop przy dużych krytach (wyłączony w headless)
+      if (isCrit && dmg >= 55) {
+        this._triggerHitStop(0.022, false);
+      }
+
+      // Pasyw Liska Mroźnego (spowolnienie przy trafieniu zaklęciem)
+      if (r.fox.bonuses && r.fox.bonuses.slowOnHit) {
+        e.slowTimer = Math.max(e.slowTimer, r.fox.bonuses.slowDuration || 1.8);
+        e.slowFactor = Math.min(e.slowFactor || 1, r.fox.bonuses.slowFactor || 0.72);
+      }
+      if (o.slowDur) {
+        e.slowTimer = Math.max(e.slowTimer, o.slowDur);
+        e.slowFactor = Math.min(e.slowFactor || 1, 0.56);
+      }
+      if (o.freezeDur && !e.isBoss) {
+        e.freezeTimer = Math.max(e.freezeTimer, o.freezeDur);
+      }
+
+      // Pasyw Liska Płomiennego: kryty podpalają wrogów na 2,8–3s!
+      if (o.forceBurn || (isCrit && r.fox.bonuses && r.fox.bonuses.critBurn)) {
+        const burnPct = (r.fox.bonuses && r.fox.bonuses.burnDpsPct) || 0.25;
+        e.burnTimer = Math.max(e.burnTimer, (r.fox.bonuses && r.fox.bonuses.burnDuration) || 2.8);
+        e.burnDps = Math.max(e.burnDps || 0, Math.max(5, dmg * burnPct));
+        e.burnSourceId = srcId;
+      }
+
+      // Odrzut
+      if (o.knockback && o.fromX !== undefined) {
+        const dx = e.x - o.fromX;
+        const dy = e.y - o.fromY;
+        const d = Math.hypot(dx, dy) || 1;
+        const resist = e.isBoss ? 0.10 : (e.id === 'golem' ? 0.35 : 1.0);
+        e.knockVx += (dx / d) * o.knockback * resist;
+        e.knockVy += (dy / d) * o.knockback * resist;
+      }
+
+      this._audio('hit', isCrit);
+
+      if (!this.headless) {
+        const ms = this._getMetaStore();
+        const showNums = !ms || ms.getState().settings.damageNumbers !== false;
+        if (showNums) {
+          this._addFloatText(
+            e.x + randRange(-10, 10),
+            e.y - e.radius - 8,
+            isCrit ? `${dmg}!` : `${dmg}`,
+            isCrit ? '#ffe45c' : (o.color || '#ffffff'),
+            isCrit ? 1.22 : 0.92
+          );
+        }
+      }
+
+      if (e.hp <= 0) {
+        this._killEnemy(e, srcId);
+      }
+    }
+
+    _killEnemy(e, sourceId) {
+      const r = this.run;
+      if (e._killed) return;
+      e._killed = true;
+
+      r.kills++;
+      r.killsByType[e.id] = (r.killsByType[e.id] || 0) + 1;
+      if (sourceId) {
+        r.weaponKillsMap[sourceId] = (r.weaponKillsMap[sourceId] || 0) + 1;
+      }
+      r.score += (e.def.score || 15) * (e.isElite ? 4 : 1);
+
+      // Ładowanie Wielkiego Czaru (Ult) z zabójstw (2× szybciej przy regule dziennej 'ult_storm'!)
+      if (r.ult && !r.ult.active && !r.ult.ready) {
+        const rate = (r.dailyMods && r.dailyMods.ultChargeRateMult) || 1;
+        const gain = (e.isBoss ? 10 : e.isElite ? 4 : 1) * rate;
+        r.ult.charge = Math.min(r.ult.maxCharge, r.ult.charge + gain);
+        if (r.ult.charge >= r.ult.maxCharge) {
+          r.ult.ready = true;
+          this._audio('ultReady');
+          this._emit('onToast', `${r.ult.def.icon} Wielki Czar GOTOWY: ${r.ult.def.name}! (E / PPM)`, 'gold');
+          this._pushHudUpdate(true);
+        }
+      }
+
+      // Hit-Stop przy zabójstwie Elity (0.032s) i Bossa (0.065s)
+      if (e.isBoss) {
+        this._triggerHitStop(0.065, true);
+      } else if (e.isElite) {
+        this._triggerHitStop(0.032, true);
+      }
+
+      this._spawnBurst(e.x, e.y, e.def.color || '#ffe066', e.isBoss ? 44 : e.isElite ? 22 : 11, e.isBoss ? 280 : 140);
+
+      // Golem dzieli się po śmierci na 2 mniejsze kryształowe odłamki!
+      if (e.id === 'golem' && !e.isSplitShard && r.enemies.length < MAX_ENEMIES) {
+        for (let s = 0; s < 2; s++) {
+          const a = s * Math.PI + randRange(-0.4, 0.4);
+          this._spawnEnemy('golem', e.x + Math.cos(a) * 24, e.y + Math.sin(a) * 24, {
+            isSplitShard: true,
+            hpMult: 0.40,
+            speedMult: 1.35,
+            sizeMult: 0.64
+          });
+        }
+      }
+
+      // Drop XP
+      const xpVal = (e.def.xp || 2) * (e.isElite ? 4 : 1);
+      const xpTier = xpVal >= 12 ? 2 : xpVal >= 4 ? 1 : 0;
+      this._spawnPickup('xp', e.x, e.y, xpVal, xpTier);
+
+      // Astralna Symfonia: szansa na bonusowy Pył z naznaczonych wrogów
+      if (e.astralMarked && Math.random() < 0.06) {
+        this._spawnPickup('stardust', e.x + randRange(-12, 12), e.y + randRange(-12, 12), 1, 2);
+      }
+
+      // Wielki Czar Liska Królewskiego (Złoty Deszcz Pyłu): +1 Pyłu co 4 pokonanych (max +25/Ulta) + szansa na jagodę!
+      if (r.ult && r.ult.active && r.fox.id === 'royal') {
+        const up = r.ult.def.params || {};
+        const kps = up.killsPerStardust || 4;
+        const cap = up.maxStardustPerCast || 25;
+        r.ult.royalKillsAccum = (r.ult.royalKillsAccum || 0) + 1;
+        if (r.ult.royalKillsAccum >= kps && (r.ult.royalDustEarned || 0) < cap) {
+          r.ult.royalKillsAccum = 0;
+          r.ult.royalDustEarned = (r.ult.royalDustEarned || 0) + 1;
+          r.stardustInRun += 1;
+        }
+        if (Math.random() < (up.berryDropChance || 0.16)) {
+          this._spawnPickup('berry', e.x + randRange(-10, 10), e.y + randRange(-10, 10), 28, 0);
+        }
+      }
+
+      // Elita (np. z Paktu Łowcy): 1. Elita = Skrzynia Skarbów, 2. Elita = +25 Pyłu i Wielki Magnes!
+      if (e.isElite) {
+        if (e.eliteDropsChest) {
+          r.chests.push({ x: e.x, y: e.y, stardust: 8, seed: Math.random() * 100 });
+          this._addFloatText(e.x, e.y - 34, 'SKRZYNIA SKARBÓW!', '#ffe066', 1.3);
+          this._emit('onToast', '🎯 Pokonano Elitę! Upuściła Skrzynię Skarbów!', 'gold');
+        } else {
+          const eliteDust = r.runBonuses.eliteStardustDrop || 25;
+          r.stardustInRun += eliteDust;
+          for (const pk of r.pickups) {
+            if (pk.type === 'xp' || pk.type === 'stardust') pk.magnetized = true;
+          }
+          this._audio('magnet');
+          this._addFloatText(e.x, e.y - 34, `+${eliteDust} ✨ MAGNES!`, '#8ce8ff', 1.3);
+          this._emit('onToast', `🎯 Pokonano 2. Elitę! (+${eliteDust} ✨ i Wielki Magnes!)`, 'gold');
+        }
+      } else if (e.id === 'scarab') {
+        // Rzadki Złoty Żuczek: upuszcza Skrzynię Skarbów + Gwiezdny Pył!
+        r.chests.push({ x: e.x, y: e.y, stardust: e.def.stardustDrop || 7, seed: Math.random() * 100 });
+        this._spawnPickup('stardust', e.x + 18, e.y, 3, 2);
+        this._emit('onToast', '🪲 Złoty Żuczek pokonany! Upuścił Skrzynię Skarbów!', 'gold');
+      } else if (!e.isBoss) {
+        // Losowe jagody leczenia i magnesy
+        const roll = Math.random();
+        if (roll < 0.011 + r.stats.luck * 0.010) {
+          this._spawnPickup('berry', e.x, e.y, 28, 0);
+        } else if (roll < 0.015 + r.stats.luck * 0.006) {
+          this._spawnPickup('magnet', e.x, e.y, 1, 0);
+        } else if (roll < 0.020 + r.stats.luck * 0.008) {
+          this._spawnPickup('stardust', e.x, e.y, 1, 2);
+        }
+      }
+
+      // Boss pokonany!
+      if (e.isBoss) {
+        r.bossesDefeated.push(e.id);
+        if (r.activeBoss === e) r.activeBoss = null;
+        r.stardustInRun += e.def.stardustDrop || 14;
+
+        // Rozsyp kryształy + Skrzynię Skarbów
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * TAU;
+          this._spawnPickup('xp', e.x + Math.cos(a) * 38, e.y + Math.sin(a) * 38, Math.ceil((e.def.xp || 40) / 6), 2);
+        }
+        r.chests.push({ x: e.x, y: e.y, stardust: 10, seed: Math.random() * 100 });
+
+        this._addShake(0.45, 11);
+        this._audio('setBiome', r.stage.biomeStyle || 'meadow');
+
+        if (e.isFinalBoss && !r.endless) {
+          this._finishRun(true);
+        } else {
+          r.bannerText = `🏆 Pokonano: ${e.def.name}! Otwórz Skrzynię Skarbów!`;
+          r.bannerTimer = 4.0;
+          this._emit('onToast', `🏆 ${e.def.name} pokonany! (+${e.def.stardustDrop || 35} ✨ i Skrzynia!)`, 'gold');
+          this._pushHudUpdate(true);
+        }
+      }
+    }
+
+    /* ------------------------------------------------------------------------
+       8. AI 11 STWORKÓW + 5 WIELOFAZOWYCH BOSSÓW Z TELEGRAFAMI
+    ------------------------------------------------------------------------ */
+
+    _updateEnemies(dt) {
+      const r = this.run;
+      const pl = r.player;
+
+      for (let i = r.enemies.length - 1; i >= 0; i--) {
+        const e = r.enemies[i];
+        if (e.hp <= 0) {
+          r.enemies.splice(i, 1);
+          continue;
+        }
+
+        if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 4.5);
+        if (e.fireflyHitCd > 0) e.fireflyHitCd = Math.max(0, e.fireflyHitCd - dt);
+        if (e.slowTimer > 0) {
+          e.slowTimer -= dt;
+          if (e.slowTimer <= 0) e.slowFactor = 1;
+        }
+        if (e.vulnTimer > 0) {
+          e.vulnTimer -= dt;
+          if (e.vulnTimer <= 0) e.vulnPct = 0;
+        }
+
+        // Podpalenie (DoT)
+        if (e.burnTimer > 0) {
+          e.burnTimer -= dt;
+          e.burnTick += dt;
+          if (e.burnTick >= 0.5) {
+            e.burnTick = 0;
+            this._hitEnemy(e, e.burnDps * 0.5, { sourceId: e.burnSourceId || 'lanterns', color: '#ff7b3b' });
+            this._spawnBurst(e.x, e.y - 10, '#ff8c3b', 3, 55);
+            if (e.hp <= 0) {
+              r.enemies.splice(i, 1);
+              continue;
+            }
+          }
+        }
+
+        // Zamrożenie
+        if (e.freezeTimer > 0) {
+          e.freezeTimer -= dt;
+          e.x += e.knockVx * dt;
+          e.y += e.knockVy * dt;
+          e.knockVx *= Math.pow(0.05, dt);
+          e.knockVy *= Math.pow(0.05, dt);
+          continue;
+        }
+
+        e.animPhase += dt * (e.isBoss ? 4.2 : 6.0);
+
+        if (e.isBoss) {
+          this._updateBossAI(e, dt);
+        } else {
+          this._updateRegularEnemyAI(e, dt);
+        }
+
+        // Odrzut + lekkie rozpychanie
+        e.x += e.knockVx * dt;
+        e.y += e.knockVy * dt;
+        e.knockVx *= Math.pow(0.02, dt);
+        e.knockVy *= Math.pow(0.02, dt);
+
+        // Despawn bardzo dalekich zwykłych wrogów (utrzymuje gęstość wokół gracza)
+        const d2Player = distSq(e.x, e.y, pl.x, pl.y);
+        if (!e.isBoss && !e.isElite && d2Player > 1450 * 1450) {
+          const ang = Math.random() * TAU;
+          const dist = Math.max(this.viewW, this.viewH) * 0.58 + 70;
+          e.x = pl.x + Math.cos(ang) * dist;
+          e.y = pl.y + Math.sin(ang) * dist;
+        }
+
+        // Kolizja z Liskiem
+        const touchR = e.radius + pl.radius - 3;
+        if (d2Player <= touchR * touchR && (!e.leapState || e.leapState.airborne === false)) {
+          const srcName = e.isElite ? `${e.def.name} (Elita)` : e.def.name;
+          this._damagePlayer(e.dmg, srcName);
+          if (this.modeState !== 'playing') return;
+        }
+      }
+
+      // Miękka separacja sąsiadujących wrogów (O(n) z lekkim próbkowaniem dla 60 FPS)
+      const n = r.enemies.length;
+      for (let i = 0; i < n; i++) {
+        const a = r.enemies[i];
+        const step = n > 70 ? 2 : 1;
+        for (let j = i + 1; j < Math.min(n, i + 14); j += step) {
+          const b = r.enemies[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const minD = (a.radius + b.radius) * 0.78;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > 0.01 && d2 < minD * minD) {
+            const d = Math.sqrt(d2);
+            const push = (minD - d) * 0.35;
+            const nx = dx / d;
+            const ny = dy / d;
+            if (!a.isBoss) { a.x -= nx * push; a.y -= ny * push; }
+            if (!b.isBoss) { b.x += nx * push; b.y += ny * push; }
+          }
+        }
+      }
+    }
+
+    _updateRegularEnemyAI(e, dt) {
+      const r = this.run;
+      const pl = r.player;
+      const dx = pl.x - e.x;
+      const dy = pl.y - e.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const dirX = dx / dist;
+      const dirY = dy / dist;
+      const spd = e.speed * (e.slowTimer > 0 ? e.slowFactor : 1);
+      const beh = e.def.behavior;
+      const srcName = e.isElite ? `${e.def.name} (Elita)` : e.def.name;
+
+      if (Math.abs(dx) > 4) e.facing = beh === 'flee_treasure' ? (dx < 0 ? 1 : -1) : (dx < 0 ? -1 : 1);
+
+      if (beh === 'flee_treasure') {
+        // Złoty Żuczek ucieka po łuku!
+        const perpX = -dirY * Math.sin(e.animPhase * 0.45) * 0.45;
+        const perpY = dirX * Math.sin(e.animPhase * 0.45) * 0.45;
+        e.vx = (-dirX + perpX) * spd;
+        e.vy = (-dirY + perpY) * spd;
+        e.x += e.vx * dt;
+        e.y += e.vy * dt;
+        return;
+      }
+
+      if (beh === 'hop') {
+        const hopBoost = 0.45 + 0.95 * Math.max(0, Math.sin(e.animPhase));
+        e.x += dirX * spd * hopBoost * dt;
+        e.y += dirY * spd * hopBoost * dt;
+      } else if (beh === 'flutter' || beh === 'swoop') {
+        const wave = Math.sin(e.animPhase * (beh === 'swoop' ? 1.3 : 0.85)) * 0.55;
+        e.x += (dirX - dirY * wave) * spd * dt;
+        e.y += (dirY + dirX * wave) * spd * dt;
+      } else if (beh === 'charge') {
+        e.actionTimer -= dt;
+        if (e.chargeTimer > 0) {
+          e.chargeTimer -= dt;
+          e.x += e.chargeDirX * spd * 2.45 * dt;
+          e.y += e.chargeDirY * spd * 2.45 * dt;
+        } else if (e.actionTimer <= 0 && dist < 340) {
+          e.actionTimer = randRange(2.6, 3.8);
+          e.chargeTimer = 0.55;
+          e.chargeDirX = dirX;
+          e.chargeDirY = dirY;
+        } else {
+          e.x += dirX * spd * dt;
+          e.y += dirY * spd * dt;
+        }
+      } else if (beh === 'ranged_orb') {
+        // Błędny Lampion trzyma dystans ~240px i strzela kulami!
+        if (dist > 265) {
+          e.x += dirX * spd * dt;
+          e.y += dirY * spd * dt;
+        } else if (dist < 175) {
+          e.x -= dirX * spd * 0.75 * dt;
+          e.y -= dirY * spd * 0.75 * dt;
+        } else {
+          e.x += -dirY * spd * 0.55 * dt;
+          e.y += dirX * spd * 0.55 * dt;
+        }
+        e.actionTimer -= dt;
+        if (e.actionTimer <= 0 && dist < 440) {
+          e.actionTimer = randRange(2.3, 3.2);
+          this._spawnEnemyProj('orb', e.x, e.y, dirX * 235, dirY * 235, e.dmg * 0.85, 9, 2.8, srcName);
+        }
+      } else if (beh === 'burst_thorn') {
+        e.x += dirX * spd * dt;
+        e.y += dirY * spd * dt;
+        e.actionTimer -= dt;
+        if (e.actionTimer <= 0 && dist < 370) {
+          e.actionTimer = randRange(2.8, 4.0);
+          const baseA = Math.atan2(dy, dx);
+          for (let k = 0; k < 4; k++) {
+            const a = baseA + (k / 4) * TAU;
+            this._spawnEnemyProj('thorn', e.x, e.y, Math.cos(a) * 240, Math.sin(a) * 240, e.dmg * 0.8, 8, 2.2, srcName);
+          }
+        }
+      } else if (beh === 'waddle_spore') {
+        e.x += dirX * spd * dt;
+        e.y += dirY * spd * dt;
+        e.actionTimer -= dt;
+        if (e.actionTimer <= 0 && dist < 245) {
+          e.actionTimer = randRange(3.2, 4.4);
+          for (let k = 0; k < 5; k++) {
+            const a = (k / 5) * TAU + e.animPhase;
+            this._spawnEnemyProj('spore', e.x, e.y, Math.cos(a) * 140, Math.sin(a) * 140, e.dmg * 0.75, 9, 2.0, srcName);
+          }
+        }
+      } else if (beh === 'tank_slam') {
+        e.x += dirX * spd * dt;
+        e.y += dirY * spd * dt;
+        e.actionTimer -= dt;
+        if (e.actionTimer <= 0 && !e.isSplitShard && dist < 390) {
+          e.actionTimer = randRange(3.0, 4.2);
+          const baseA = Math.atan2(dy, dx);
+          for (let k = -1; k <= 1; k++) {
+            const a = baseA + k * 0.24;
+            this._spawnEnemyProj('crystal', e.x, e.y, Math.cos(a) * 245, Math.sin(a) * 245, e.dmg * 0.8, 9, 2.4, srcName);
+          }
+        }
+      } else if (beh === 'skitter_frost') {
+        e.actionTimer -= dt;
+        const burst = Math.sin(e.animPhase * 1.4) > 0.35 ? 1.55 : 0.72;
+        e.x += dirX * spd * burst * dt;
+        e.y += dirY * spd * burst * dt;
+        if (e.actionTimer <= 0 && dist < 380) {
+          e.actionTimer = randRange(2.4, 3.4);
+          this._spawnEnemyProj('frost', e.x, e.y, dirX * 270, dirY * 270, e.dmg * 0.82, 8, 2.3, srcName);
+        }
+      } else {
+        e.x += dirX * spd * dt;
+        e.y += dirY * spd * dt;
+      }
+    }
+
+    _updateBossAI(b, dt) {
+      const r = this.run;
+      const pl = r.player;
+
+      // Przejście w Fazę II (< 50% HP)!
+      if (b.phase === 1 && b.hp <= b.maxHp * 0.5) {
+        b.phase = 2;
+        b.speed *= 1.18;
+        r.bannerText = `🔥 ${b.def.name} wkracza w FAZĘ II!`;
+        r.bannerTimer = 3.2;
+        this._audio('bossWarn');
+        this._addShake(0.35, 9);
+        this._spawnBurst(b.x, b.y, b.def.color || '#ff6688', 28, 240);
+        this._emit('onToast', `🔥 ${b.def.name} — Faza II! Ataki przyspieszają!`, 'danger');
+        this._pushHudUpdate(true);
+      }
+
+      const dx = pl.x - b.x;
+      const dy = pl.y - b.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      if (Math.abs(dx) > 6) b.facing = dx < 0 ? -1 : 1;
+
+      // Aktywny skok (Król Muchomor)
+      if (b.leapState) {
+        b.leapState.t += dt;
+        const p = clamp(b.leapState.t / b.leapState.dur, 0, 1);
+        b.x = lerp(b.leapState.sx, b.leapState.tx, p);
+        b.y = lerp(b.leapState.sy, b.leapState.ty, p);
+        b.leapState.hopY = Math.sin(p * Math.PI) * 125;
+        b.leapState.airborne = p < 0.92;
+        if (p >= 1) {
+          // Lądowanie — fala zarodników!
+          const count = b.phase === 2 ? 14 : 9;
+          for (let k = 0; k < count; k++) {
+            const a = (k / count) * TAU;
+            this._spawnEnemyProj('spore', b.x, b.y, Math.cos(a) * 215, Math.sin(a) * 215, b.dmg * 0.8, 10, 2.8, b.def.name);
+          }
+          if (distSq(b.x, b.y, pl.x, pl.y) <= (110 + pl.radius) ** 2) {
+            this._damagePlayer(b.dmg, b.def.name);
+          }
+          this._addShake(0.25, 7);
+          this._spawnBurst(b.x, b.y, '#e84c5c', 22, 200);
+          b.leapState = null;
+        }
+        return;
+      }
+
+      // Aktywny nalot / zryw (Sowa, Smok, Królowa)
+      if (b.dashState) {
+        b.dashState.t += dt;
+        b.x += b.dashState.vx * dt;
+        b.y += b.dashState.vy * dt;
+        b.dashState.trailTick += dt;
+        if (b.dashState.trailTick >= 0.12) {
+          b.dashState.trailTick = 0;
+          const pType = b.id === 'moon_owl' ? 'feather' : b.id === 'crystal_dragon' ? 'crystal' : 'star';
+          const perpA = Math.atan2(b.dashState.vy, b.dashState.vx) + Math.PI * 0.5;
+          this._spawnEnemyProj(pType, b.x, b.y, Math.cos(perpA) * 150, Math.sin(perpA) * 150, b.dmg * 0.72, 9, 2.2, b.def.name);
+          this._spawnEnemyProj(pType, b.x, b.y, -Math.cos(perpA) * 150, -Math.sin(perpA) * 150, b.dmg * 0.72, 9, 2.2, b.def.name);
+        }
+        if (b.dashState.t >= b.dashState.dur) b.dashState = null;
+        return;
+      }
+
+      // Zwykły ruch bossa ku graczowi (Zatrzymanie Czasu Liska Mroźnego może spowolnić do 0.20!)
+      const minBossSlow = (r.ult && r.ult.active && r.fox.id === 'frost') ? 0.20 : 0.75;
+      const spd = b.speed * (b.slowTimer > 0 ? Math.max(minBossSlow, b.slowFactor) : 1);
+      if (dist > 110) {
+        b.x += (dx / dist) * spd * dt;
+        b.y += (dy / dist) * spd * dt;
+      }
+
+      // Kolejne ataki specjalne z wyraźnymi telegrafami!
+      b.patternTimer -= dt * (b.slowTimer > 0 && minBossSlow < 0.5 ? 0.35 : 1);
+      if (b.patternTimer <= 0) {
+        const patterns = b.def.patterns || ['spore_ring'];
+        const pat = patterns[b.patternIdx % patterns.length];
+        b.patternIdx++;
+        b.patternTimer = b.phase === 2 ? randRange(1.5, 2.15) : randRange(2.2, 2.95);
+        this._executeBossPattern(b, pat);
+      }
+    }
+
+    _executeBossPattern(b, pat) {
+      const r = this.run;
+      const pl = r.player;
+      const p2 = b.phase === 2;
+      const angToPlayer = Math.atan2(pl.y - b.y, pl.x - b.x);
+
+      if (pat === 'stomp_leap') {
+        const tx = pl.x;
+        const ty = pl.y;
+        r.bossTelegraphs.push({
+          type: 'circle', x: tx, y: ty, radius: 112, t: 0, dur: 0.95,
+          onFire: () => {
+            if (b.hp <= 0) return;
+            b.leapState = { sx: b.x, sy: b.y, tx, ty, t: 0, dur: 0.42, hopY: 0, airborne: true };
+          }
+        });
+      } else if (pat === 'spore_ring') {
+        r.bossTelegraphs.push({
+          type: 'ring', x: b.x, y: b.y, radius: 185, extra: { innerRadius: 55 }, t: 0, dur: 0.8,
+          onFire: () => {
+            if (b.hp <= 0) return;
+            const n = p2 ? 16 : 11;
+            for (let k = 0; k < n; k++) {
+              const a = (k / n) * TAU;
+              this._spawnEnemyProj('spore', b.x, b.y, Math.cos(a) * 210, Math.sin(a) * 210, b.dmg * 0.78, 10, 3.0, b.def.name);
+            }
+          }
+        });
+      } else if (pat === 'summon_mushrooms' || pat === 'summon_acorns') {
+        const minionId = pat === 'summon_mushrooms' ? 'mushroom' : 'acorn';
+        const cnt = p2 ? 5 : 3;
+        for (let k = 0; k < cnt; k++) {
+          const a = (k / cnt) * TAU + Math.random() * 0.4;
+          const sx = b.x + Math.cos(a) * 115;
+          const sy = b.y + Math.sin(a) * 115;
+          r.bossTelegraphs.push({
+            type: 'circle', x: sx, y: sy, radius: 36, t: 0, dur: 0.75,
+            onFire: () => {
+              if (r.enemies.length < MAX_ENEMIES) this._spawnEnemy(minionId, sx, sy);
+            }
+          });
+        }
+      } else if (pat === 'feather_fan') {
+        r.bossTelegraphs.push({
+          type: 'cone', x: b.x, y: b.y, radius: 290, extra: { angle: angToPlayer, spread: 1.05 }, t: 0, dur: 0.85,
+          onFire: () => {
+            if (b.hp <= 0) return;
+            const n = p2 ? 11 : 7;
+            for (let k = 0; k < n; k++) {
+              const a = angToPlayer + ((k / (n - 1)) - 0.5) * 1.1;
+              this._spawnEnemyProj('feather', b.x, b.y, Math.cos(a) * 305, Math.sin(a) * 305, b.dmg * 0.82, 9, 2.8, b.def.name);
+            }
+          }
+        });
+      } else if (pat === 'lunar_dive' || pat === 'dash_sweep' || pat === 'aurora_wave') {
+        const len = 460;
+        const tx = b.x + Math.cos(angToPlayer) * len;
+        const ty = b.y + Math.sin(angToPlayer) * len;
+        r.bossTelegraphs.push({
+          type: 'line', x: b.x, y: b.y, radius: len, extra: { x2: tx, y2: ty, width: 64 }, t: 0, dur: 0.82,
+          onFire: () => {
+            if (b.hp <= 0) return;
+            b.dashState = {
+              vx: Math.cos(angToPlayer) * 690,
+              vy: Math.sin(angToPlayer) * 690,
+              t: 0,
+              dur: 0.65,
+              trailTick: 0
+            };
+          }
+        });
+      } else if (pat === 'star_spiral' || pat === 'star_rain') {
+        const cnt = p2 ? 7 : 4;
+        for (let k = 0; k < cnt; k++) {
+          const a = (k / cnt) * TAU + Math.random() * 0.5;
+          const d = k === 0 ? 0 : randRange(75, 210);
+          const sx = pl.x + Math.cos(a) * d;
+          const sy = pl.y + Math.sin(a) * d;
+          r.bossTelegraphs.push({
+            type: 'circle', x: sx, y: sy, radius: 66, t: 0, dur: 0.95,
+            onFire: () => {
+              this._spawnBurst(sx, sy, '#b8d8ff', 14, 150);
+              if (distSq(sx, sy, pl.x, pl.y) <= (66 + pl.radius) ** 2) {
+                this._damagePlayer(b.dmg * 0.95, b.def.name);
+              }
+            }
+          });
+        }
+      } else if (pat === 'root_rings') {
+        const lines = p2 ? 4 : 2;
+        for (let k = 0; k < lines; k++) {
+          const a = angToPlayer + (k / lines) * Math.PI;
+          const len = 420;
+          r.bossTelegraphs.push({
+            type: 'line', x: b.x, y: b.y, radius: len, extra: { angle: a, length: len, width: 46 }, t: 0, dur: 0.9,
+            onFire: () => {
+              for (let s = 1; s <= 5; s++) {
+                const px = b.x + Math.cos(a) * (s * 78);
+                const py = b.y + Math.sin(a) * (s * 78);
+                this._spawnBurst(px, py, '#e89438', 7, 100);
+                if (distSq(px, py, pl.x, pl.y) <= (36 + pl.radius) ** 2) {
+                  this._damagePlayer(b.dmg * 0.9, b.def.name);
+                }
+              }
+            }
+          });
+        }
+      } else if (pat === 'burning_acorns') {
+        const n = p2 ? 14 : 9;
+        r.bossTelegraphs.push({
+          type: 'circle', x: b.x, y: b.y, radius: 130, t: 0, dur: 0.78,
+          onFire: () => {
+            if (b.hp <= 0) return;
+            for (let k = 0; k < n; k++) {
+              const a = angToPlayer + (k / n) * TAU;
+              this._spawnEnemyProj('acorn', b.x, b.y, Math.cos(a) * 250, Math.sin(a) * 250, b.dmg * 0.8, 10, 3.0, b.def.name);
+            }
+          }
+        });
+      } else if (pat === 'prism_beam') {
+        r.bossTelegraphs.push({
+          type: 'cone', x: b.x, y: b.y, radius: 360, extra: { angle: angToPlayer, spread: 0.78 }, t: 0, dur: 0.9,
+          onFire: () => {
+            if (b.hp <= 0) return;
+            const n = p2 ? 12 : 8;
+            for (let k = 0; k < n; k++) {
+              const a = angToPlayer + ((k / (n - 1)) - 0.5) * 0.82;
+              this._spawnEnemyProj('crystal', b.x, b.y, Math.cos(a) * 340, Math.sin(a) * 340, b.dmg * 0.88, 10, 2.8, b.def.name);
+            }
+          }
+        });
+      } else if (pat === 'crystal_barrage') {
+        r.bossTelegraphs.push({
+          type: 'ring', x: b.x, y: b.y, radius: 220, extra: { innerRadius: 65 }, t: 0, dur: 0.82,
+          onFire: () => {
+            if (b.hp <= 0) return;
+            const n = p2 ? 18 : 12;
+            for (let k = 0; k < n; k++) {
+              const a = (k / n) * TAU;
+              this._spawnEnemyProj('crystal', b.x, b.y, Math.cos(a) * 270, Math.sin(a) * 270, b.dmg * 0.8, 9, 3.0, b.def.name);
+            }
+          }
+        });
+      } else if (pat === 'frost_nova') {
+        r.bossTelegraphs.push({
+          type: 'ring', x: b.x, y: b.y, radius: 265, extra: { innerRadius: 68 }, t: 0, dur: 0.92,
+          onFire: () => {
+            if (b.hp <= 0) return;
+            const d = Math.hypot(pl.x - b.x, pl.y - b.y);
+            if (d >= 60 && d <= 275) this._damagePlayer(b.dmg * 0.95, b.def.name);
+            const n = p2 ? 16 : 10;
+            for (let k = 0; k < n; k++) {
+              const a = (k / n) * TAU;
+              this._spawnEnemyProj('frost', b.x, b.y, Math.cos(a) * 260, Math.sin(a) * 260, b.dmg * 0.8, 9, 2.8, b.def.name);
+            }
+          }
+        });
+      } else if (pat === 'astral_constellation') {
+        // Astralny krzyż (4 promienie w X / +)
+        const baseA = p2 ? angToPlayer : 0;
+        for (let k = 0; k < 4; k++) {
+          const a = baseA + (k / 4) * TAU;
+          const len = 460;
+          r.bossTelegraphs.push({
+            type: 'line', x: b.x, y: b.y, radius: len, extra: { angle: a, length: len, width: 42 }, t: 0, dur: 0.92,
+            onFire: () => {
+              if (b.hp <= 0) return;
+              for (let s = 1; s <= 4; s++) {
+                this._spawnEnemyProj('star', b.x, b.y, Math.cos(a) * (190 + s * 60), Math.sin(a) * (190 + s * 60), b.dmg * 0.85, 10, 2.6, b.def.name);
+              }
+            }
+          });
+        }
+      }
+    }
+
+    _updateBossTelegraphs(dt) {
+      const r = this.run;
+      for (let i = r.bossTelegraphs.length - 1; i >= 0; i--) {
+        if (i >= r.bossTelegraphs.length) { i = r.bossTelegraphs.length; continue; }
+        const tg = r.bossTelegraphs[i];
+        if (!tg) continue;
+        tg.t += dt;
+        if (tg.t >= tg.dur) {
+          r.bossTelegraphs.splice(i, 1);
+          if (typeof tg.onFire === 'function') tg.onFire();
+          if (this.modeState !== 'playing') return;
+        }
+      }
+    }
+
+    _spawnEnemyProj(kind, x, y, vx, vy, dmg, radius, life, sourceName) {
+      const r = this.run;
+      if (r.enemyProjectiles.length > 140) return;
+      r.enemyProjectiles.push({
+        kind,
+        x,
+        y,
+        vx,
+        vy,
+        angle: Math.atan2(vy, vx),
+        dmg: Math.max(2, Math.round(dmg)),
+        r: radius || 9,
+        life: life || 2.5,
+        sourceName: sourceName || 'Pocisk wroga'
+      });
+    }
+
+    _checkTerrainCoverHit(x, y, projR) {
+      const r = this.run;
+      const biome = r.stage.biomeStyle || 'meadow';
+      const cx = Math.floor(x / CHUNK_SIZE);
+      const cy = Math.floor(y / CHUNK_SIZE);
+      const localX = x - cx * CHUNK_SIZE;
+      const localY = y - cy * CHUNK_SIZE;
+      const minDx = localX < 64 ? -1 : 0;
+      const maxDx = localX > CHUNK_SIZE - 64 ? 1 : 0;
+      const minDy = localY < 64 ? -1 : 0;
+      const maxDy = localY > CHUNK_SIZE - 64 ? 1 : 0;
+
+      for (let dy = minDy; dy <= maxDy; dy++) {
+        for (let dx = minDx; dx <= maxDx; dx++) {
+          const props = this._getChunkProps(cx + dx, cy + dy, biome);
+          for (let j = 0; j < props.length; j++) {
+            const prop = props[j];
+            if (!prop.coverRadius) continue;
+            const radSum = prop.coverRadius + projR;
+            if (distSq(x, y, prop.x, prop.y + prop.coverOffsetY) <= radSum * radSum) {
+              return prop;
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    _updateEnemyProjectiles(dt) {
+      const r = this.run;
+      const pl = r.player;
+
+      // Wielki Czar Liska Mroźnego: Zatrzymanie Czasu zamraża wrogie pociski w powietrzu!
+      if (r.ult && r.ult.active && r.fox.id === 'frost') {
+        return;
+      }
+
+      for (let i = r.enemyProjectiles.length - 1; i >= 0; i--) {
+        if (i >= r.enemyProjectiles.length) { i = r.enemyProjectiles.length; continue; }
+        const p = r.enemyProjectiles[i];
+        if (!p) continue;
+        p.life -= dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        // Osłony terenowe (Terrain Cover): wysokie solidne rekwizyty blokują pociski wrogów/bossów!
+        const coverProp = this._checkTerrainCoverHit(p.x, p.y, p.r);
+        if (coverProp) {
+          r.enemyProjectiles.splice(i, 1);
+          if (!this.headless) {
+            coverProp.coverFlash = 1.0;
+            if (!r.flashingProps.includes(coverProp)) {
+              r.flashingProps.push(coverProp);
+            }
+            if (r.coverSparks.length >= 24) r.coverSparks.shift();
+            r.coverSparks.push({ x: p.x, y: p.y, t: 0, dur: 0.34 });
+          }
+          this._audio('projectileBlock');
+          continue;
+        }
+
+        const hitR = p.r + pl.radius - 3;
+        if (distSq(p.x, p.y, pl.x, pl.y) <= hitR * hitR) {
+          r.enemyProjectiles.splice(i, 1);
+          this._damagePlayer(p.dmg, p.sourceName);
+          if (this.modeState !== 'playing' || r.enemyProjectiles.length === 0) break;
+          continue;
+        }
+        if (p.life <= 0) r.enemyProjectiles.splice(i, 1);
+      }
+    }
+
+    /* ------------------------------------------------------------------------
+       9. ZNAJDŹKI, KRYSZTAŁKI XP, SKRZYNIE I CZĄSTECZKI
+    ------------------------------------------------------------------------ */
+
+    _spawnPickup(type, x, y, value, tier) {
+      const r = this.run;
+      if (r.pickups.length >= MAX_PICKUPS) {
+        // Połącz najstarszy XP zamiast porzucać wartość
+        if (type === 'xp') {
+          const firstXp = r.pickups.find((p) => p.type === 'xp');
+          if (firstXp) {
+            firstXp.value += value;
+            firstXp.tier = firstXp.value >= 12 ? 2 : firstXp.value >= 4 ? 1 : 0;
+            return;
+          }
+        }
+        return;
+      }
+      r.pickups.push({
+        type,
+        x,
+        y,
+        value,
+        tier: tier || 0,
+        magnetized: false,
+        life: 60
+      });
+    }
+
+    _updatePickupsAndChests(dt) {
+      const r = this.run;
+      const pl = r.player;
+      const pullR2 = r.stats.pickupRadius * r.stats.pickupRadius;
+
+      for (let i = r.pickups.length - 1; i >= 0; i--) {
+        const pk = r.pickups[i];
+        pk.life -= dt;
+        const d2 = distSq(pk.x, pk.y, pl.x, pl.y);
+
+        if (d2 <= pullR2) pk.magnetized = true;
+        if (pk.magnetized) {
+          const d = Math.sqrt(d2) || 1;
+          const spd = 490 + (1 - clamp(d / 320, 0, 1)) * 220;
+          pk.x += ((pl.x - pk.x) / d) * spd * dt;
+          pk.y += ((pl.y - pk.y) / d) * spd * dt;
+        }
+
+        if (d2 <= 26 * 26) {
+          if (pk.type === 'xp') {
+            this._gainXp(pk.value);
+            this._audio('xp');
+          } else if (pk.type === 'berry') {
+            const heal = Math.max(1, Math.round(pl.maxHp * 0.25 * (r.darkMoon.healMult || 1)));
+            pl.hp = Math.min(pl.maxHp, pl.hp + heal);
+            this._addFloatText(pl.x, pl.y - 32, `+${heal} HP`, '#78f5ad', 1.1);
+            this._audio('heal');
+          } else if (pk.type === 'magnet') {
+            for (const other of r.pickups) {
+              if (other.type === 'xp' || other.type === 'stardust') other.magnetized = true;
+            }
+            this._addFloatText(pl.x, pl.y - 34, 'MAGNES!', '#8ce8ff', 1.2);
+            this._audio('magnet');
+          } else if (pk.type === 'stardust') {
+            r.stardustInRun += pk.value;
+            this._addFloatText(pl.x, pl.y - 30, `+${pk.value} ✨`, '#ffe066', 1.05);
+            this._audio('xp');
+          }
+          r.pickups.splice(i, 1);
+          continue;
+        }
+
+        if (pk.life <= 0) r.pickups.splice(i, 1);
+      }
+
+      // Skrzynie Skarbów na polanie
+      for (let i = r.chests.length - 1; i >= 0; i--) {
+        const ch = r.chests[i];
+        if (distSq(ch.x, ch.y, pl.x, pl.y) <= 44 * 44) {
+          r.chests.splice(i, 1);
+          this._openTreasureChest(ch);
+          break;
+        }
+      }
+    }
+
+    _gainXp(rawVal) {
+      const r = this.run;
+      const pl = r.player;
+      pl.xp += rawVal * r.stats.xpMult;
+      while (pl.xp >= pl.xpNeed) {
+        pl.xp -= pl.xpNeed;
+        pl.level++;
+        const latePenalty = pl.level > 10 ? Math.pow(pl.level - 10, 1.95) * 6.5 : 0;
+        pl.xpNeed = Math.round(20 + pl.level * 15 + Math.pow(pl.level, 1.72) * 4.2 + latePenalty);
+        r.pendingLevelUps++;
+        r.score += 120 * pl.level;
+        this._spawnBurst(pl.x, pl.y, '#ffe878', 22, 200);
+      }
+    }
+
+    _addShake(dur, mag) {
+      if (this.headless || !this.run) return;
+      const ms = this._getMetaStore();
+      if (ms && ms.getState().settings.screenShake === false) return;
+      this.run.shakeTime = Math.max(this.run.shakeTime, dur);
+      this.run.shakeMag = Math.max(this.run.shakeMag, mag);
+    }
+
+    _spawnBurst(x, y, color, count, speed) {
+      if (this.headless) return;
+      const r = this.run;
+      if (!r) return;
+      for (let i = 0; i < count; i++) {
+        if (r.particles.length >= MAX_PARTICLES) r.particles.shift();
+        const a = Math.random() * TAU;
+        const sp = randRange(speed * 0.25, speed);
+        r.particles.push({
+          x,
+          y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          size: randRange(2.2, 5.2),
+          color,
+          life: randRange(0.24, 0.55),
+          maxLife: 0.55
+        });
+      }
+    }
+
+    _addFloatText(x, y, text, color, scale) {
+      if (this.headless) return;
+      const r = this.run;
+      if (!r) return;
+      if (r.floatTexts.length >= MAX_FLOAT_TEXTS) r.floatTexts.shift();
+      r.floatTexts.push({
+        x,
+        y,
+        vy: -44,
+        text,
+        color: color || '#ffffff',
+        scale: scale || 1,
+        life: 0.72,
+        maxLife: 0.72
+      });
+    }
+
+    _updateParticlesAndText(dt) {
+      if (this.headless) return;
+      const r = this.run;
+      for (let i = r.particles.length - 1; i >= 0; i--) {
+        const pt = r.particles[i];
+        pt.life -= dt;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vx *= Math.pow(0.08, dt);
+        pt.vy *= Math.pow(0.08, dt);
+        if (pt.life <= 0) r.particles.splice(i, 1);
+      }
+      for (let i = r.floatTexts.length - 1; i >= 0; i--) {
+        const ft = r.floatTexts[i];
+        ft.life -= dt;
+        ft.y += ft.vy * dt;
+        ft.vy *= Math.pow(0.25, dt);
+        if (ft.life <= 0) r.floatTexts.splice(i, 1);
+      }
+      for (let i = r.coverSparks.length - 1; i >= 0; i--) {
+        const cs = r.coverSparks[i];
+        cs.t += dt;
+        if (cs.t >= cs.dur) r.coverSparks.splice(i, 1);
+      }
+      for (let i = r.flashingProps.length - 1; i >= 0; i--) {
+        const fp = r.flashingProps[i];
+        fp.coverFlash = Math.max(0, (fp.coverFlash || 0) - dt * 3.8);
+        if (fp.coverFlash <= 0) r.flashingProps.splice(i, 1);
+      }
+    }
+
+    /* ------------------------------------------------------------------------
+       10. ZAKOŃCZENIE WYPRAWY I META-PROGRESJA
+    ------------------------------------------------------------------------ */
+
+    _recordMetaProgress(victory) {
+      const data = getData();
+      const ms = this._getMetaStore();
+      const r = this.run;
+      if (!data || !ms || !r) return { stardustEarned: 0, metaResult: null };
+
+      const snap = r.recordedSnapshot;
+      const deltaKillsByType = {};
+      let deltaKills = 0;
+      for (const [k, v] of Object.entries(r.killsByType)) {
+        const prev = snap ? (snap.killsByType[k] || 0) : 0;
+        const diff = Math.max(0, v - prev);
+        if (diff > 0) {
+          deltaKillsByType[k] = diff;
+          deltaKills += diff;
+        }
+      }
+      const deltaDirectDust = Math.max(0, Math.round(r.stardustInRun - (snap ? snap.stardustInRun : 0)));
+      const deltaShrines = Math.max(0, r.shrinesCleared - (snap ? snap.shrinesCleared : 0));
+      const deltaMerchant = Math.max(0, r.merchantPurchases - (snap ? snap.merchantPurchases : 0));
+      const deltaPacts = Math.max(0, r.pactsAccepted - (snap ? snap.pactsAccepted : 0));
+      const deltaUlts = Math.max(0, r.ultimatesUsed - (snap ? snap.ultimatesUsed : 0));
+
+      const payload = {
+        stageId: r.stage.id,
+        foxId: r.fox.id,
+        modeId: r.mode.id,
+        victory: Boolean(victory),
+        durationSec: Math.round(r.elapsed),
+        level: r.player.level,
+        score: Math.round(r.score),
+        kills: snap ? deltaKills : r.kills,
+        killsByType: deltaKillsByType,
+        bossKills: snap ? Math.max(0, r.bossesDefeated.length - snap.bossesDefeated) : r.bossesDefeated.length,
+        evolutions: r.evolutionIds.slice(),
+        stardustCollected: deltaDirectDust,
+        bonusStardustMult: r.stats ? r.stats.stardustPassiveMult : 1.0,
+        shrinesCleared: deltaShrines,
+        darkMoonIds: r.darkMoonIds.slice(),
+        darkMoonLevel: r.darkMoon.level,
+        darkMoonMult: r.darkMoon.stardustMult,
+        dailyDateKey: r.dailyChallenge ? r.dailyChallenge.dateKey : null,
+        merchantPurchases: deltaMerchant,
+        pactsAccepted: deltaPacts,
+        ultimatesUsed: deltaUlts
+      };
+
+      const metaResult = ms.recordRunEnd(payload);
+      r.recordedSnapshot = {
+        killsByType: { ...r.killsByType },
+        stardustInRun: r.stardustInRun,
+        shrinesCleared: r.shrinesCleared,
+        bossesDefeated: r.bossesDefeated.length,
+        merchantPurchases: r.merchantPurchases,
+        pactsAccepted: r.pactsAccepted,
+        ultimatesUsed: r.ultimatesUsed
+      };
+      if (victory) r.victoryRecorded = true;
+      return { stardustEarned: metaResult.stardustEarned, metaResult };
+    }
+
+    _buildWeaponStats() {
+      const data = getData();
+      const r = this.run;
+      if (!r) return [];
+      const elapsed = Math.max(1, r.elapsed);
+      const ids = new Set([
+        ...Object.keys(r.weaponDamageMap),
+        ...Object.keys(r.weaponKillsMap)
+      ]);
+      // Uwzględnij też posiadane bronie (jeśli jeszcze nie zdążyły zadać dmg)
+      for (const wId of r.weaponOrder) {
+        const evoId = r.evolutions[wId];
+        ids.add(evoId || wId);
+      }
+
+      const list = [];
+      for (const id of ids) {
+        const damage = Math.round(r.weaponDamageMap[id] || 0);
+        const kills = r.weaponKillsMap[id] || 0;
+        let name = id;
+        let icon = '✨';
+        let color = '#ffe066';
+        let evolved = false;
+
+        if (data && data.EVOLUTIONS && data.EVOLUTIONS[id]) {
+          const ev = data.EVOLUTIONS[id];
+          name = ev.name;
+          icon = ev.icon;
+          color = ev.color;
+          evolved = true;
+        } else if (data && data.WEAPONS && data.WEAPONS[id]) {
+          const w = data.WEAPONS[id];
+          name = w.name;
+          icon = w.icon;
+          color = w.color;
+          evolved = false;
+        } else if (id === 'ultimate') {
+          const uDef = r.ult && r.ult.def;
+          name = uDef ? `Wielki Czar: ${uDef.name}` : 'Wielki Czar';
+          icon = uDef ? uDef.icon : '🌟';
+          color = uDef ? uDef.color : '#ffe484';
+          evolved = true;
+        } else if (id === 'moon_clone') {
+          name = 'Klon Gwiezdny';
+          icon = '🌙';
+          color = '#b7c9ff';
+        } else if (id === 'phoenix') {
+          name = 'Ogień Feniksa';
+          icon = '🔥';
+          color = '#ff8c42';
+        }
+
+        if (damage > 0 || kills > 0 || r.weaponOrder.includes(id)) {
+          list.push({
+            id,
+            name,
+            icon,
+            color,
+            evolved,
+            damage,
+            dps: +(damage / elapsed).toFixed(1),
+            kills
+          });
+        }
+      }
+
+      list.sort((a, b) => b.damage - a.damage);
+      return list;
+    }
+
+    _finishRun(victory) {
+      const r = this.run;
+      if (!r) return;
+      r.victory = r.victory || Boolean(victory);
+      this.modeState = victory ? 'victory' : 'gameover';
+      this._resetPointer();
+      this.keys = Object.create(null);
+
+      this._audio(victory ? 'victory' : 'gameOver');
+
+      const { stardustEarned, metaResult } = this._recordMetaProgress(victory);
+
+      const summary = {
+        victory: Boolean(victory),
+        endlessReached: Boolean(r.endless),
+        score: Math.round(r.score),
+        kills: r.kills,
+        elapsed: Math.round(r.elapsed),
+        level: r.player.level,
+        stageId: r.stage.id,
+        stageName: r.stage.name,
+        foxId: r.fox.id,
+        foxName: r.fox.name,
+        modeId: r.mode.id,
+        modeName: r.mode.name,
+        bossesDefeated: r.bossesDefeated.slice(),
+        evolutionsUnlocked: r.evolutionIds.slice(),
+        stardustEarned,
+        stardustInRun: Math.round(r.stardustInRun),
+        weaponStats: this._buildWeaponStats(),
+        darkMoonLevel: r.darkMoon.level,
+        darkMoonIds: r.darkMoonIds.slice(),
+        darkMoonBonusPct: r.darkMoon.stardustBonusPct,
+        dailyChallenge: r.dailyChallenge ? { ...r.dailyChallenge } : null,
+        dailyBonusStardust: metaResult ? (metaResult.dailyBonusStardust || 0) : 0,
+        causeOfDeath: r.causeOfDeath,
+        ultimatesUsed: r.ultimatesUsed,
+        merchantPurchases: r.merchantPurchases,
+        pactsAccepted: r.pactsAccepted,
+        metaResult
+      };
+
+      this._pushHudUpdate(true);
+      this._emit('onRunEnd', summary);
+    }
+
+    /* ------------------------------------------------------------------------
+       11. SERIALIZACJA HUD, RADAR I STAN HEADLESS (BOT AI)
+    ------------------------------------------------------------------------ */
+
+    _serializeWeapons() {
+      const data = getData();
+      const r = this.run;
+      return r.weaponOrder.map((wId) => {
+        const w = data.WEAPONS[wId];
+        const evoId = r.evolutions[wId] || null;
+        const evo = evoId ? data.EVOLUTIONS[evoId] : null;
+        return {
+          id: wId,
+          name: evo ? evo.name : (w ? w.name : wId),
+          icon: evo ? evo.icon : (w ? w.icon : '✨'),
+          level: r.weapons[wId] || 1,
+          evolved: Boolean(evo),
+          evoId,
+          evoName: evo ? evo.name : null,
+          color: evo ? evo.color : (w ? w.color : '#ffe066')
+        };
+      });
+    }
+
+    _serializePassives() {
+      const data = getData();
+      const r = this.run;
+      return r.passiveOrder.map((pId) => {
+        const p = data.PASSIVES[pId];
+        return {
+          id: pId,
+          name: p ? p.name : pId,
+          icon: p ? p.icon : '🔮',
+          level: r.passives[pId] || 1,
+          color: p ? p.color : '#9ee8ff'
+        };
+      });
+    }
+
+    _buildRadar() {
+      const r = this.run;
+      const pl = r.player;
+      const range = 1200;
+      const range2 = range * range;
+      const blips = [];
+
+      if (r.activeBoss && r.activeBoss.hp > 0) {
+        blips.push({ type: 'boss', x: Math.round(r.activeBoss.x), y: Math.round(r.activeBoss.y), color: '#ff5268' });
+      }
+      if (r.shrine) {
+        blips.push({ type: 'shrine', x: Math.round(r.shrine.x), y: Math.round(r.shrine.y), color: '#64f0ff' });
+      }
+      if (r.merchant) {
+        blips.push({ type: 'merchant', x: Math.round(r.merchant.x), y: Math.round(r.merchant.y), color: '#58f29c', label: 'B' });
+      }
+      if (r.pactAltar) {
+        blips.push({ type: 'pact', x: Math.round(r.pactAltar.x), y: Math.round(r.pactAltar.y), color: '#c084fc' });
+      }
+      for (let i = 0; i < r.chests.length; i++) {
+        const ch = r.chests[i];
+        blips.push({ type: 'chest', x: Math.round(ch.x), y: Math.round(ch.y), color: '#ffd95e' });
+      }
+      for (let i = 0; i < r.enemies.length; i++) {
+        const e = r.enemies[i];
+        if (e.hp <= 0 || e.isBoss) continue;
+        if (e.id === 'scarab' || e.isElite) {
+          if (distSq(pl.x, pl.y, e.x, e.y) <= range2 * 1.4) {
+            blips.push({
+              type: e.isElite ? 'elite' : 'scarab',
+              x: Math.round(e.x),
+              y: Math.round(e.y),
+              color: e.isElite ? '#ff8c42' : '#ffe470'
+            });
+          }
+        }
+      }
+      let pickupCount = 0;
+      for (let i = 0; i < r.pickups.length && pickupCount < 12; i++) {
+        const pk = r.pickups[i];
+        if (pk.type === 'berry' || pk.type === 'magnet') {
+          if (distSq(pl.x, pl.y, pk.x, pk.y) <= range2) {
+            blips.push({
+              type: pk.type,
+              x: Math.round(pk.x),
+              y: Math.round(pk.y),
+              color: pk.type === 'berry' ? '#6ef59a' : '#7ce8ff'
+            });
+            pickupCount++;
+          }
+        }
+      }
+
+      return {
+        playerX: Math.round(pl.x),
+        playerY: Math.round(pl.y),
+        range,
+        blips
+      };
+    }
+
+    _pushHudUpdate() {
+      const r = this.run;
+      if (!r) return;
+      if (this.headless && (!this.callbacks || typeof this.callbacks.onHudUpdate !== 'function')) return;
+      const pl = r.player;
+
+      let bossObj = null;
+      if (r.activeBoss && r.activeBoss.hp > 0) {
+        const b = r.activeBoss;
+        bossObj = {
+          id: b.id,
+          name: b.def.name,
+          subtitle: b.def.title,
+          asset: b.def.asset,
+          imgSrc: b.def.imgSrc,
+          hp: Math.max(0, Math.round(b.hp)),
+          maxHp: b.maxHp,
+          phase: b.phase
+        };
+      }
+
+      let shrineObj = null;
+      if (r.shrine) {
+        const dx = r.shrine.x - pl.x;
+        const dy = r.shrine.y - pl.y;
+        shrineObj = {
+          active: r.shrine.playerInside,
+          progress: +r.shrine.progress.toFixed(3),
+          dist: Math.round(Math.hypot(dx, dy)),
+          angle: Math.atan2(dy, dx)
+        };
+      }
+
+      const u = r.ult;
+      const ultObj = {
+        id: u.def.id,
+        foxId: r.fox.id,
+        name: u.def.name,
+        icon: u.def.icon,
+        color: u.def.color,
+        charge: Math.round(u.charge),
+        maxCharge: u.maxCharge,
+        pct: u.active ? Math.round(clamp(u.activeTimeLeft / Math.max(0.1, u.activeDuration), 0, 1) * 100) : Math.round(clamp(u.charge / Math.max(1, u.maxCharge), 0, 1) * 100),
+        ready: u.ready,
+        active: u.active,
+        activeTimeLeft: +u.activeTimeLeft.toFixed(1)
+      };
+
+      this._emit('onHudUpdate', {
+        hp: Math.max(0, Math.round(pl.hp)),
+        maxHp: pl.maxHp,
+        xp: Math.floor(pl.xp),
+        xpNeed: pl.xpNeed,
+        level: pl.level,
+        score: Math.round(r.score),
+        kills: r.kills,
+        elapsed: r.elapsed,
+        targetDuration: r.targetDuration,
+        endless: r.endless,
+        phaseLabel: this._getPhaseLabel(),
+        stage: r.stage,
+        fox: r.fox,
+        mode: r.mode,
+        dashCd: +pl.dashCd.toFixed(2),
+        dashMaxCd: +pl.dashMaxCd.toFixed(2),
+        revivesLeft: pl.revivesLeft,
+        stardustInRun: Math.round(r.stardustInRun),
+        weapons: this._serializeWeapons(),
+        passives: this._serializePassives(),
+        boss: bossObj,
+        shrine: shrineObj,
+        ult: ultObj,
+        radar: this._buildRadar(),
+        darkMoonLevel: r.darkMoon.level,
+        darkMoonIds: r.darkMoonIds.slice(),
+        dailyChallenge: r.dailyChallenge ? {
+          dateKey: r.dailyChallenge.dateKey,
+          title: r.dailyChallenge.title,
+          specialRuleId: r.dailyChallenge.specialRuleId,
+          specialRuleName: r.dailyChallenge.specialRuleName,
+          specialRuleIcon: r.dailyChallenge.specialRuleIcon
+        } : null,
+        activeBuffs: r.activeBuffs.map((b) => ({ name: b.name, icon: b.icon, timeLeft: +b.timeLeft.toFixed(1) })),
+        bannerText: r.bannerText
+      });
+    }
+
+    getSimState() {
+      const r = this.run;
+      if (!r) {
+        return {
+          running: false,
+          paused: false,
+          gameOver: this.modeState === 'gameover',
+          victory: false,
+          elapsed: 0,
+          targetDuration: 0,
+          hp: 0,
+          maxHp: 0,
+          level: 1,
+          kills: 0,
+          score: 0,
+          stardustInRun: 0,
+          player: null,
+          enemies: [],
+          enemyProjectiles: [],
+          pickups: [],
+          chests: [],
+          shrine: null,
+          merchant: null,
+          pactAltar: null,
+          boss: null,
+          pendingLevelUp: null,
+          pendingChest: null,
+          pendingMerchant: null,
+          pendingPact: null,
+          weaponStats: [],
+          weapons: {},
+          passives: {},
+          evolutions: [],
+          causeOfDeath: null
+        };
+      }
+
+      const pl = r.player;
+      const u = r.ult;
+      return {
+        running: this.isRunning(),
+        modeState: this.modeState,
+        paused: this.modeState === 'paused',
+        gameOver: this.modeState === 'gameover',
+        victory: Boolean(r.victory),
+        elapsed: r.elapsed,
+        targetDuration: r.targetDuration,
+        hp: Math.max(0, Math.round(pl.hp)),
+        maxHp: pl.maxHp,
+        level: pl.level,
+        kills: r.kills,
+        score: Math.round(r.score),
+        stardustInRun: Math.round(r.stardustInRun),
+        player: {
+          x: pl.x,
+          y: pl.y,
+          dashCd: pl.dashCd,
+          ultReady: u.ready,
+          ultPct: Math.round(clamp(u.charge / Math.max(1, u.maxCharge), 0, 1) * 100),
+          ultActive: u.active,
+          revivesLeft: pl.revivesLeft
+        },
+        enemies: r.enemies.map((e) => ({
+          id: e.id,
+          x: e.x,
+          y: e.y,
+          hp: e.hp,
+          maxHp: e.maxHp,
+          radius: e.radius,
+          isBoss: e.isBoss,
+          isElite: Boolean(e.isElite),
+          speed: e.speed
+        })),
+        enemyProjectiles: r.enemyProjectiles.map((p) => ({
+          kind: p.kind,
+          x: p.x,
+          y: p.y,
+          vx: p.vx,
+          vy: p.vy,
+          r: p.r,
+          dmg: p.dmg
+        })),
+        pickups: r.pickups.map((pk) => ({
+          type: pk.type,
+          x: pk.x,
+          y: pk.y,
+          value: pk.value
+        })),
+        chests: r.chests.map((c) => ({ x: c.x, y: c.y })),
+        shrine: r.shrine ? { x: r.shrine.x, y: r.shrine.y, radius: r.shrine.radius, progress: r.shrine.progress } : null,
+        merchant: r.merchant ? {
+          x: r.merchant.x,
+          y: r.merchant.y,
+          items: r.merchant.items.map((it) => ({ id: it.id, costType: it.costType, cost: it.cost, hpCostPct: it.hpCostPct || 0, bought: it.bought }))
+        } : null,
+        pactAltar: r.pactAltar ? {
+          x: r.pactAltar.x,
+          y: r.pactAltar.y,
+          offers: r.pactAltar.offers.map((o) => ({ id: o.id, name: o.name }))
+        } : null,
+        boss: r.activeBoss && r.activeBoss.hp > 0 ? {
+          id: r.activeBoss.id,
+          name: r.activeBoss.def.name,
+          x: r.activeBoss.x,
+          y: r.activeBoss.y,
+          hp: r.activeBoss.hp,
+          maxHp: r.activeBoss.maxHp,
+          phase: r.activeBoss.phase
+        } : null,
+        pendingLevelUp: this.modeState === 'levelup' && r.currentCards ? { level: pl.level, cards: r.currentCards } : null,
+        pendingChest: this.modeState === 'chest' ? r.pendingChest : null,
+        pendingMerchant: this.modeState === 'merchant' ? this._buildMerchantPayload() : null,
+        pendingPact: this.modeState === 'pact' && r.pactAltar ? { hp: Math.max(0, Math.round(pl.hp)), maxHp: pl.maxHp, offers: r.pactAltar.offers } : null,
+        weaponStats: this._buildWeaponStats(),
+        weapons: { ...r.weapons },
+        passives: { ...r.passives },
+        evolutions: r.evolutionIds.slice(),
+        causeOfDeath: r.causeOfDeath,
+        lastDamageSource: r.lastDamageSource,
+        darkMoonLevel: r.darkMoon.level,
+        dailyChallenge: r.dailyChallenge ? r.dailyChallenge.dateKey : null,
+        ultimatesUsed: r.ultimatesUsed,
+        merchantPurchases: r.merchantPurchases,
+        pactsAccepted: r.pactsAccepted
+      };
+    }
+
+    /* ------------------------------------------------------------------------
+       12. GENEROWANIE REKWIZYTÓW POLANY W CHUNKACH 440×440 (4 DEDYKOWANE BIOMY)
+    ------------------------------------------------------------------------ */
+
+    _getChunkProps(cx, cy, biome) {
+      if (this.chunkBiome !== biome) {
+        this.chunkCache.clear();
+        this.chunkBiome = biome;
+      }
+      const key = `${cx},${cy}`;
+      const cached = this.chunkCache.get(key);
+      if (cached) return cached;
+
+      if (this.chunkCache.size > 160) {
+        const oldest = this.chunkCache.keys().next().value;
+        this.chunkCache.delete(oldest);
+      }
+
+      // Dedykowane rekwizyty dla każdego z 4 biomów (zero zielonych sosen/drzew z polany w autumn/crystal/frost!)
+      const weights = biome === 'autumn'
+        ? [['autumn_tree', 0.28], ['autumn_stump', 0.22], ['autumn_mushrooms', 0.20], ['autumn_shrine', 0.15], ['fern', 0.15]]
+        : biome === 'crystal'
+          ? [['crystal_cluster', 0.30], ['crystal_stalagmite', 0.26], ['crystal_mushrooms', 0.26], ['crystal_pool', 0.18]]
+          : biome === 'frost'
+            ? [['frost_pine', 0.30], ['frost_crystal', 0.26], ['frost_lantern', 0.24], ['frost_pond', 0.20]]
+            : [['fern', 0.24], ['tree', 0.22], ['mushrooms', 0.20], ['lantern_stump', 0.14], ['runestone', 0.11], ['pond', 0.09]];
+
+      const props = [];
+      const hCount = hash2(cx * 13 + 7, cy * 17 - 3);
+      const count = 2 + Math.floor(hCount * 3); // 2..4 rekwizyty na chunk 440x440
+
+      for (let i = 0; i < count; i++) {
+        const h1 = hash2(cx * 31 + i * 19, cy * 29 - i * 11);
+        const h2 = hash2(cx * 47 - i * 7, cy * 41 + i * 23);
+        const h3 = hash2(cx * 59 + i * 3, cy * 53 + i * 17);
+        const h4 = hash2(cx * 71 - i * 13, cy * 67 + i * 5);
+
+        const wx = (cx + 0.12 + h1 * 0.76) * CHUNK_SIZE;
+        const wy = (cy + 0.12 + h2 * 0.76) * CHUNK_SIZE;
+
+        // Zostaw czystą polankę dokładnie w punkcie startowym (0,0)
+        if (cx === 0 && cy === 0 && distSq(wx, wy, 0, 0) < 165 * 165) continue;
+
+        let acc = 0;
+        let type = weights[0][0];
+        for (const [tName, w] of weights) {
+          acc += w;
+          if (h3 <= acc) { type = tName; break; }
+        }
+
+        const isTallTree = type === 'tree' || type === 'autumn_tree' || type === 'frost_pine';
+        const scale = isTallTree ? 0.84 + h4 * 0.30 : 0.80 + h4 * 0.34;
+        const baseCover = COVER_PROP_RADII[type] || 0;
+        props.push({
+          type,
+          x: wx,
+          y: wy,
+          scale,
+          seed: h1 * 100 + h2 * 10,
+          coverRadius: baseCover ? baseCover * scale : 0,
+          coverOffsetY: baseCover ? -14 * scale : 0,
+          coverFlash: 0
+        });
+      }
+
+      this.chunkCache.set(key, props);
+      return props;
+    }
+
+    /* ------------------------------------------------------------------------
+       13. RENDEROWANIE 60 FPS Z Y-SORTINGIEM, ŚWIATŁAMI I 29 METODAMI LisekVFX
+    ------------------------------------------------------------------------ */
+
+    render() {
+      if (this.headless) return;
+      const ctx = this.ctx;
+      const vfx = getVFX();
+      if (!ctx || !vfx) return;
+
+      const W = this.viewW;
+      const H = this.viewH;
+      const r = this.run;
+
+      ctx.save();
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+      // Jeśli jesteśmy w Hubie — lekkie tło podglądowe
+      if (!r) {
+        vfx.drawMeadow(ctx, this.assets.bg_meadow, this.time * 18, this.time * 8, W, H, this.time, 0.15, 'meadow');
+        ctx.restore();
+        return;
+      }
+
+      const biome = r.stage.biomeStyle || 'meadow';
+      const dayProgress = this._getDayProgress();
+      const bossActive = Boolean(r.activeBoss && r.activeBoss.hp > 0);
+      const bgImg = this.assets[r.stage.bgAsset] || this.assets.bg_meadow;
+
+      // Wstrząs kamery
+      let shakeX = 0;
+      let shakeY = 0;
+      if (r.shakeTime > 0) {
+        const sMag = r.shakeMag * Math.min(1, r.shakeTime * 5);
+        shakeX = randRange(-sMag, sMag);
+        shakeY = randRange(-sMag, sMag);
+      }
+
+      const camX = r.camX + shakeX;
+      const camY = r.camY + shakeY;
+
+      // 1. Tło biomu (przestrzeń ekranu)
+      vfx.drawMeadow(ctx, bgImg, camX, camY, W, H, this.time, dayProgress, biome);
+
+      // Zbieranie dynamicznych świateł dla drawLightingAndAtmosphere
+      const lights = [];
+      const pl = r.player;
+      lights.push({
+        x: pl.x,
+        y: pl.y - 18,
+        r: 185,
+        color: r.fox.palette.lightColor || '#ffe08a',
+        intensity: 1.05
+      });
+
+      // Zbieranie widocznych rekwizytów z chunków 440x440
+      const worldLeft = camX - W * 0.5 - 160;
+      const worldRight = camX + W * 0.5 + 160;
+      const worldTop = camY - H * 0.5 - 180;
+      const worldBottom = camY + H * 0.5 + 180;
+
+      const minCx = Math.floor(worldLeft / CHUNK_SIZE);
+      const maxCx = Math.floor(worldRight / CHUNK_SIZE);
+      const minCy = Math.floor(worldTop / CHUNK_SIZE);
+      const maxCy = Math.floor(worldBottom / CHUNK_SIZE);
+
+      const groundProps = [];
+      const ySorted = [];
+
+      for (let cy = minCy; cy <= maxCy; cy++) {
+        for (let cx = minCx; cx <= maxCx; cx++) {
+          const list = this._getChunkProps(cx, cy, biome);
+          for (let i = 0; i < list.length; i++) {
+            const prop = list[i];
+            if (prop.x < worldLeft || prop.x > worldRight || prop.y < worldTop || prop.y > worldBottom) continue;
+            if (GROUND_PROP_TYPES.has(prop.type)) {
+              groundProps.push(prop);
+            } else {
+              ySorted.push({ kind: 'prop', sortY: prop.y, prop });
+            }
+            const s = prop.scale || 1;
+            if (prop.type === 'lantern_stump') {
+              lights.push({ x: prop.x, y: prop.y - 26 * s, r: 145, color: '#ffbd59', intensity: 0.92 });
+            } else if (prop.type === 'mushrooms') {
+              lights.push({ x: prop.x, y: prop.y - 14 * s, r: 95, color: '#58f0ff', intensity: 0.68 });
+            } else if (prop.type === 'runestone') {
+              lights.push({ x: prop.x, y: prop.y - 32 * s, r: 120, color: '#ffd972', intensity: 0.72 });
+            } else if (prop.type === 'autumn_stump') {
+              // Zsynchronizowane z celownikiem #34: prop_autumn_stump (118x93, anchorY=0.84, nx=0.8211, ny=0.3334)
+              lights.push({ x: prop.x + 118 * s * (0.8211 - 0.5), y: prop.y - 93 * s * (0.84 - 0.3334), r: 155, color: '#ffad48', intensity: 0.96 });
+            } else if (prop.type === 'autumn_shrine') {
+              lights.push({ x: prop.x - 96 * s * 0.04, y: prop.y - 126 * s * 0.44, r: 135, color: '#ffb84d', intensity: 0.84 });
+            } else if (prop.type === 'autumn_mushrooms') {
+              lights.push({ x: prop.x, y: prop.y - 20 * s, r: 78, color: '#ffd670', intensity: 0.52 });
+            } else if (prop.type === 'crystal_cluster') {
+              lights.push({ x: prop.x, y: prop.y - 132 * s * 0.46, r: 155, color: '#42f8f0', intensity: 0.92 });
+            } else if (prop.type === 'crystal_stalagmite') {
+              lights.push({ x: prop.x, y: prop.y - 134 * s * 0.46, r: 130, color: '#48f2ff', intensity: 0.78 });
+            } else if (prop.type === 'crystal_mushrooms') {
+              lights.push({ x: prop.x, y: prop.y - 97 * s * 0.42, r: 110, color: '#48f8ff', intensity: 0.76 });
+            } else if (prop.type === 'crystal_pool') {
+              lights.push({ x: prop.x, y: prop.y - 4 * s, r: 125, color: '#3cf2f0', intensity: 0.58 });
+            } else if (prop.type === 'frost_lantern') {
+              // Zsynchronizowane z celownikiem #34: prop_frost_lantern (97x129, anchorY=0.88, nx=0.7121, ny=0.3915)
+              lights.push({ x: prop.x + 97 * s * (0.7121 - 0.5), y: prop.y - 129 * s * (0.88 - 0.3915), r: 165, color: '#ffb84a', intensity: 0.98 });
+            } else if (prop.type === 'frost_crystal') {
+              lights.push({ x: prop.x, y: prop.y - 128 * s * 0.48, r: 135, color: '#9cf0ff', intensity: 0.85 });
+            }
+          }
+        }
+      }
+
+      // Przejście w przestrzeń świata
+      ctx.save();
+      ctx.translate(W * 0.5 - camX, H * 0.5 - camY);
+
+      // 2. Stawy / oczka wodne (płaskie elementy podłoża)
+      for (let i = 0; i < groundProps.length; i++) {
+        vfx.drawProp(ctx, this.assets, groundProps[i], this.time);
+      }
+
+      // 2B. Ślady łapek Liska dopasowane do biomu
+      if (typeof vfx.drawPawprint === 'function') {
+        for (let i = 0; i < r.pawprints.length; i++) {
+          const pp = r.pawprints[i];
+          const pa = clamp(pp.life / pp.maxLife, 0, 1) * 0.85;
+          vfx.drawPawprint(ctx, pp.x, pp.y, pp.angle, pa, biome);
+        }
+      }
+
+      // 3. Kapliczka Runiczna na ziemi
+      if (r.shrine) {
+        const sh = r.shrine;
+        vfx.drawShrineCircle(ctx, sh.x, sh.y, sh.radius, sh.progress, sh.playerInside, this.time);
+        lights.push({ x: sh.x, y: sh.y, r: 185, color: sh.playerInside ? '#ffe066' : '#7aeaff', intensity: 1.0 });
+      }
+
+      // 4. Kałuże ognia (Lampiony / Feniks / Supernowe)
+      for (let i = 0; i < r.firePools.length; i++) {
+        const fp = r.firePools[i];
+        const a = clamp(fp.life / Math.min(1.0, fp.maxLife), 0, 1);
+        vfx.drawSpellFirePool(ctx, fp.x, fp.y, fp.radius, a, this.time, fp.evolved);
+        lights.push({ x: fp.x, y: fp.y, r: fp.radius * 1.45, color: fp.evolved ? '#ff6452' : '#ff8c3b', intensity: 0.85 * a });
+      }
+
+      // 5. Telegrafy Deszczu Gwiazdek i Bossów
+      for (let i = 0; i < r.starfalls.length; i++) {
+        const sf = r.starfalls[i];
+        if (!sf.impacted) {
+          vfx.drawSpellStarfallTelegraph(ctx, sf.x, sf.y, sf.radius, clamp(sf.t / sf.delay, 0, 1), this.time);
+        }
+      }
+      for (let i = 0; i < r.bossTelegraphs.length; i++) {
+        const tg = r.bossTelegraphs[i];
+        vfx.drawBossTelegraph(ctx, tg.x, tg.y, tg.radius, clamp(tg.t / tg.dur, 0, 1), tg.type, this.time, tg.extra);
+      }
+
+      // 6. Aury Legendarnych Ewolucji pod Liskiem
+      for (let i = 0; i < r.evolutionIds.length; i++) {
+        const evoId = r.evolutionIds[i];
+        vfx.drawEvolutionAura(ctx, evoId, pl.x, pl.y, (72 + i * 10) * r.stats.areaMult, this.time);
+      }
+
+      // 6B. Aktywny Wielki Czar (Ult) pod/wokół Liska
+      if (r.ult && r.ult.active && typeof vfx.drawUltimate === 'function') {
+        const u = r.ult;
+        const p = clamp(1 - u.activeTimeLeft / Math.max(0.1, u.activeDuration), 0, 1);
+        const ux = r.fox.id === 'star' ? u.originX : pl.x;
+        const uy = r.fox.id === 'star' ? u.originY : pl.y;
+        const urad = r.fox.id === 'star' ? 460 : r.fox.id === 'frost' ? 440 : r.fox.id === 'autumn' ? (215 * r.stats.areaMult) : 340;
+        vfx.drawUltimate(ctx, r.fox.id, ux, uy, urad, p, this.time);
+        lights.push({ x: ux, y: uy, r: Math.min(420, urad), color: u.def.color || '#ffe484', intensity: 1.25 });
+      }
+
+      // 7. Fale uderzeniowe (Bańka Rosy, Złota Harfa, Mroźny Puls, Korzenie, Księżycowy Klon)
+      for (let i = 0; i < r.shockwaves.length; i++) {
+        const sw = r.shockwaves[i];
+        if (sw.t < 0) continue;
+        const p = clamp(sw.t / sw.dur, 0, 1);
+        if (sw.kind === 'dewnova' || sw.kind === 'frost_pulse') {
+          vfx.drawSpellDewNova(ctx, sw.x, sw.y, sw.radius, p, this.time);
+        } else if (sw.kind === 'harp') {
+          vfx.drawSpellHarpWave(ctx, sw.x, sw.y, sw.radius, p, this.time, sw.evolved);
+        } else {
+          // Księżycowy wybuch / Korzenie dębu
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = sw.kind === 'oak_root' ? `rgba(140,255,112,${(1 - p).toFixed(3)})` : `rgba(190,215,255,${(1 - p).toFixed(3)})`;
+          ctx.lineWidth = 4 * (1 - p) + 1.5;
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.radius * (0.25 + 0.75 * p), 0, TAU);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // 8. Znajdźki (XP, jagody, magnesy, Gwiezdny Pył)
+      for (let i = 0; i < r.pickups.length; i++) {
+        const pk = r.pickups[i];
+        if (pk.x < worldLeft || pk.x > worldRight || pk.y < worldTop || pk.y > worldBottom) continue;
+        if (pk.type === 'stardust') {
+          vfx.drawPickup(ctx, 'xp', pk.x, pk.y, 2, this.time * 1.4);
+          lights.push({ x: pk.x, y: pk.y, r: 52, color: '#ffe46b', intensity: 0.65 });
+        } else {
+          vfx.drawPickup(ctx, pk.type, pk.x, pk.y, pk.tier, this.time);
+        }
+      }
+
+      // 9. Zbuduj listę Y-sorting (rekwizyty pionowe + spotkania + skrzynie + klony + wrogowie + bossowie + Lisek)
+      if (r.merchant) {
+        ySorted.push({ kind: 'merchant', sortY: r.merchant.y, m: r.merchant });
+        lights.push({ x: r.merchant.x, y: r.merchant.y - 48, r: 175, color: '#ffd86b', intensity: 0.96 });
+      }
+      if (r.pactAltar) {
+        ySorted.push({ kind: 'pact', sortY: r.pactAltar.y, pa: r.pactAltar });
+        // Zsynchronizowane z celownikiem #34: prop_pact_altar (100x161, anchorY=0.88, orbNX=0.4764, orbNY=0.1461)
+        lights.push({ x: r.pactAltar.x + 100 * (0.4764 - 0.5), y: r.pactAltar.y - 161 * (0.88 - 0.1461), r: 195, color: '#b478ff', intensity: 1.08 });
+      }
+      for (let i = 0; i < r.chests.length; i++) {
+        const ch = r.chests[i];
+        ySorted.push({ kind: 'chest', sortY: ch.y, ch });
+        lights.push({ x: ch.x, y: ch.y - 14, r: 120, color: '#ffd966', intensity: 0.9 });
+      }
+      for (let i = 0; i < r.moonClones.length; i++) {
+        const mc = r.moonClones[i];
+        ySorted.push({ kind: 'clone', sortY: mc.y, mc });
+        lights.push({ x: mc.x, y: mc.y - 16, r: 130, color: '#b7c9ff', intensity: 0.95 });
+      }
+      if (r.ult && r.ult.active && r.fox.id === 'moon' && r.ult.orbits.length > 0) {
+        for (let i = 0; i < r.ult.orbits.length; i++) {
+          const cl = r.ult.orbits[i];
+          ySorted.push({ kind: 'ult_clone', sortY: cl.y, cl });
+          lights.push({ x: cl.x, y: cl.y - 16, r: 110, color: '#c2d8ff', intensity: 0.9 });
+        }
+      }
+      for (let i = 0; i < r.enemies.length; i++) {
+        const e = r.enemies[i];
+        if (e.x < worldLeft || e.x > worldRight || e.y < worldTop || e.y > worldBottom) continue;
+        ySorted.push({ kind: 'enemy', sortY: e.y, e });
+        if (e.isBoss || e.isElite || e.id === 'lantern' || e.id === 'scarab') {
+          lights.push({ x: e.x, y: e.y - 18, r: e.isBoss ? 195 : e.isElite ? 120 : 85, color: e.isElite ? '#ffaa44' : (e.def.color || '#ffe066'), intensity: e.isBoss ? 1.0 : 0.78 });
+        }
+      }
+      ySorted.push({ kind: 'player', sortY: pl.y });
+
+      ySorted.sort((a, b) => a.sortY - b.sortY);
+
+      for (let i = 0; i < ySorted.length; i++) {
+        const item = ySorted[i];
+        if (item.kind === 'prop') {
+          vfx.drawProp(ctx, this.assets, item.prop, this.time);
+        } else if (item.kind === 'merchant') {
+          vfx.drawProp(ctx, this.assets, { type: 'badger_merchant', x: item.m.x, y: item.m.y, scale: 1.08, seed: item.m.seed }, this.time);
+        } else if (item.kind === 'pact') {
+          vfx.drawProp(ctx, this.assets, { type: 'pact_altar', x: item.pa.x, y: item.pa.y, scale: 1.08, seed: item.pa.seed }, this.time);
+        } else if (item.kind === 'chest') {
+          vfx.drawProp(ctx, this.assets, { type: 'chest', x: item.ch.x, y: item.ch.y, scale: 1.05, seed: item.ch.seed }, this.time);
+        } else if (item.kind === 'clone') {
+          this._renderMoonClone(ctx, vfx, item.mc);
+        } else if (item.kind === 'ult_clone') {
+          const img = this.assets[r.fox.asset];
+          const sz = fitSpriteSize(img, 64);
+          vfx.drawSpriteEntity(ctx, img, item.cl.x, item.cl.y, sz.w, sz.h, {
+            facing: pl.facing,
+            hopY: 6 + Math.sin(this.time * 12) * 3,
+            alpha: 0.82,
+            glowColor: '#c2d8ff',
+            glowRadius: 42,
+            time: this.time
+          });
+        } else if (item.kind === 'enemy') {
+          this._renderEnemy(ctx, vfx, item.e);
+        } else if (item.kind === 'player') {
+          this._renderPlayer(ctx, vfx);
+        }
+      }
+
+      // 10. Zaklęcia nad postaciami (Świetliki, Pszczółki, Pociski, Błyskawice, Uderzenia Gwiazd)
+      if (r._currentFireflyOrbs && r.weapons.fireflies > 0) {
+        const lvl = r.evolutions.fireflies ? 6 : r.weapons.fireflies;
+        for (let i = 0; i < r._currentFireflyOrbs.length; i++) {
+          const orb = r._currentFireflyOrbs[i];
+          vfx.drawSpellFirefly(ctx, orb.x, orb.y, r.fireflyTrails[i], this.time, lvl);
+          lights.push({ x: orb.x, y: orb.y, r: 75, color: lvl >= 6 ? '#ffb84d' : '#ffe066', intensity: 0.75 });
+        }
+      }
+
+      for (let i = 0; i < r.bees.length; i++) {
+        const bee = r.bees[i];
+        vfx.drawSpellBee(ctx, bee.x, bee.y, bee.angle, bee.trail, this.time);
+      }
+
+      for (let i = 0; i < r.playerProjectiles.length; i++) {
+        const pr = r.playerProjectiles[i];
+        if (pr.kind === 'boomerang') {
+          vfx.drawSpellBoomerang(ctx, pr.x, pr.y, pr.spin, pr.trail, this.time, pr.level);
+        } else if (pr.kind === 'acorn') {
+          vfx.drawSpellAcorn(ctx, pr.x, pr.y, pr.angle, pr.trail, this.time);
+        } else if (pr.kind === 'lantern') {
+          vfx.drawSpellLantern(ctx, pr.x, pr.y, pr.angle, this.time, pr.evolved);
+          lights.push({ x: pr.x, y: pr.y, r: 95, color: '#ff9642', intensity: 0.85 });
+        } else if (pr.kind === 'crescent') {
+          vfx.drawSpellCrescent(ctx, pr.x, pr.y, pr.angle, pr.radius, clamp(pr.life / pr.maxLife, 0, 1), this.time);
+        } else {
+          // solarFlare / starShard / cyclonePetal
+          const so = typeof vfx.getSpellOpacity === 'function' ? vfx.getSpellOpacity() : 1;
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = so;
+          ctx.fillStyle = pr.kind === 'cyclonePetal' ? '#ff9b42' : '#ffe878';
+          ctx.beginPath();
+          ctx.arc(pr.x, pr.y, pr.radius * 0.65, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(pr.x, pr.y, pr.radius * 0.3, 0, TAU);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      for (let i = 0; i < r.starfalls.length; i++) {
+        const sf = r.starfalls[i];
+        if (sf.impacted) {
+          const p = clamp(sf.t / sf.impactDur, 0, 1);
+          vfx.drawSpellStarfallImpact(ctx, sf.x, sf.y, sf.radius, p, this.time);
+          lights.push({ x: sf.x, y: sf.y, r: sf.radius * 1.5, color: '#ffe47a', intensity: 1.1 * (1 - p) });
+        }
+      }
+
+      for (let i = 0; i < r.lightningBolts.length; i++) {
+        const b = r.lightningBolts[i];
+        vfx.drawSpellLightning(ctx, b.points, b.alpha, this.time);
+      }
+
+      // 11. Pociski wrogów i bossów + iskry blokowania osłon terenowych
+      for (let i = 0; i < r.enemyProjectiles.length; i++) {
+        const ep = r.enemyProjectiles[i];
+        if (ep.x < worldLeft || ep.x > worldRight || ep.y < worldTop || ep.y > worldBottom) continue;
+        vfx.drawEnemyProjectile(ctx, ep, this.time);
+      }
+
+      if (typeof vfx.drawCoverBlockSpark === 'function') {
+        for (let i = 0; i < r.coverSparks.length; i++) {
+          const cs = r.coverSparks[i];
+          vfx.drawCoverBlockSpark(ctx, cs.x, cs.y, clamp(cs.t / cs.dur, 0, 1));
+        }
+      }
+
+      // 12. Odrodzenie Feniksa (epicki efekt)
+      if (r.phoenixAnim) {
+        const p = clamp(r.phoenixAnim.t / r.phoenixAnim.dur, 0, 1);
+        vfx.drawPhoenixRevive(ctx, r.phoenixAnim.x, r.phoenixAnim.y, p, this.time);
+        lights.push({ x: r.phoenixAnim.x, y: r.phoenixAnim.y, r: 340, color: '#ffaa44', intensity: 1.4 * (1 - p) });
+      }
+
+      // 13. Cząsteczki i pływające cyfry obrażeń
+      for (let i = 0; i < r.particles.length; i++) {
+        const pt = r.particles[i];
+        const a = clamp(pt.life / pt.maxLife, 0, 1);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = a;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size * (0.4 + 0.6 * a), 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (let i = 0; i < r.floatTexts.length; i++) {
+        const ft = r.floatTexts[i];
+        const a = clamp(ft.life / ft.maxLife, 0, 1);
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.font = `700 ${Math.round(15 * ft.scale)}px Georgia, "Times New Roman", serif`;
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 3.2;
+        ctx.strokeStyle = 'rgba(12, 16, 28, 0.82)';
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+
+      ctx.restore(); // Koniec przestrzeni świata
+
+      // 14. Dynamiczne oświetlenie, promienie, zorza i atmosfera biomu
+      vfx.drawLightingAndAtmosphere(ctx, camX, camY, W, H, this.time, dayProgress, bossActive, lights, null, biome);
+
+      // 15. Wskaźniki kierunkowe na krawędzi ekranu (Kapliczka / Borsuk / Ołtarz / Skrzynia / Boss) + wirtualny joystick
+      this._renderEdgeIndicators(ctx, W, H, camX, camY);
+      this._renderJoystick(ctx);
+
+      ctx.restore();
+    }
+
+    _renderPlayer(ctx, vfx) {
+      const r = this.run;
+      const pl = r.player;
+      const img = this.assets[r.fox.asset];
+      const sz = fitSpriteSize(img, 76);
+
+      // Powidoki Magicznego Susu
+      for (let i = 0; i < pl.afterimages.length; i++) {
+        const ai = pl.afterimages[i];
+        vfx.drawSpriteEntity(ctx, img, ai.x, ai.y, sz.w, sz.h, {
+          facing: ai.facing,
+          alpha: ai.alpha * 0.55,
+          shadowAlpha: 0,
+          glowColor: r.fox.palette.accent,
+          glowRadius: 34,
+          time: this.time
+        });
+      }
+
+      const moving = Math.hypot(pl.vx, pl.vy) > 15;
+      const hopY = moving ? Math.abs(Math.sin(pl.walkPhase)) * 7.5 : Math.sin(this.time * 3.0) * 1.5;
+      const sq = moving ? 1 + Math.sin(pl.walkPhase * 2) * 0.045 : 1 + Math.sin(this.time * 3.0) * 0.02;
+      const invulnBlink = pl.invulnTimer > 0 && pl.dashTimer <= 0 && !(r.ult && r.ult.active && r.fox.id === 'moon') && Math.floor(this.time * 16) % 2 === 0;
+
+      vfx.drawSpriteEntity(ctx, img, pl.x, pl.y, sz.w, sz.h, {
+        facing: pl.facing,
+        hopY,
+        scaleX: pl.dashTimer > 0 ? 1.16 : sq,
+        scaleY: pl.dashTimer > 0 ? 0.88 : (2 - sq),
+        tilt: moving ? pl.facing * Math.sin(pl.walkPhase) * 0.06 : 0,
+        flash: pl.hitFlash,
+        shadowRadius: 25,
+        shadowAlpha: 0.36,
+        glowColor: r.fox.palette.lightColor,
+        glowRadius: r.ult && r.ult.active ? 54 : 38,
+        alpha: invulnBlink ? 0.62 : (r.ult && r.ult.active && r.fox.id === 'moon' ? 0.82 : 1),
+        time: this.time
+      });
+    }
+
+    _renderMoonClone(ctx, vfx, mc) {
+      const r = this.run;
+      const img = this.assets[r.fox.asset];
+      const sz = fitSpriteSize(img, 74);
+      const p = clamp(mc.timer / mc.delay, 0, 1);
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = `rgba(190, 214, 255, ${(0.45 + p * 0.5).toFixed(3)})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(mc.x, mc.y, mc.radius * p, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+
+      vfx.drawSpriteEntity(ctx, img, mc.x, mc.y, sz.w, sz.h, {
+        facing: mc.facing,
+        hopY: 6 + Math.sin(this.time * 14) * 3,
+        scaleX: 1 + p * 0.18,
+        scaleY: 1 + p * 0.18,
+        flash: p * 0.7,
+        alpha: 0.78,
+        glowColor: '#c2d8ff',
+        glowRadius: 48 + p * 30,
+        time: this.time
+      });
+    }
+
+    _renderEnemy(ctx, vfx, e) {
+      const img = this.assets[e.def.asset];
+      const sz = fitSpriteSize(img, e.spriteSize);
+      const wingIds = e.id === 'moth' || e.id === 'bat' || e.id === 'lantern' ||
+                      e.id === 'moon_owl' || e.id === 'crystal_dragon' || e.id === 'aurora_queen';
+
+      let hopY = 0;
+      if (e.leapState) hopY = e.leapState.hopY;
+      else if (e.def.behavior === 'hop') hopY = Math.abs(Math.sin(e.animPhase)) * 12;
+      else if (wingIds) hopY = 12 + Math.sin(e.animPhase) * 6;
+      else hopY = Math.abs(Math.sin(e.animPhase)) * 3.5;
+
+      const tilt = e.def.behavior === 'roll'
+        ? e.facing * Math.sin(e.animPhase * 1.4) * 0.25
+        : Math.sin(e.animPhase) * 0.05;
+
+      if (e.isElite) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = 'rgba(255, 198, 72, 0.72)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(e.x, e.y + 4, e.radius * 1.15, e.radius * 0.55, 0, 0, TAU);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      vfx.drawSpriteEntity(ctx, img, e.x, e.y, sz.w, sz.h, {
+        facing: e.facing,
+        hopY,
+        tilt,
+        flash: e.hitFlash,
+        shadowRadius: e.isBoss ? 48 : Math.max(16, e.radius * 1.05),
+        shadowAlpha: 0.34,
+        glowColor: e.freezeTimer > 0
+          ? '#8ce8ff'
+          : e.burnTimer > 0
+            ? '#ff7b3b'
+            : e.isElite
+              ? '#ffbe42'
+              : (e.isBoss || e.id === 'scarab' || e.id === 'lantern') ? e.def.color : null,
+        glowRadius: e.isBoss ? 72 : e.isElite ? 48 : (e.freezeTimer > 0 || e.burnTimer > 0 ? 36 : 32),
+        wingFlap: wingIds ? (e.id === 'bat' ? 1.25 : 0.88) : 0,
+        time: this.time + e.animPhase * 0.2
+      });
+
+      // Mini pasek HP dla Elit oraz rannych twardzieli (golem, scarab, mushroom)
+      if (!e.isBoss && (e.isElite || (e.hp < e.maxHp && e.maxHp >= 55))) {
+        const bw = Math.max(30, e.radius * 1.8);
+        const bx = e.x - bw * 0.5;
+        const by = e.y - sz.h * 0.82 - hopY;
+        ctx.fillStyle = 'rgba(10, 14, 24, 0.72)';
+        ctx.fillRect(bx - 1, by - 1, bw + 2, 6);
+        ctx.fillStyle = e.isElite ? '#ffbe42' : (e.id === 'scarab' ? '#ffd859' : '#ff6b7a');
+        ctx.fillRect(bx, by, bw * clamp(e.hp / e.maxHp, 0, 1), 4);
+      }
+    }
+
+    _renderEdgeIndicators(ctx, W, H, camX, camY) {
+      const r = this.run;
+      const targets = [];
+      if (r.shrine) targets.push({ x: r.shrine.x, y: r.shrine.y, color: '#7aeaff', icon: '⛩️' });
+      if (r.merchant) targets.push({ x: r.merchant.x, y: r.merchant.y, color: '#58f29c', icon: '🦡' });
+      if (r.pactAltar) targets.push({ x: r.pactAltar.x, y: r.pactAltar.y, color: '#c084fc', icon: '🔮' });
+      for (const ch of r.chests) {
+        targets.push({ x: ch.x, y: ch.y, color: '#ffd966', icon: '🧰' });
+      }
+      if (r.activeBoss && r.activeBoss.hp > 0) {
+        targets.push({ x: r.activeBoss.x, y: r.activeBoss.y, color: '#ff6b7a', icon: '👑' });
+      }
+
+      const margin = 46;
+      for (const tg of targets) {
+        const sx = tg.x - camX + W * 0.5;
+        const sy = tg.y - camY + H * 0.5;
+        if (sx >= 24 && sx <= W - 24 && sy >= 24 && sy <= H - 24) continue;
+
+        const ang = Math.atan2(sy - H * 0.5, sx - W * 0.5);
+        const ix = clamp(W * 0.5 + Math.cos(ang) * (W * 0.5 - margin), margin, W - margin);
+        const iy = clamp(H * 0.5 + Math.sin(ang) * (H * 0.5 - margin), margin + 36, H - margin);
+
+        ctx.save();
+        ctx.translate(ix, iy);
+        ctx.fillStyle = 'rgba(16, 20, 36, 0.82)';
+        ctx.strokeStyle = tg.color;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+
+        // Strzałka kierunkowa
+        ctx.save();
+        ctx.rotate(ang);
+        ctx.fillStyle = tg.color;
+        ctx.beginPath();
+        ctx.moveTo(27, 0);
+        ctx.lineTo(18, -6);
+        ctx.lineTo(18, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        ctx.font = '15px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tg.icon, 0, 1);
+        ctx.restore();
+      }
+    }
+
+    _renderJoystick(ctx) {
+      if (!this.pointer.active) return;
+      const p = this.pointer;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 232, 160, 0.36)';
+      ctx.fillStyle = 'rgba(255, 232, 160, 0.08)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.originX, p.originY, 52, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+
+      const kx = p.originX + p.dx * 46;
+      const ky = p.originY + p.dy * 46;
+      ctx.fillStyle = 'rgba(255, 224, 130, 0.55)';
+      ctx.beginPath();
+      ctx.arc(kx, ky, 20, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  /* ==========================================================================
+     EKSPORT DO window.LisekGame (+ CommonJS dla testów Node / Monte Carlo)
+  ========================================================================== */
+
+  const engine = new LisekGameEngine();
+
+  const LisekGame = {
+    init: (canvas, callbacks) => engine.init(canvas, callbacks),
+    initHeadless: (customMetaStore, callbacks) => engine.initHeadless(customMetaStore, callbacks),
+    setBotInput: (input) => engine.setBotInput(input),
+    stepHeadless: (dt) => engine.stepHeadless(dt),
+    getSimState: () => engine.getSimState(),
+    startRun: (opts) => engine.startRun(opts),
+    chooseCard: (cardIndex) => engine.chooseCard(cardIndex),
+    rerollCards: () => engine.rerollCards(),
+    banishCard: (cardIndex) => engine.banishCard(cardIndex),
+    closeChestModal: () => engine.closeChestModal(),
+    buyMerchantItem: (idx) => engine.buyMerchantItem(idx),
+    closeMerchantModal: () => engine.closeMerchantModal(),
+    acceptPact: (idx) => engine.acceptPact(idx),
+    declinePact: () => engine.declinePact(),
+    togglePause: () => engine.togglePause(),
+    setPaused: (paused) => engine.setPaused(paused),
+    continueEndless: () => engine.continueEndless(),
+    quitToHub: () => engine.quitToHub(),
+    triggerDash: () => engine.triggerDash(),
+    triggerUltimate: () => engine.triggerUltimate(),
+    setVfxOpacity: (v) => engine.setVfxOpacity(v),
+    getVfxOpacity: () => engine.getVfxOpacity(),
+    getAssets: () => engine.getAssets(),
+    isRunning: () => engine.isRunning(),
+    step: (dt) => engine.step(dt),
+    render: () => engine.render(),
+    createEngine: () => new LisekGameEngine()
+  };
+
+  if (global) {
+    global.LisekGame = LisekGame;
+  }
+  if (typeof window !== 'undefined') {
+    window.LisekGame = LisekGame;
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = LisekGame;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
