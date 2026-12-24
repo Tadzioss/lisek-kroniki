@@ -1,5 +1,5 @@
 ========================================================
-LISEK I ZACZAROWANA POLANA — KRONIKI (PACZKA PWA v3.1.0)
+LISEK I ZACZAROWANA POLANA — KRONIKI (PACZKA PWA v3.2.0)
 ========================================================
 
 JAK OPUBLIKOWAĆ GRĘ (NAJSZYBSZY SPOSÓB — 15 SEKUND):
@@ -18,7 +18,7 @@ JAK OPUBLIKOWAĆ GRĘ (NAJSZYBSZY SPOSÓB — 15 SEKUND):
 
 JAK WYSYŁAĆ AKTUALIZACJE BEZ ODINSTALOWYWANIA APKI:
 1. Zmień pliki gry i podbij numer wersji APP_VERSION w sw.js
-   (oraz w index.html, np. z '3.1.0' na '1.2.1').
+   (oraz w index.html, np. z '3.2.0' na '1.2.1').
 2. Wgraj zaktualizowany folder w to samo miejsce na hostingu.
 3. Gdy gracz otworzy grę mając internet, telefon sam pobierze nową
    wersję w tle i pokaże pasek „✨ Dostępna nowa wersja gry! [Zaktualizuj teraz]”.

@@ -7493,12 +7493,18 @@
       }
       if (z[3] < 0.004) return;
       ctx.save();
-      // Miękka winieta w kolorze strefy (środek czysty, światło na brzegach)
-      const grad = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.22, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
-      const col = `${Math.round(z[0])}, ${Math.round(z[1])}, ${Math.round(z[2])}`;
-      grad.addColorStop(0, `rgba(${col}, ${(z[3] * 0.35).toFixed(3)})`);
-      grad.addColorStop(1, `rgba(${col}, ${(z[3] * 1.6).toFixed(3)})`);
-      ctx.fillStyle = grad;
+      // Miękka winieta w kolorze strefy (środek czysty, światło na brzegach) — z cachem gradientu
+      const r0 = Math.round(z[0]), g0 = Math.round(z[1]), b0 = Math.round(z[2]);
+      const aQ = Math.round(z[3] * 250) / 250;
+      const zKey = `${W}x${H}:${r0},${g0},${b0}:${aQ}`;
+      if (!this._zoneTintCache || this._zoneTintCache.ctx !== ctx || this._zoneTintCache.key !== zKey) {
+        const grad = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.22, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+        const col = `${r0}, ${g0}, ${b0}`;
+        grad.addColorStop(0, `rgba(${col}, ${(aQ * 0.35).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${col}, ${(aQ * 1.6).toFixed(3)})`);
+        this._zoneTintCache = { ctx, key: zKey, grad };
+      }
+      ctx.fillStyle = this._zoneTintCache.grad;
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
     }

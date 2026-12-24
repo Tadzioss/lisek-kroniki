@@ -4467,7 +4467,7 @@
 
   <!-- Cinematic Boss Intro Banner -->
   <div id="bossIntroBanner">
-    <img id="bossIntroImg" src="assets/boss_moon_owl.png" alt="Boss">
+    <img id="bossIntroImg" src="assets/boss_moon_owl.webp" alt="Boss">
     <div>
       <div id="bossIntroTag" class="boss-intro-tag">⚠️ BOSS NADCHODZI</div>
       <div id="bossIntroName" class="boss-intro-name">Król Grzybów</div>
@@ -4477,7 +4477,7 @@
 
   <!-- Boss HP Bar -->
   <div id="bossBarWrap">
-    <div class="boss-portrait"><img id="bossPortraitImg" src="assets/boss_moon_owl.png" alt="Boss"></div>
+    <div class="boss-portrait"><img id="bossPortraitImg" src="assets/boss_moon_owl.webp" alt="Boss"></div>
     <div class="boss-bar-body">
       <div class="boss-head-row">
         <div class="boss-title-group">
@@ -4494,7 +4494,7 @@
   <div class="hud-top-left">
     <div class="fox-hud-cluster">
       <div class="hud-portrait-ring">
-        <img id="hudFoxImg" src="assets/hero_star.png" alt="Lisek">
+        <img id="hudFoxImg" src="assets/hero_star.webp" alt="Lisek">
       </div>
       <div class="hp-card">
         <div class="hp-row">
@@ -4590,7 +4590,7 @@
     <div id="chestVisualWrap" class="chest-visual-wrap" title="Kliknij, aby pominąć animację">
       <div class="chest-beams"></div>
       <div class="chest-sunburst"></div>
-      <img src="assets/prop_chest.png" alt="Skrzynia Skarbów">
+      <img src="assets/prop_chest.webp" alt="Skrzynia Skarbów">
     </div>
     <div id="chestRouletteStrip" class="chest-roulette-strip">
       <div id="rouletteSlot0" class="roulette-slot">✨</div>
@@ -4611,7 +4611,7 @@
   <div class="modal-panel">
     <div class="merchant-header">
       <div class="merchant-portrait">
-        <img src="assets/npc_badger_merchant.png" alt="Borsuk-Alchemik">
+        <img src="assets/npc_badger_merchant.webp" alt="Borsuk-Alchemik">
       </div>
       <div class="merchant-speech">
         <h2 class="modal-title" style="text-align:left;font-size:21px;margin:0;">🦡 Kram Borsuka-Alchemika</h2>
@@ -4634,7 +4634,7 @@
   <div class="modal-panel">
     <div class="pact-header">
       <div class="pact-altar-art">
-        <img src="assets/prop_pact_altar.png" alt="Ołtarz Paktu">
+        <img src="assets/prop_pact_altar.webp" alt="Ołtarz Paktu">
       </div>
       <div style="flex:1;min-width:0;">
         <h2 class="modal-title" style="text-align:left;font-size:22px;margin:0 0 4px;">🔮 Ołtarz Pradawnego Paktu</h2>
@@ -4765,8 +4765,11 @@
       </div>
       <textarea id="importSaveInput" class="save-textarea" placeholder="Wklej tutaj wyeksportowany kod zapisu JSON, aby przywrócić swoją kronikę…"></textarea>
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-        <button type="button" id="importSaveBtn" class="btn-primary-gold" style="padding:8px 20px;font-size:14px;">📥 Wczytaj zapis</button>
-        <span style="font-size:11px;color:var(--text-muted);">Wczytanie natychmiast odświeży Hub i zapisze postęp lokalnie</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="importSaveBtn" class="btn-primary-gold" style="padding:8px 20px;font-size:14px;">📥 Wczytaj zapis</button>
+          <button type="button" id="importUndoBtn" class="btn-secondary" style="display:none;padding:8px 14px;font-size:13px;">↩️ Cofnij import</button>
+        </div>
+        <span style="font-size:11px;color:var(--text-muted);">Przed wczytaniem tworzona jest kopia zapasowa</span>
       </div>
       <div id="settingsSaveStatus" class="save-status-box"></div>
     </div>
@@ -4774,7 +4777,7 @@
     <div class="settings-section">
       <div class="settings-section-title">
         <span>📱 Aplikacja PWA i Aktualizacje</span>
-        <span id="pwaVersionBadge" class="vfx-pct-pill">v1.2.0</span>
+        <span id="pwaVersionBadge" class="vfx-pct-pill">v3.2.0</span>
       </div>
       <div class="pwa-version-row">
         <span id="pwaOfflineStatus" class="pwa-status-pill">✨ Tryb lokalny</span>
@@ -5073,6 +5076,7 @@
     importFileInput: document.getElementById('importFileInput'),
     importSaveInput: document.getElementById('importSaveInput'),
     importSaveBtn: document.getElementById('importSaveBtn'),
+    importUndoBtn: document.getElementById('importUndoBtn'),
     settingsSaveStatus: document.getElementById('settingsSaveStatus'),
     settingsCloseBtn: document.getElementById('settingsCloseBtn'),
 
@@ -5725,7 +5729,7 @@
       return (
         '<div class="lb-row' + (idx === 0 ? ' top-1' : '') + '">' +
           '<div class="lb-rank">' + medal + '</div>' +
-          '<img class="lb-fox-img" src="' + esc(fox ? fox.imgSrc : 'assets/hero_star.png') + '" alt="">' +
+          '<img class="lb-fox-img" src="' + esc(fox ? fox.imgSrc : 'assets/hero_star.webp') + '" alt="">' +
           '<div class="lb-main">' +
             '<div class="lb-name">' + badge + esc(fox ? fox.name : 'Lisek') + ' • ' + esc(modeLbl) + '</div>' +
             '<div class="lb-meta">' + esc(stage ? stage.name : '') + ' • Poz. ' + r.level + ' • ⚔️' + formatNumber(r.kills) + bossTxt + comboTxt + '</div>' +
@@ -5973,8 +5977,8 @@
       if (!cache) {
         cache = ui.radarTerrain = { canvas: document.createElement('canvas') };
       }
-      cache.canvas.width = size;
-      cache.canvas.height = size;
+      if (cache.canvas.width !== size) cache.canvas.width = size;
+      if (cache.canvas.height !== size) cache.canvas.height = size;
       cache.biome = biome; cache.size = size; cache.px = px; cache.py = py;
       const g = cache.canvas.getContext('2d');
       g.clearRect(0, 0, size, size);
@@ -6311,7 +6315,7 @@
     if (h.boss && h.boss.maxHp > 0) {
       el.bossBarWrap.classList.add('visible');
       const bossDef = Data.BOSSES[h.boss.id];
-      const bSrc = h.boss.imgSrc || (bossDef && bossDef.imgSrc) || 'assets/boss_moon_owl.png';
+      const bSrc = h.boss.imgSrc || (bossDef && bossDef.imgSrc) || 'assets/boss_moon_owl.webp';
       if (el.bossPortraitImg.getAttribute('src') !== bSrc) el.bossPortraitImg.src = bSrc;
       el.bossNameTxt.textContent = h.boss.name || (bossDef ? bossDef.name : 'Boss');
       const bHp = Math.max(0, Math.ceil(h.boss.hp || 0));
@@ -7042,6 +7046,24 @@
     showToast('💾 Pobrano plik zapisu .json!', 'gold');
   }
 
+  function syncImportUndoBtn() {
+    if (!el.importUndoBtn || !Store || typeof Store.hasImportBackup !== 'function') return;
+    el.importUndoBtn.style.display = Store.hasImportBackup() ? '' : 'none';
+  }
+
+  function applyImportedStateToUI(st) {
+    ui.selectedFoxId = st.lastSelection.foxId || st.unlockedFoxes[0] || 'star';
+    ui.selectedStageId = st.lastSelection.stageId || st.unlockedStages[0] || 'meadow';
+    ui.selectedModeId = st.lastSelection.modeId || 'classic';
+    if (st.settings) {
+      if (typeof st.settings.sfxMuted === 'boolean') Audio.setSfxMuted(st.settings.sfxMuted);
+      if (typeof st.settings.musicMuted === 'boolean') Audio.setMusicMuted(st.settings.musicMuted);
+      applyVfxOpacity(st.settings.vfxOpacity !== undefined ? st.settings.vfxOpacity : 1.0, true);
+    }
+    syncAudioButtons();
+    renderAllHub();
+  }
+
   function handleImportSaveJson() {
     if (!Store || typeof Store.importSaveJson !== 'function') return;
     Audio.uiClick();
@@ -7050,22 +7072,38 @@
     if (res && res.ok) {
       Audio.shopBuy();
       const st = Store.getState();
-      ui.selectedFoxId = st.lastSelection.foxId || st.unlockedFoxes[0] || 'star';
-      ui.selectedStageId = st.lastSelection.stageId || st.unlockedStages[0] || 'meadow';
-      ui.selectedModeId = st.lastSelection.modeId || 'classic';
-      if (st.settings) {
-        if (typeof st.settings.sfxMuted === 'boolean') Audio.setSfxMuted(st.settings.sfxMuted);
-        if (typeof st.settings.musicMuted === 'boolean') Audio.setMusicMuted(st.settings.musicMuted);
-        applyVfxOpacity(st.settings.vfxOpacity !== undefined ? st.settings.vfxOpacity : 1.0, true);
-      }
-      syncAudioButtons();
-      renderAllHub();
-      setSaveStatus('✓ Zapis wczytany pomyślnie! Skarbiec: ✨ ' + formatNumber(st.stardust) + ' Gwiezdnego Pyłu.', true);
+      applyImportedStateToUI(st);
+      syncImportUndoBtn();
+      const wCnt = Array.isArray(st.unlockedWeapons) ? st.unlockedWeapons.length : 0;
+      const aCnt = Array.isArray(st.unlockedAchievements) ? st.unlockedAchievements.length : 0;
+      setSaveStatus(
+        '✓ Zapis wczytany! ✨ Pył: ' + formatNumber(st.stardust) + ' · ' +
+        'Liski: ' + st.unlockedFoxes.length + ' · ' +
+        'Krainy: ' + st.unlockedStages.length + ' · ' +
+        'Bronie: ' + wCnt + ' · Osiągnięcia: ' + aCnt + '.',
+        true
+      );
       showToast('📥 Wczytano zapis kronik!', 'gold');
     } else {
       const errMsg = (res && res.error) ? res.error : 'Nie udało się wczytać zapisu.';
       setSaveStatus('✖ ' + errMsg, false);
       showToast('✖ Błąd importu zapisu!', 'danger');
+    }
+  }
+
+  function handleUndoImport() {
+    if (!Store || typeof Store.undoLastImport !== 'function') return;
+    Audio.uiClick();
+    const res = Store.undoLastImport();
+    if (res && res.ok) {
+      const st = Store.getState();
+      applyImportedStateToUI(st);
+      syncImportUndoBtn();
+      setSaveStatus('↩️ Przywrócono poprzedni zapis sprzed importu (✨ ' + formatNumber(st.stardust) + ' Pyłu).', true);
+      showToast('↩️ Cofnięto import zapisu!', 'gold');
+    } else {
+      setSaveStatus('✖ ' + ((res && res.error) || 'Brak kopii zapasowej.'), false);
+      syncImportUndoBtn();
     }
   }
 
@@ -7094,6 +7132,7 @@
       ensureAudioUnlocked();
       Audio.uiClick();
       setSaveStatus('', true);
+      syncImportUndoBtn();
       if (Store) {
         const alpha = Store.getState().settings && Store.getState().settings.vfxOpacity;
         applyVfxOpacity(alpha !== undefined ? alpha : 1.0, false);
@@ -7115,6 +7154,7 @@
     el.exportCopyBtn.addEventListener('click', handleCopySaveJson);
     el.exportDownloadBtn.addEventListener('click', handleDownloadSaveJson);
     el.importSaveBtn.addEventListener('click', handleImportSaveJson);
+    if (el.importUndoBtn) el.importUndoBtn.addEventListener('click', handleUndoImport);
     el.importFileBtn.addEventListener('click', () => {
       Audio.uiClick();
       el.importFileInput.value = '';
@@ -7674,7 +7714,7 @@
 <script>
 (function(){
   'use strict';
-  var APP_VERSION = '3.1.0';
+  var APP_VERSION = '3.2.0';
   window.__LISEK_APP_VERSION__ = APP_VERSION;
 
   var versionBadge = document.getElementById('pwaVersionBadge');

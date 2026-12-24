@@ -738,17 +738,34 @@
 
     ctx.save();
 
-    // 2A. Seamlessly tiled painted biome texture (or rich painterly fallback)
+    // 2A. Seamlessly tiled painted biome texture (cached at target size to skip per-frame resampling)
     if (isImageReady(bgImg)) {
       const tileScale = 0.70;
       const tileW = Math.max(280, Math.round(bgImg.naturalWidth * tileScale));
       const tileH = Math.max(280, Math.round(bgImg.naturalHeight * tileScale));
+      let drawSrc = bgImg;
+      if (typeof document !== 'undefined') {
+        const key = `${biome}:${bgImg.naturalWidth}x${bgImg.naturalHeight}:${tileW}x${tileH}`;
+        let cached = state.groundTileCache && state.groundTileCache.get(key);
+        if (!cached || cached.srcImg !== bgImg) {
+          const tc = createOffscreen(tileW, tileH);
+          const tctx = tc.getContext('2d');
+          tctx.imageSmoothingEnabled = true;
+          tctx.imageSmoothingQuality = 'high';
+          tctx.drawImage(bgImg, 0, 0, tileW, tileH);
+          cached = { canvas: tc, srcImg: bgImg };
+          if (!state.groundTileCache) state.groundTileCache = new Map();
+          if (state.groundTileCache.size >= 8) state.groundTileCache.delete(state.groundTileCache.keys().next().value);
+          state.groundTileCache.set(key, cached);
+        }
+        drawSrc = cached.canvas;
+      }
       const startX = -mod(worldLeft, tileW);
       const startY = -mod(worldTop, tileH);
 
       for (let y = startY; y < viewH; y += tileH) {
         for (let x = startX; x < viewW; x += tileW) {
-          ctx.drawImage(bgImg, Math.floor(x), Math.floor(y), tileW + 1, tileH + 1);
+          ctx.drawImage(drawSrc, Math.floor(x), Math.floor(y), tileW + 1, tileH + 1);
         }
       }
       // Subtle readability veil: gently softens ground micro-contrast (~15%) so sprites & shots pop cleanly
@@ -5775,30 +5792,44 @@
 
     const innerR = Math.min(viewW, viewH) * (biome === 'crystal' ? 0.30 : 0.34);
     const outerR = Math.max(viewW, viewH) * 0.76;
-    const vig = ctx.createRadialGradient(halfW, halfH, innerR, halfW, halfH, outerR);
-    vig.addColorStop(0.0, 'rgba(0, 0, 0, 0)');
-    vig.addColorStop(0.68, rgbStr(day.vignette, day.vignetteAlpha * 0.32));
-    vig.addColorStop(1.0, rgbStr(day.vignette, day.vignetteAlpha));
-    ctx.fillStyle = vig;
+    const vigRgb = [day.vignette[0] | 0, day.vignette[1] | 0, day.vignette[2] | 0];
+    const vigAlphaQ = Math.round(day.vignetteAlpha * 200) / 200;
+    const vigKey = `${biome}:${viewW}x${viewH}:${vigRgb[0]},${vigRgb[1]},${vigRgb[2]}:${vigAlphaQ}`;
+    if (!state.vigGradCache || state.vigGradCache.ctx !== ctx || state.vigGradCache.key !== vigKey) {
+      const vg = ctx.createRadialGradient(halfW, halfH, innerR, halfW, halfH, outerR);
+      vg.addColorStop(0.0, 'rgba(0, 0, 0, 0)');
+      vg.addColorStop(0.68, rgbStr(vigRgb, vigAlphaQ * 0.32));
+      vg.addColorStop(1.0, rgbStr(vigRgb, vigAlphaQ));
+      state.vigGradCache = { ctx, key: vigKey, grad: vg };
+    }
+    ctx.fillStyle = state.vigGradCache.grad;
     ctx.fillRect(0, 0, viewW, viewH);
 
     // Subtle icy frosted rime rim on Frost biome edges
     if (biome === 'frost') {
-      const frostRim = ctx.createRadialGradient(halfW, halfH, Math.min(viewW, viewH) * 0.46, halfW, halfH, outerR * 1.02);
-      frostRim.addColorStop(0.0, 'rgba(210, 244, 255, 0)');
-      frostRim.addColorStop(0.76, 'rgba(186, 236, 255, 0.04)');
-      frostRim.addColorStop(1.0, 'rgba(214, 246, 255, 0.22)');
+      const rimKey = `frost:${viewW}x${viewH}`;
+      if (!state.rimGradCache || state.rimGradCache.ctx !== ctx || state.rimGradCache.key !== rimKey) {
+        const fg = ctx.createRadialGradient(halfW, halfH, Math.min(viewW, viewH) * 0.46, halfW, halfH, outerR * 1.02);
+        fg.addColorStop(0.0, 'rgba(210, 244, 255, 0)');
+        fg.addColorStop(0.76, 'rgba(186, 236, 255, 0.04)');
+        fg.addColorStop(1.0, 'rgba(214, 246, 255, 0.22)');
+        state.rimGradCache = { ctx, key: rimKey, grad: fg };
+      }
       ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = frostRim;
+      ctx.fillStyle = state.rimGradCache.grad;
       ctx.fillRect(0, 0, viewW, viewH);
       ctx.globalCompositeOperation = 'source-over';
     } else if (biome === 'sky') {
-      const skyRim = ctx.createRadialGradient(halfW, halfH, Math.min(viewW, viewH) * 0.48, halfW, halfH, outerR * 1.02);
-      skyRim.addColorStop(0.0, 'rgba(255, 224, 148, 0)');
-      skyRim.addColorStop(0.78, 'rgba(255, 218, 130, 0.04)');
-      skyRim.addColorStop(1.0, 'rgba(255, 224, 152, 0.16)');
+      const rimKey = `sky:${viewW}x${viewH}`;
+      if (!state.rimGradCache || state.rimGradCache.ctx !== ctx || state.rimGradCache.key !== rimKey) {
+        const sg = ctx.createRadialGradient(halfW, halfH, Math.min(viewW, viewH) * 0.48, halfW, halfH, outerR * 1.02);
+        sg.addColorStop(0.0, 'rgba(255, 224, 148, 0)');
+        sg.addColorStop(0.78, 'rgba(255, 218, 130, 0.04)');
+        sg.addColorStop(1.0, 'rgba(255, 224, 152, 0.16)');
+        state.rimGradCache = { ctx, key: rimKey, grad: sg };
+      }
       ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = skyRim;
+      ctx.fillStyle = state.rimGradCache.grad;
       ctx.fillRect(0, 0, viewW, viewH);
       ctx.globalCompositeOperation = 'source-over';
     }
@@ -6222,8 +6253,70 @@
     return pat;
   }
 
+  // Cache chmur, otchłani Cytadeli i narożników przepaści Kryształowej Groty (0 różnicy wizualnej, mniej alloc/fill na klatkę)
+  const CLOUD_STAMP_CACHE = Object.create(null);
+  function getCloudStamp(color) {
+    const key = color || '#ffffff';
+    if (key in CLOUD_STAMP_CACHE) return CLOUD_STAMP_CACHE[key];
+    if (typeof document === 'undefined') return null;
+    const c = createOffscreen(256, 128);
+    const g = c.getContext('2d');
+    g.fillStyle = key;
+    const puffs = [[-0.32, 0.08, 0.36], [0, -0.12, 0.44], [0.3, 0.04, 0.38], [-0.08, 0.18, 0.4], [0.16, 0.2, 0.34]];
+    for (const [px, py, pr] of puffs) {
+      g.beginPath();
+      g.ellipse(128 + px * 168, 64 + py * 64, pr * 168, pr * 64 * 1.25, 0, 0, TAU);
+      g.fill();
+    }
+    CLOUD_STAMP_CACHE[key] = c;
+    return c;
+  }
+
+  let SKY_VOID_CACHE = null;
+  function getSkyVoidTile(cell, islandR, half) {
+    const key = `${cell}:${islandR}:${half}`;
+    if (SKY_VOID_CACHE && SKY_VOID_CACHE.key === key) return SKY_VOID_CACHE.canvas;
+    if (typeof document === 'undefined') return null;
+    const c = createOffscreen(cell, cell);
+    const gctx = c.getContext('2d');
+    const g = gctx.createRadialGradient(half, half, islandR * 0.95, half, half, half * 1.42);
+    g.addColorStop(0, '#8a74c4');
+    g.addColorStop(0.45, '#6a58aa');
+    g.addColorStop(1, '#40397f');
+    gctx.fillStyle = g;
+    gctx.fillRect(0, 0, cell, cell);
+    SKY_VOID_CACHE = { key, canvas: c };
+    return c;
+  }
+
+  let CRYSTAL_CHASM_CORNER = null;
+  function getCrystalChasmCorner() {
+    if (CRYSTAL_CHASM_CORNER) return CRYSTAL_CHASM_CORNER;
+    if (typeof document === 'undefined') return null;
+    const c = createOffscreen(340, 340);
+    const gctx = c.getContext('2d');
+    const cg = gctx.createRadialGradient(0, 0, 20, 0, 0, 340);
+    cg.addColorStop(0, '#090922');
+    cg.addColorStop(0.6, '#14113a');
+    cg.addColorStop(1, '#1d2454');
+    gctx.fillStyle = cg;
+    gctx.fillRect(0, 0, 340, 340);
+    CRYSTAL_CHASM_CORNER = c;
+    return c;
+  }
+
   // Miękka chmura z kilku nakładających się kłębów (do parallaksy przepaści Cytadeli)
   function drawSoftCloud(ctx, x, y, w, h, color, alpha) {
+    const stamp = getCloudStamp(color);
+    if (stamp) {
+      const dw = w * (256 / 168);
+      const dh = h * (128 / 64);
+      ctx.save();
+      ctx.globalAlpha *= alpha;
+      ctx.drawImage(stamp, x - dw * 0.5, y - dh * 0.5, dw, dh);
+      ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.globalAlpha *= alpha;
     ctx.fillStyle = color;
@@ -6543,16 +6636,29 @@
               ctx.lineTo(ox + sx * CORR, oy + sy * HALL);
               ctx.closePath();
 
-              // Deep subterranean amethyst-indigo chasm fill
-              const cg = ctx.createRadialGradient(ox + sx * HALF, oy + sy * HALF, 20, ox + sx * HALF, oy + sy * HALF, 340);
-              cg.addColorStop(0, '#090922');
-              cg.addColorStop(0.6, '#14113a');
-              cg.addColorStop(1, '#1d2454');
-              ctx.fillStyle = cg;
-              ctx.fill();
-              // Głębia przepaści: wewnętrzny cień przy krawędzi + unoszące się iskry
-              ctx.save();
-              ctx.clip();
+              // Deep subterranean amethyst-indigo chasm fill (cached quadrant stamp, 0 visual diff)
+              const chasmStamp = getCrystalChasmCorner();
+              if (chasmStamp) {
+                ctx.fillStyle = '#1d2454';
+                ctx.fill();
+                ctx.save();
+                ctx.clip();
+                ctx.save();
+                ctx.translate(ox + sx * HALF, oy + sy * HALF);
+                ctx.scale(-sx, -sy);
+                ctx.drawImage(chasmStamp, 0, 0);
+                ctx.restore();
+              } else {
+                const cg = ctx.createRadialGradient(ox + sx * HALF, oy + sy * HALF, 20, ox + sx * HALF, oy + sy * HALF, 340);
+                cg.addColorStop(0, '#090922');
+                cg.addColorStop(0.6, '#14113a');
+                cg.addColorStop(1, '#1d2454');
+                ctx.fillStyle = cg;
+                ctx.fill();
+                // Głębia przepaści: wewnętrzny cień przy krawędzi + unoszące się iskry
+                ctx.save();
+                ctx.clip();
+              }
               ctx.strokeStyle = 'rgba(2, 2, 12, 0.55)';
               ctx.lineWidth = 46;
               ctx.stroke();
@@ -6771,17 +6877,22 @@
       }
       ctx.clip();
 
-      // PASS 2a: zmierzchowe niebo — gradient radialny od środka każdej wyspy (ciągły na granicach komórek)
+      // PASS 2a: zmierzchowe niebo — gradient radialny od środka każdej wyspy (cache kafelka, ciągły na granicach komórek)
+      const skyVoidTile = getSkyVoidTile(CELL, ISLAND_R, HALF);
       for (let cy = cMinY; cy <= cMaxY; cy++) {
         for (let cx = cMinX; cx <= cMaxX; cx++) {
           const ox = cx * CELL;
           const oy = cy * CELL;
-          const g = ctx.createRadialGradient(ox, oy, ISLAND_R * 0.95, ox, oy, HALF * 1.42);
-          g.addColorStop(0, '#8a74c4');
-          g.addColorStop(0.45, '#6a58aa');
-          g.addColorStop(1, '#40397f');
-          ctx.fillStyle = g;
-          ctx.fillRect(ox - HALF, oy - HALF, CELL, CELL);
+          if (skyVoidTile) {
+            ctx.drawImage(skyVoidTile, ox - HALF, oy - HALF);
+          } else {
+            const g = ctx.createRadialGradient(ox, oy, ISLAND_R * 0.95, ox, oy, HALF * 1.42);
+            g.addColorStop(0, '#8a74c4');
+            g.addColorStop(0.45, '#6a58aa');
+            g.addColorStop(1, '#40397f');
+            ctx.fillStyle = g;
+            ctx.fillRect(ox - HALF, oy - HALF, CELL, CELL);
+          }
         }
       }
       // PASS 2b: cień spodu wysp na chmurach (wyspy „unoszą się”)

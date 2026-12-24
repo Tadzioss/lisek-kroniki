@@ -22,133 +22,133 @@
     keyart: 'assets/keyart.jpg',
 
     // 6 grywalnych Lisków + 6 klatek obrotu frontowego (12)
-    hero_star: 'assets/hero_star.png',
-    hero_autumn: 'assets/hero_autumn.png',
-    hero_frost: 'assets/hero_frost.png',
-    hero_flame: 'assets/hero_flame.png',
-    hero_moon: 'assets/hero_moon.png',
-    hero_royal: 'assets/hero_royal.png',
-    hero_star_turn: 'assets/hero_star_turn.png',
-    hero_autumn_turn: 'assets/hero_autumn_turn.png',
-    hero_frost_turn: 'assets/hero_frost_turn.png',
-    hero_flame_turn: 'assets/hero_flame_turn.png',
-    hero_moon_turn: 'assets/hero_moon_turn.png',
-    hero_royal_turn: 'assets/hero_royal_turn.png',
+    hero_star: 'assets/hero_star.webp',
+    hero_autumn: 'assets/hero_autumn.webp',
+    hero_frost: 'assets/hero_frost.webp',
+    hero_flame: 'assets/hero_flame.webp',
+    hero_moon: 'assets/hero_moon.webp',
+    hero_royal: 'assets/hero_royal.webp',
+    hero_star_turn: 'assets/hero_star_turn.webp',
+    hero_autumn_turn: 'assets/hero_autumn_turn.webp',
+    hero_frost_turn: 'assets/hero_frost_turn.webp',
+    hero_flame_turn: 'assets/hero_flame_turn.webp',
+    hero_moon_turn: 'assets/hero_moon_turn.webp',
+    hero_royal_turn: 'assets/hero_royal_turn.webp',
 
     // 25 wrogów + skrzynia skarbów (26)
-    enemy_slime: 'assets/enemy_slime.png',
-    enemy_pinecone: 'assets/enemy_pinecone.png',
-    enemy_moth: 'assets/enemy_moth.png',
-    enemy_mushroom: 'assets/enemy_mushroom.png',
-    enemy_scarab: 'assets/enemy_scarab.png',
-    enemy_acorn: 'assets/enemy_acorn.png',
-    enemy_hedgehog: 'assets/enemy_hedgehog.png',
-    enemy_golem: 'assets/enemy_golem.png',
-    enemy_lantern: 'assets/enemy_lantern.png',
-    enemy_spider: 'assets/enemy_spider.png',
-    enemy_bat: 'assets/enemy_bat.png',
-    enemy_wasp: 'assets/enemy_wasp.png',
-    enemy_toad: 'assets/enemy_toad.png',
-    enemy_briar: 'assets/enemy_briar.png',
-    enemy_crow: 'assets/enemy_crow.png',
-    enemy_pumpkin: 'assets/enemy_pumpkin.png',
-    enemy_boar: 'assets/enemy_boar.png',
-    enemy_crystal_wisp: 'assets/enemy_crystal_wisp.png',
-    enemy_beetle_tank: 'assets/enemy_beetle_tank.png',
-    enemy_yeti_cub: 'assets/enemy_yeti_cub.png',
-    enemy_ice_spirit: 'assets/enemy_ice_spirit.png',
-    enemy_star_hound: 'assets/enemy_star_hound.png',
-    enemy_sun_construct: 'assets/enemy_sun_construct.png',
-    enemy_sky_seraph: 'assets/enemy_sky_seraph.png',
-    enemy_sky_sentinel: 'assets/enemy_sky_sentinel.png',
-    prop_chest: 'assets/prop_chest.png',
+    enemy_slime: 'assets/enemy_slime.webp',
+    enemy_pinecone: 'assets/enemy_pinecone.webp',
+    enemy_moth: 'assets/enemy_moth.webp',
+    enemy_mushroom: 'assets/enemy_mushroom.webp',
+    enemy_scarab: 'assets/enemy_scarab.webp',
+    enemy_acorn: 'assets/enemy_acorn.webp',
+    enemy_hedgehog: 'assets/enemy_hedgehog.webp',
+    enemy_golem: 'assets/enemy_golem.webp',
+    enemy_lantern: 'assets/enemy_lantern.webp',
+    enemy_spider: 'assets/enemy_spider.webp',
+    enemy_bat: 'assets/enemy_bat.webp',
+    enemy_wasp: 'assets/enemy_wasp.webp',
+    enemy_toad: 'assets/enemy_toad.webp',
+    enemy_briar: 'assets/enemy_briar.webp',
+    enemy_crow: 'assets/enemy_crow.webp',
+    enemy_pumpkin: 'assets/enemy_pumpkin.webp',
+    enemy_boar: 'assets/enemy_boar.webp',
+    enemy_crystal_wisp: 'assets/enemy_crystal_wisp.webp',
+    enemy_beetle_tank: 'assets/enemy_beetle_tank.webp',
+    enemy_yeti_cub: 'assets/enemy_yeti_cub.webp',
+    enemy_ice_spirit: 'assets/enemy_ice_spirit.webp',
+    enemy_star_hound: 'assets/enemy_star_hound.webp',
+    enemy_sun_construct: 'assets/enemy_sun_construct.webp',
+    enemy_sky_seraph: 'assets/enemy_sky_seraph.webp',
+    enemy_sky_sentinel: 'assets/enemy_sky_sentinel.webp',
+    prop_chest: 'assets/prop_chest.webp',
 
     // 6 bossów (6)
-    boss_mushroom_king: 'assets/boss_mushroom_king.png',
-    boss_moon_owl: 'assets/boss_moon_owl.png',
-    boss_autumn_ent: 'assets/boss_autumn_ent.png',
-    boss_crystal_dragon: 'assets/boss_crystal_dragon.png',
-    boss_aurora_queen: 'assets/boss_aurora_queen.png',
-    boss_astral_phoenix: 'assets/boss_astral_phoenix.png',
+    boss_mushroom_king: 'assets/boss_mushroom_king.webp',
+    boss_moon_owl: 'assets/boss_moon_owl.webp',
+    boss_autumn_ent: 'assets/boss_autumn_ent.webp',
+    boss_crystal_dragon: 'assets/boss_crystal_dragon.webp',
+    boss_aurora_queen: 'assets/boss_aurora_queen.webp',
+    boss_astral_phoenix: 'assets/boss_astral_phoenix.webp',
 
     // 6 rekwizytów środowiska — Zaczarowana Polana (6)
-    prop_mushrooms: 'assets/prop_mushrooms.png',
-    prop_runestone: 'assets/prop_runestone.png',
-    prop_lantern_stump: 'assets/prop_lantern_stump.png',
-    prop_fern: 'assets/prop_fern.png',
-    prop_pond: 'assets/prop_pond.png',
-    prop_tree: 'assets/prop_tree.png',
+    prop_mushrooms: 'assets/prop_mushrooms.webp',
+    prop_runestone: 'assets/prop_runestone.webp',
+    prop_lantern_stump: 'assets/prop_lantern_stump.webp',
+    prop_fern: 'assets/prop_fern.webp',
+    prop_pond: 'assets/prop_pond.webp',
+    prop_tree: 'assets/prop_tree.webp',
 
     // 4 rekwizyty — Bursztynowa Knieja (4)
-    prop_autumn_tree: 'assets/prop_autumn_tree.png',
-    prop_autumn_stump: 'assets/prop_autumn_stump.png',
-    prop_autumn_mushrooms: 'assets/prop_autumn_mushrooms.png',
-    prop_autumn_shrine: 'assets/prop_autumn_shrine.png',
+    prop_autumn_tree: 'assets/prop_autumn_tree.webp',
+    prop_autumn_stump: 'assets/prop_autumn_stump.webp',
+    prop_autumn_mushrooms: 'assets/prop_autumn_mushrooms.webp',
+    prop_autumn_shrine: 'assets/prop_autumn_shrine.webp',
 
     // 4 rekwizyty — Kryształowa Grota Świetlików (4)
-    prop_crystal_cluster: 'assets/prop_crystal_cluster.png',
-    prop_crystal_stalagmite: 'assets/prop_crystal_stalagmite.png',
-    prop_crystal_pool: 'assets/prop_crystal_pool.png',
-    prop_crystal_mushrooms: 'assets/prop_crystal_mushrooms.png',
+    prop_crystal_cluster: 'assets/prop_crystal_cluster.webp',
+    prop_crystal_stalagmite: 'assets/prop_crystal_stalagmite.webp',
+    prop_crystal_pool: 'assets/prop_crystal_pool.webp',
+    prop_crystal_mushrooms: 'assets/prop_crystal_mushrooms.webp',
 
     // 4 rekwizyty — Gwiezdny Szczyt Księżyca (4)
-    prop_frost_pine: 'assets/prop_frost_pine.png',
-    prop_frost_crystal: 'assets/prop_frost_crystal.png',
-    prop_frost_lantern: 'assets/prop_frost_lantern.png',
-    prop_frost_pond: 'assets/prop_frost_pond.png',
+    prop_frost_pine: 'assets/prop_frost_pine.webp',
+    prop_frost_crystal: 'assets/prop_frost_crystal.webp',
+    prop_frost_lantern: 'assets/prop_frost_lantern.webp',
+    prop_frost_pond: 'assets/prop_frost_pond.webp',
 
     // 4 rekwizyty — Podniebna Cytadela Gwiazd (4)
-    prop_sky_tree: 'assets/prop_sky_tree.png',
-    prop_sky_pillar: 'assets/prop_sky_pillar.png',
-    prop_sky_pool: 'assets/prop_sky_pool.png',
-    prop_sky_blossoms: 'assets/prop_sky_blossoms.png',
+    prop_sky_tree: 'assets/prop_sky_tree.webp',
+    prop_sky_pillar: 'assets/prop_sky_pillar.webp',
+    prop_sky_pool: 'assets/prop_sky_pool.webp',
+    prop_sky_blossoms: 'assets/prop_sky_blossoms.webp',
 
     // 2 specjalne obiekty spotkań: Borsuk-Alchemik i Ołtarz Paktu (2)
-    npc_badger_merchant: 'assets/npc_badger_merchant.png',
-    prop_pact_altar: 'assets/prop_pact_altar.png',
+    npc_badger_merchant: 'assets/npc_badger_merchant.webp',
+    prop_pact_altar: 'assets/prop_pact_altar.webp',
 
     // 6 pełnych 16-klatkowych arkuszy animacji Lisków (96 klatek) + 4 klatki skrzydeł Bossów
-    hero_star_anim: 'assets/hero_star_anim.png',
-    hero_autumn_anim: 'assets/hero_autumn_anim.png',
-    hero_frost_anim: 'assets/hero_frost_anim.png',
-    hero_flame_anim: 'assets/hero_flame_anim.png',
-    hero_moon_anim: 'assets/hero_moon_anim.png',
-    hero_royal_anim: 'assets/hero_royal_anim.png',
-    boss_moon_owl_up: 'assets/boss_moon_owl_up.png',
-    boss_moon_owl_down: 'assets/boss_moon_owl_down.png',
-    boss_crystal_dragon_up: 'assets/boss_crystal_dragon_up.png',
-    boss_crystal_dragon_down: 'assets/boss_crystal_dragon_down.png',
+    hero_star_anim: 'assets/hero_star_anim.webp',
+    hero_autumn_anim: 'assets/hero_autumn_anim.webp',
+    hero_frost_anim: 'assets/hero_frost_anim.webp',
+    hero_flame_anim: 'assets/hero_flame_anim.webp',
+    hero_moon_anim: 'assets/hero_moon_anim.webp',
+    hero_royal_anim: 'assets/hero_royal_anim.webp',
+    boss_moon_owl_up: 'assets/boss_moon_owl_up.webp',
+    boss_moon_owl_down: 'assets/boss_moon_owl_down.webp',
+    boss_crystal_dragon_up: 'assets/boss_crystal_dragon_up.webp',
+    boss_crystal_dragon_down: 'assets/boss_crystal_dragon_down.webp',
 
     // 29 pełnych 4-klatkowych arkuszy animacji 25 wrogów i 4 bossów
-    enemy_slime_anim: 'assets/enemy_slime_anim.png',
-    enemy_pinecone_anim: 'assets/enemy_pinecone_anim.png',
-    enemy_moth_anim: 'assets/enemy_moth_anim.png',
-    enemy_mushroom_anim: 'assets/enemy_mushroom_anim.png',
-    enemy_scarab_anim: 'assets/enemy_scarab_anim.png',
-    enemy_acorn_anim: 'assets/enemy_acorn_anim.png',
-    enemy_hedgehog_anim: 'assets/enemy_hedgehog_anim.png',
-    enemy_golem_anim: 'assets/enemy_golem_anim.png',
-    enemy_lantern_anim: 'assets/enemy_lantern_anim.png',
-    enemy_spider_anim: 'assets/enemy_spider_anim.png',
-    enemy_bat_anim: 'assets/enemy_bat_anim.png',
-    enemy_wasp_anim: 'assets/enemy_wasp_anim.png',
-    enemy_toad_anim: 'assets/enemy_toad_anim.png',
-    enemy_briar_anim: 'assets/enemy_briar_anim.png',
-    enemy_crow_anim: 'assets/enemy_crow_anim.png',
-    enemy_pumpkin_anim: 'assets/enemy_pumpkin_anim.png',
-    enemy_boar_anim: 'assets/enemy_boar_anim.png',
-    enemy_crystal_wisp_anim: 'assets/enemy_crystal_wisp_anim.png',
-    enemy_beetle_tank_anim: 'assets/enemy_beetle_tank_anim.png',
-    enemy_yeti_cub_anim: 'assets/enemy_yeti_cub_anim.png',
-    enemy_ice_spirit_anim: 'assets/enemy_ice_spirit_anim.png',
-    enemy_star_hound_anim: 'assets/enemy_star_hound_anim.png',
-    enemy_sun_construct_anim: 'assets/enemy_sun_construct_anim.png',
-    enemy_sky_seraph_anim: 'assets/enemy_sky_seraph_anim.png',
-    enemy_sky_sentinel_anim: 'assets/enemy_sky_sentinel_anim.png',
-    boss_mushroom_king_anim: 'assets/boss_mushroom_king_anim.png',
-    boss_autumn_ent_anim: 'assets/boss_autumn_ent_anim.png',
-    boss_aurora_queen_anim: 'assets/boss_aurora_queen_anim.png',
-    boss_astral_phoenix_anim: 'assets/boss_astral_phoenix_anim.png'
+    enemy_slime_anim: 'assets/enemy_slime_anim.webp',
+    enemy_pinecone_anim: 'assets/enemy_pinecone_anim.webp',
+    enemy_moth_anim: 'assets/enemy_moth_anim.webp',
+    enemy_mushroom_anim: 'assets/enemy_mushroom_anim.webp',
+    enemy_scarab_anim: 'assets/enemy_scarab_anim.webp',
+    enemy_acorn_anim: 'assets/enemy_acorn_anim.webp',
+    enemy_hedgehog_anim: 'assets/enemy_hedgehog_anim.webp',
+    enemy_golem_anim: 'assets/enemy_golem_anim.webp',
+    enemy_lantern_anim: 'assets/enemy_lantern_anim.webp',
+    enemy_spider_anim: 'assets/enemy_spider_anim.webp',
+    enemy_bat_anim: 'assets/enemy_bat_anim.webp',
+    enemy_wasp_anim: 'assets/enemy_wasp_anim.webp',
+    enemy_toad_anim: 'assets/enemy_toad_anim.webp',
+    enemy_briar_anim: 'assets/enemy_briar_anim.webp',
+    enemy_crow_anim: 'assets/enemy_crow_anim.webp',
+    enemy_pumpkin_anim: 'assets/enemy_pumpkin_anim.webp',
+    enemy_boar_anim: 'assets/enemy_boar_anim.webp',
+    enemy_crystal_wisp_anim: 'assets/enemy_crystal_wisp_anim.webp',
+    enemy_beetle_tank_anim: 'assets/enemy_beetle_tank_anim.webp',
+    enemy_yeti_cub_anim: 'assets/enemy_yeti_cub_anim.webp',
+    enemy_ice_spirit_anim: 'assets/enemy_ice_spirit_anim.webp',
+    enemy_star_hound_anim: 'assets/enemy_star_hound_anim.webp',
+    enemy_sun_construct_anim: 'assets/enemy_sun_construct_anim.webp',
+    enemy_sky_seraph_anim: 'assets/enemy_sky_seraph_anim.webp',
+    enemy_sky_sentinel_anim: 'assets/enemy_sky_sentinel_anim.webp',
+    boss_mushroom_king_anim: 'assets/boss_mushroom_king_anim.webp',
+    boss_autumn_ent_anim: 'assets/boss_autumn_ent_anim.webp',
+    boss_aurora_queen_anim: 'assets/boss_aurora_queen_anim.webp',
+    boss_astral_phoenix_anim: 'assets/boss_astral_phoenix_anim.webp'
   };
 
   /* ==========================================================================
@@ -3241,6 +3241,7 @@
   function createMetaStore(customStorage) {
     const storage = getSafeLocalStorage(customStorage);
     let memoryBackup = null;
+    let lastImportBackup = null;
     let state = loadInitial();
 
     function loadInitial() {
@@ -3784,11 +3785,16 @@
         'clearedStages',
         'metaUpgrades',
         'unlockedAchievements',
+        'claimedAchievements',
+        'discoveredEvolutions',
         'bestiaryKills',
         'stats',
         'settings',
         'activeDarkMoonIds',
+        'bestDarkMoonByStage',
         'completedDailies',
+        'leaderboard',
+        'lastSelection',
         'version'
       ];
       const hasAnyKnownKey = knownKeys.some((k) => Object.prototype.hasOwnProperty.call(candidate, k));
@@ -3814,9 +3820,59 @@
       if (candidate.unlockedStages !== undefined && !Array.isArray(candidate.unlockedStages)) {
         return { ok: false, error: 'Nieprawidłowa lista odblokowanych etapów.' };
       }
+      if (candidate.unlockedWeapons !== undefined && !Array.isArray(candidate.unlockedWeapons)) {
+        return { ok: false, error: 'Nieprawidłowa lista odblokowanych broni.' };
+      }
+
+      // Automatyczna kopia zapasowa poprzedniego zapisu (1 slot na cofnięcie pomyłki)
+      const prevSnapshot = exportSaveJson();
+      if (storage) {
+        try {
+          storage.setItem(STORAGE_KEY + '_prev_backup', prevSnapshot);
+        } catch (_) {}
+      }
+      lastImportBackup = prevSnapshot;
 
       state = normalizeState(candidate);
       checkAchievements();
+      save();
+      return { ok: true, error: null, state, hasBackup: true };
+    }
+
+    function hasImportBackup() {
+      if (lastImportBackup) return true;
+      if (storage) {
+        try {
+          return Boolean(storage.getItem(STORAGE_KEY + '_prev_backup'));
+        } catch (_) {}
+      }
+      return false;
+    }
+
+    function undoLastImport() {
+      let backup = lastImportBackup;
+      if (!backup && storage) {
+        try {
+          backup = storage.getItem(STORAGE_KEY + '_prev_backup');
+        } catch (_) {}
+      }
+      if (!backup) {
+        return { ok: false, error: 'Brak kopii zapasowej do przywrócenia.' };
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(backup);
+      } catch (_) {
+        return { ok: false, error: 'Kopia zapasowa jest uszkodzona.' };
+      }
+      const candidate = parsed && parsed.state ? parsed.state : parsed;
+      state = normalizeState(candidate);
+      lastImportBackup = null;
+      if (storage) {
+        try {
+          storage.removeItem(STORAGE_KEY + '_prev_backup');
+        } catch (_) {}
+      }
       save();
       return { ok: true, error: null, state };
     }
@@ -3900,6 +3956,8 @@
       isDailyCompleted,
       exportSaveJson,
       importSaveJson,
+      hasImportBackup,
+      undoLastImport,
       updateSelection,
       resetAll,
       getMemorySnapshot

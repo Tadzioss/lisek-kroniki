@@ -1,7 +1,7 @@
 {
   "name": "Lisek i Zaczarowana Polana — Kroniki",
   "short_name": "Lisek Kroniki",
-  "description": "Bajkowa gra roguelike z 4 krainami, 6 Liskami, 10 broniami i 8 legendarnymi ewolucjami — działa 100% offline.",
+  "description": "Bajkowa gra roguelike z 5 krainami, 6 Liskami, 12 broniami i 10 legendarnymi ewolucjami — działa 100% offline.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
