@@ -98,55 +98,138 @@ uniform vec4 u_cells[24];   // ox, oy, r1, r2
 uniform int u_mergeCount;
 uniform vec4 u_merges[24];  // x1, y1, x2, y2
 
-// Exact match with LisekVFX.meadowFieldGrad
-void meadowField(vec2 pos, out float sd, out vec2 grad, out float gmag) {
-  vec2 p = pos + vec2(1500.0, -1260.0);
-  float sy = sin(p.y * 0.00122 + 0.6);
-  float cy = cos(p.y * 0.00122 + 0.6) * (0.00122 * 165.0);
-  float cx = cos(p.x * 0.00114 - 0.5);
-  float sx = -sin(p.x * 0.00114 - 0.5) * (0.00114 * 165.0);
-  vec2 w = vec2(p.x + sy * 165.0, p.y + cx * 165.0);
-
-  float val = 0.12;
-  vec2 gw = vec2(0.0);
-  float a0 = w.x * 0.00142 + w.y * 0.00044 + 0.55; val += sin(a0) * 0.36; gw += cos(a0) * 0.36 * vec2(0.00142, 0.00044);
-  float a1 = w.x * -0.00050 + w.y * 0.00148 + 2.05; val += sin(a1) * 0.36; gw += cos(a1) * 0.36 * vec2(-0.00050, 0.00148);
-  float a2 = w.x * 0.00114 + w.y * 0.00126 + 4.25; val += sin(a2) * 0.28; gw += cos(a2) * 0.28 * vec2(0.00114, 0.00126);
-  float a3 = w.x * -0.00128 + w.y * 0.00106 + 1.30; val += sin(a3) * 0.25; gw += cos(a3) * 0.25 * vec2(-0.00128, 0.00106);
-  float a4 = w.x * 0.00195 + w.y * -0.00086 + 5.10; val += sin(a4) * 0.14; gw += cos(a4) * 0.14 * vec2(0.00195, -0.00086);
-  float a5 = w.x * -0.00080 + w.y * -0.00198 + 3.05; val += sin(a5) * 0.13; gw += cos(a5) * 0.13 * vec2(-0.00080, -0.00198);
-
-  grad = vec2(gw.x + gw.y * sx, gw.x * cy + gw.y);
-  gmag = length(grad);
-  sd = val / max(gmag, 0.00085);
-  if (gmag < 0.00072) {
-    sd += (0.00072 - gmag) * 145000.0 * (val >= 0.0 ? 1.0 : -1.0);
-  }
+// Exact O(1) C1-continuous Warped Marching-Arc Truchet SDF matching LisekVFX.meadowFieldGrad / frostFieldGrad
+int truchetBit(int vx, int vy, vec4 f0, vec4 f1, float bias) {
+  if (vx == 0 && vy == 0) return 0;
+  if (vx == 1 && vy == 0) return 0;
+  if (vx == 0 && vy == 1) return 0;
+  if (vx == 1 && vy == 1) return 1;
+  float fx = float(vx);
+  float fy = float(vy);
+  float v = sin(fx * f0.x + fy * f0.y + 0.55)
+          + 0.72 * cos(fx * f0.z - fy * f0.w + 1.95)
+          + 0.48 * sin(fx * f1.x + fy * f1.y + 3.80)
+          + 0.34 * cos(fx * f1.z - fy * f1.w + 0.90);
+  return v >= bias ? 1 : 0;
 }
 
-// Exact match with LisekVFX.frostFieldGrad
-void frostField(vec2 pos, out float sd, out vec2 grad, out float gmag) {
-  vec2 p = pos + vec2(-1380.0, -1500.0);
-  float sy = sin(p.y * 0.00138 - 0.4);
-  float cy = cos(p.y * 0.00138 - 0.4) * (0.00138 * 115.0);
-  float cx = cos(p.x * 0.00132 + 0.8);
-  float sx = -sin(p.x * 0.00132 + 0.8) * (0.00132 * 115.0);
-  vec2 w = vec2(p.x + sy * 115.0, p.y + cx * 115.0);
+void evalTruchetField(
+  vec2 pos, float T, float rot, vec2 shift,
+  float w1A, float w1F1, float w1F2, float w2A, float w2F1, float w2F2,
+  vec4 f0, vec4 f1, float bias,
+  out float sd, out vec2 nrm
+) {
+  float rc = cos(rot);
+  float rs = sin(rot);
+  vec2 s = pos + shift;
+  vec2 r = vec2(s.x * rc - s.y * rs, s.x * rs + s.y * rc);
 
-  float val = 0.14;
-  vec2 gw = vec2(0.0);
-  float a0 = w.x * 0.00152 + w.y * 0.00062 + 1.10; val += sin(a0) * 0.36; gw += cos(a0) * 0.36 * vec2(0.00152, 0.00062);
-  float a1 = w.x * -0.00068 + w.y * 0.00158 + 3.25; val += sin(a1) * 0.34; gw += cos(a1) * 0.34 * vec2(-0.00068, 0.00158);
-  float a2 = w.x * 0.00134 + w.y * -0.00116 + 0.35; val += sin(a2) * 0.28; gw += cos(a2) * 0.28 * vec2(0.00134, -0.00116);
-  float a3 = w.x * -0.00122 + w.y * -0.00136 + 4.70; val += sin(a3) * 0.24; gw += cos(a3) * 0.24 * vec2(-0.00122, -0.00136);
-  float a4 = w.x * 0.00208 + w.y * 0.00092 + 2.15; val += sin(a4) * 0.14; gw += cos(a4) * 0.14 * vec2(0.00208, 0.00092);
+  float a1 = r.y * w1F1 + 0.72;
+  float a2 = r.x * w1F2 - 0.64;
+  float b1 = r.x * w2F1 + r.y * w2F2 + 1.55;
+  float b2 = r.x * w2F2 - r.y * w2F1 + 2.85;
+  vec2 q = vec2(
+    r.x + w1A * sin(a1) + w2A * cos(b1),
+    r.y + w1A * cos(a2) + w2A * sin(b2)
+  );
 
-  grad = vec2(gw.x + gw.y * sx, gw.x * cy + gw.y);
-  gmag = length(grad);
-  sd = val / max(gmag, 0.00085);
-  if (gmag < 0.00072) {
-    sd += (0.00072 - gmag) * 145000.0 * (val >= 0.0 ? 1.0 : -1.0);
+  float k00 = 1.0 - w2A * w2F1 * sin(b1);
+  float k01 = w1A * w1F1 * cos(a1) - w2A * w2F2 * sin(b1);
+  float k10 = -w1A * w1F2 * sin(a2) + w2A * w2F2 * cos(b2);
+  float k11 = 1.0 - w2A * w2F1 * cos(b2);
+  float j00 = k00 * rc + k01 * rs;
+  float j01 = -k00 * rs + k01 * rc;
+  float j10 = k10 * rc + k11 * rs;
+  float j11 = -k10 * rs + k11 * rc;
+
+  vec2 tf = floor(q / T);
+  int tx = int(tf.x);
+  int ty = int(tf.y);
+  vec2 u = q / T - tf;
+
+  int mask = truchetBit(tx, ty, f0, f1, bias)
+           + truchetBit(tx + 1, ty, f0, f1, bias) * 2
+           + truchetBit(tx, ty + 1, f0, f1, bias) * 4
+           + truchetBit(tx + 1, ty + 1, f0, f1, bias) * 8;
+
+  float sdQ = 9999.0;
+  vec2 nq = vec2(0.0, 1.0);
+
+  if (mask == 0) {
+    sdQ = -9999.0;
+  } else if (mask == 15) {
+    sdQ = 9999.0;
+  } else if (mask == 1 || mask == 14) {
+    float rad = max(length(u), 1e-6);
+    float sgn = (mask == 1) ? -1.0 : 1.0;
+    sdQ = (rad - 0.5) * T * sgn;
+    nq = (u / rad) * sgn;
+  } else if (mask == 2 || mask == 13) {
+    vec2 d = u - vec2(1.0, 0.0);
+    float rad = max(length(d), 1e-6);
+    float sgn = (mask == 2) ? -1.0 : 1.0;
+    sdQ = (rad - 0.5) * T * sgn;
+    nq = (d / rad) * sgn;
+  } else if (mask == 4 || mask == 11) {
+    vec2 d = u - vec2(0.0, 1.0);
+    float rad = max(length(d), 1e-6);
+    float sgn = (mask == 4) ? -1.0 : 1.0;
+    sdQ = (rad - 0.5) * T * sgn;
+    nq = (d / rad) * sgn;
+  } else if (mask == 8 || mask == 7) {
+    vec2 d = u - vec2(1.0, 1.0);
+    float rad = max(length(d), 1e-6);
+    float sgn = (mask == 8) ? -1.0 : 1.0;
+    sdQ = (rad - 0.5) * T * sgn;
+    nq = (d / rad) * sgn;
+  } else if (mask == 3 || mask == 12) {
+    float sgn = (mask == 3) ? -1.0 : 1.0;
+    sdQ = (u.y - 0.5) * T * sgn;
+    nq = vec2(0.0, sgn);
+  } else if (mask == 5 || mask == 10) {
+    float sgn = (mask == 5) ? -1.0 : 1.0;
+    sdQ = (u.x - 0.5) * T * sgn;
+    nq = vec2(sgn, 0.0);
+  } else {
+    bool flip = sin(float(tx) * 2.13 + float(ty) * 3.47 + 0.9) >= 0.0;
+    vec2 c1 = flip ? vec2(1.0, 0.0) : vec2(0.0, 0.0);
+    vec2 c2 = flip ? vec2(0.0, 1.0) : vec2(1.0, 1.0);
+    float insideSgn = ((!flip && mask == 9) || (flip && mask == 6)) ? -1.0 : 1.0;
+    vec2 d1 = u - c1;
+    vec2 d2 = u - c2;
+    float r1 = max(length(d1), 1e-6);
+    float r2 = max(length(d2), 1e-6);
+    if (r1 < r2) {
+      sdQ = (r1 - 0.5) * T * insideSgn;
+      nq = (d1 / r1) * insideSgn;
+    } else {
+      sdQ = (r2 - 0.5) * T * insideSgn;
+      nq = (d2 / r2) * insideSgn;
+    }
   }
+
+  vec2 wg = vec2(nq.x * j00 + nq.y * j10, nq.x * j01 + nq.y * j11);
+  float gmag = max(0.55, length(wg));
+  sd = sdQ / gmag;
+  nrm = wg / gmag;
+}
+
+void meadowField(vec2 pos, out float sd, out vec2 nrm) {
+  evalTruchetField(
+    pos, 720.0, 0.463, vec2(165.0, 245.0),
+    122.0, 0.00122, 0.00116, 32.0, 0.00080, 0.00182,
+    vec4(0.84, 0.52, 0.58, 0.92), vec4(1.31, 1.07, 1.79, 1.43), 0.06,
+    sd, nrm
+  );
+}
+
+void frostField(vec2 pos, out float sd, out vec2 nrm) {
+  evalTruchetField(
+    pos, 700.0, -0.56, vec2(205.0, 215.0),
+    112.0, 0.00130, 0.00124, 28.0, 0.00088, 0.00190,
+    vec4(0.54, 0.87, 0.91, 0.53), vec4(1.11, 1.36, 1.47, 1.82), 0.08,
+    sd, nrm
+  );
 }
 
 float sdSegmentBox(vec2 p, vec2 a, vec2 b, float halfW) {
@@ -183,65 +266,74 @@ void main() {
     ground = mix(ground, vec3(0.086, 0.165, 0.290), 0.18);
   }
 
-  // ---- MEADOW: Live GPU Studio Ghibli Winding River + Animated Water Refraction ----
+  // ---- MEADOW: Live GPU Studio Ghibli Winding River + Directional Sunlit Water Refraction ----
   if (u_biome == 0) {
-    float sd; vec2 grad; float gmag;
-    meadowField(world, sd, grad, gmag);
-    float wob = 4.6 * (sin(world.x * 0.041 + world.y * 0.029) * 0.6 + cos(world.x * 0.073 - world.y * 0.061) * 0.4);
+    float sd; vec2 nrm;
+    meadowField(world, sd, nrm);
+    float halfW = 59.0 + 5.5 * sin(world.x * 0.0019 + world.y * 0.0015 + 0.4);
+    float wob = 4.2 * (sin(world.x * 0.039 + world.y * 0.027) * 0.6 + cos(world.x * 0.068 - world.y * 0.059) * 0.4);
     float dist = abs(sd) + wob;
-    float halfW = 62.0;
 
     if (dist < halfW + 24.0) {
       vec3 col = ground;
-      // Outer soft damp grass & mossy embankment
-      float bankOuter = 1.0 - smoothstep(halfW + 6.0, halfW + 23.0, dist);
-      col = mix(col, vec3(0.09, 0.21, 0.11), bankOuter * 0.44);
-      float bankMid = 1.0 - smoothstep(halfW + 1.0, halfW + 12.0, dist);
-      col = mix(col, vec3(0.20, 0.33, 0.19), bankMid * 0.66);
-      float bankStone = 1.0 - smoothstep(halfW - 1.5, halfW + 5.5, dist);
-      col = mix(col, vec3(0.32, 0.39, 0.27), bankStone * 0.64);
+      // Bank normal pointing outward from water into this side's bank; sunlight comes from top-left!
+      vec2 bankNrm = nrm * (sd >= 0.0 ? 1.0 : -1.0);
+      vec2 sunDir = vec2(-0.552, -0.834);
+      float shadeSide = smoothstep(-0.42, 0.62, dot(bankNrm, sunDir));
 
-      if (dist < halfW + 2.0) {
-        // Tangent vector along stream direction for directional water flow!
-        vec2 nrm = grad / max(gmag, 0.0005);
+      // Soft painterly damp mossy grass & warm sunlit river-earth embankment (no harsh black border!)
+      float bankOuter = 1.0 - smoothstep(halfW + 6.0, halfW + 23.0, dist);
+      col = mix(col, vec3(0.13, 0.25, 0.13), bankOuter * (0.28 + 0.14 * shadeSide));
+      float bankMid = 1.0 - smoothstep(halfW + 1.0, halfW + 12.0, dist);
+      col = mix(col, mix(vec3(0.29, 0.38, 0.23), vec3(0.18, 0.29, 0.17), shadeSide), bankMid * 0.56);
+      float bankShore = 1.0 - smoothstep(halfW - 1.5, halfW + 5.5, dist);
+      col = mix(col, mix(vec3(0.42, 0.44, 0.30), vec3(0.24, 0.32, 0.22), shadeSide), bankShore * 0.52);
+
+      if (dist < halfW + 2.5) {
+        // Consistent stream tangent along entire river (never flips sign!)
         vec2 tanDir = vec2(-nrm.y, nrm.x);
 
         // Live GPU water refraction ripple distortion
-        float w1 = sin(world.x * 0.055 + world.y * 0.042 + u_time * 2.4);
-        float w2 = cos(world.x * 0.048 - world.y * 0.063 - u_time * 1.9);
-        vec2 refractOff = vec2(w1, w2) * 3.8;
+        float w1 = sin(world.x * 0.055 + world.y * 0.042 + u_time * 2.3);
+        float w2 = cos(world.x * 0.048 - world.y * 0.063 - u_time * 1.8);
+        vec2 refractOff = vec2(w1, w2) * 3.6;
 
         // Layer 1: Submerged painted mossy riverbed pebbles with gentle refraction
         vec2 bedUv = (world + refractOff) / 272.0;
         vec3 bedCol = texture(u_subTex, bedUv).rgb;
 
-        // Layer 2: Flowing current & sunlit caustics drifting along stream tangent
-        vec2 flowWorld = world - tanDir * (u_time * 26.0) + nrm * sin(u_time * 1.3 + world.x * 0.02) * 5.0;
+        // Layer 2: Flowing sunlit current drifting smoothly along stream tangent
+        vec2 flowWorld = world - tanDir * (u_time * 24.0) + nrm * sin(u_time * 1.25 + world.x * 0.018 + world.y * 0.015) * 4.5;
         vec3 flowCol = texture(u_subTex, flowWorld / 256.0).rgb;
-        vec3 waterCol = mix(bedCol, flowCol, 0.30);
+        vec3 waterCol = mix(bedCol, flowCol, 0.28);
 
-        // Deeper emerald-turquoise tone down center channel
-        float centerDepth = 1.0 - smoothstep(0.0, 42.0, dist);
-        waterCol = mix(waterCol, vec3(0.11, 0.56, 0.62), centerDepth * 0.24);
+        // Rich Studio Ghibli emerald-turquoise deep center channel
+        float centerDepth = 1.0 - smoothstep(0.0, 44.0, dist);
+        waterCol = mix(waterCol, vec3(0.11, 0.58, 0.64), centerDepth * 0.26);
 
-        // Animated sparkling surface caustic glints (soft watercolor ripple highlights)
-        float caust1 = sin(dot(world, tanDir) * 0.055 - u_time * 2.4 + sin(dot(world, nrm) * 0.085) * 1.9);
-        float caust2 = cos(world.x * 0.048 - world.y * 0.052 + u_time * 1.85);
-        float glint = smoothstep(0.66, 0.98, caust1 * caust2) * (1.0 - smoothstep(34.0, 56.0, dist));
-        waterCol += vec3(0.76, 0.97, 0.95) * glint * 0.22;
+        // Animated sparkling watercolor surface caustic glints
+        float caust1 = sin(dot(world, tanDir) * 0.052 - u_time * 2.3 + sin(dot(world, nrm) * 0.082) * 1.8);
+        float caust2 = cos(world.x * 0.046 - world.y * 0.051 + u_time * 1.80);
+        float glint = smoothstep(0.64, 0.97, caust1 * caust2) * (1.0 - smoothstep(32.0, 56.0, dist));
+        waterCol += vec3(0.78, 0.98, 0.96) * glint * 0.24;
 
-        // Deep overhanging grassy bank shadow (gives sunken riverbed depth!)
+        // Directional top-left overhanging grassy bank shadow + warm translucent sunlit opposite shallows!
         float inFromBank = max(0.0, halfW - dist);
         float shDeep = 1.0 - smoothstep(0.0, 14.0, inFromBank);
         float shSoft = 1.0 - smoothstep(0.0, 28.0, inFromBank);
-        waterCol = mix(waterCol, vec3(0.025, 0.105, 0.120), shDeep * 0.68 + shSoft * 0.24);
+        float shadowStrength = shDeep * (0.14 + 0.44 * shadeSide) + shSoft * (0.05 + 0.16 * shadeSide);
+        waterCol = mix(waterCol, vec3(0.045, 0.165, 0.165), shadowStrength);
 
-        // Delicate moving frothy shoreline hairline
-        float foamWave = sin(dot(world, tanDir) * 0.09 - u_time * 3.1) * 1.1;
-        float foam = exp(-pow((inFromBank - 2.6 + foamWave) * 0.72, 2.0));
-        waterCol = mix(waterCol, vec3(0.84, 0.98, 0.96), foam * 0.34);
+        // Warm golden-olive shallow translucency along sunlit (bottom-right) bank
+        float shallowSun = (1.0 - shadeSide) * (1.0 - smoothstep(0.0, 14.0, inFromBank));
+        waterCol = mix(waterCol, vec3(0.38, 0.56, 0.44), shallowSun * 0.34);
 
-        float waterMask = 1.0 - smoothstep(halfW - 2.2, halfW + 1.4, dist);
+        // Delicate moving frothy shoreline hairline (brighter on sunlit edge)
+        float foamWave = sin(dot(world, tanDir) * 0.085 - u_time * 2.9) * 1.2;
+        float foam = exp(-pow((inFromBank - 2.8 + foamWave) * 0.68, 2.0));
+        waterCol = mix(waterCol, vec3(0.86, 0.98, 0.96), foam * (0.24 + 0.18 * (1.0 - shadeSide)));
+
+        float waterMask = 1.0 - smoothstep(halfW - 2.6, halfW + 1.8, dist);
         col = mix(col, waterCol, waterMask);
       }
       outColor = vec4(col, 1.0);
@@ -253,34 +345,37 @@ void main() {
 
   // ---- FROST: Live GPU Organic Glacial Crevasses + Aurora Abyss ----
   if (u_biome == 3) {
-    float sd; vec2 grad; float gmag;
-    frostField(world, sd, grad, gmag);
-    float wob = 5.4 * (sin(world.x * 0.049 + world.y * 0.037) * 0.6 + cos(world.x * 0.092 - world.y * 0.071) * 0.4);
+    float sd; vec2 nrm;
+    frostField(world, sd, nrm);
+    float halfW = 60.0 + 5.5 * sin(world.x * 0.0019 + world.y * 0.0015 + 2.1);
+    float wob = 5.5 * (abs(sin(world.x * 0.036 + world.y * 0.029)) * 1.1 - 0.55 + cos(world.x * 0.088 - world.y * 0.072) * 0.35);
     float dist = abs(sd) + wob;
-    float halfW = 62.0;
 
     if (dist < halfW + 24.0) {
       vec3 col = ground;
-      float rimOuter = 1.0 - smoothstep(halfW + 6.0, halfW + 23.0, dist);
-      col = mix(col, vec3(0.32, 0.46, 0.64), rimOuter * 0.42);
-      float rimSnow = 1.0 - smoothstep(halfW + 1.0, halfW + 12.0, dist);
-      col = mix(col, vec3(0.76, 0.91, 0.99), rimSnow * 0.78);
-      float rimIce = 1.0 - smoothstep(halfW - 1.5, halfW + 5.0, dist);
-      col = mix(col, vec3(0.12, 0.29, 0.48), rimIce * 0.85);
+      vec2 bankNrm = nrm * (sd >= 0.0 ? 1.0 : -1.0);
+      float shadeSide = smoothstep(-0.42, 0.62, dot(bankNrm, vec2(-0.552, -0.834)));
 
-      if (dist < halfW + 2.0) {
+      float rimOuter = 1.0 - smoothstep(halfW + 6.0, halfW + 23.0, dist);
+      col = mix(col, vec3(0.32, 0.48, 0.66), rimOuter * 0.38);
+      float rimSnow = 1.0 - smoothstep(halfW + 1.0, halfW + 12.0, dist);
+      col = mix(col, vec3(0.80, 0.93, 1.00), rimSnow * (0.64 + 0.22 * (1.0 - shadeSide)));
+      float rimIce = 1.0 - smoothstep(halfW - 1.5, halfW + 5.0, dist);
+      col = mix(col, vec3(0.16, 0.36, 0.56), rimIce * 0.78);
+
+      if (dist < halfW + 2.5) {
         vec3 abyssCol = texture(u_subTex, world / 300.0).rgb;
         // Drifting aurora shimmer deep inside crevasse
         float aur = 0.5 + 0.5 * sin(world.x * 0.012 + world.y * 0.015 + u_time * 1.4);
-        float centerA = 1.0 - smoothstep(0.0, 36.0, dist);
-        abyssCol += vec3(0.18, 0.86, 0.82) * centerA * (0.10 + 0.09 * aur);
-        // Deep cliff overhang shadow
+        float centerA = 1.0 - smoothstep(0.0, 38.0, dist);
+        abyssCol += vec3(0.18, 0.86, 0.82) * centerA * (0.11 + 0.09 * aur);
+        // Directional glacial cliff overhang shadow
         float inFromEdge = max(0.0, halfW - dist);
         float shDeep = 1.0 - smoothstep(0.0, 15.0, inFromEdge);
         float shSoft = 1.0 - smoothstep(0.0, 30.0, inFromEdge);
-        abyssCol = mix(abyssCol, vec3(0.016, 0.042, 0.105), shDeep * 0.74 + shSoft * 0.28);
+        abyssCol = mix(abyssCol, vec3(0.018, 0.048, 0.115), shDeep * (0.34 + 0.40 * shadeSide) + shSoft * (0.10 + 0.18 * shadeSide));
 
-        float mask = 1.0 - smoothstep(halfW - 2.0, halfW + 1.4, dist);
+        float mask = 1.0 - smoothstep(halfW - 2.2, halfW + 1.5, dist);
         col = mix(col, abyssCol, mask);
       }
       outColor = vec4(col, 1.0);

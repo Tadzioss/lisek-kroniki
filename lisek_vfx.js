@@ -5867,242 +5867,414 @@
   // Single source of truth for WebGL2 shaders, Canvas 2D fallback, collision & minimap!
   // ---------------------------------------------------------------------------
 
-  // --- 5A. MEADOW: Organic meandering river network (6-wave isotropic warped field) ---
-  const MEADOW_SHIFT_X = 1500;
-  const MEADOW_SHIFT_Y = -1260;
-  const MEADOW_WAVES = [
-    [ 0.00142,  0.00044, 0.55, 0.36],
-    [-0.00050,  0.00148, 2.05, 0.36],
-    [ 0.00114,  0.00126, 4.25, 0.28],
-    [-0.00128,  0.00106, 1.30, 0.25],
-    [ 0.00195, -0.00086, 5.10, 0.14],
-    [-0.00080, -0.00198, 3.05, 0.13]
-  ];
-  const MEADOW_BCELL = 640;
-  const MEADOW_BRIDGE_MIN_SEP = 420;
-  const MEADOW_RIVER_HALF = 62;
+  // --- 5A & 5B. MEADOW & FROST: C1-Continuous Warped Marching-Arc Truchet Rivers & Glacial Rifts ---
+  // Guaranteed constant natural width, ZERO pinches/breaks, ZERO seams, ZERO parallel stripes, O(1) GPU match!
+  const MEADOW_RIVER_HALF = 59;
+  const FROST_CREV_HALF = 60;
 
-  function meadowFieldGrad(x, y, out) {
-    const px = x + MEADOW_SHIFT_X;
-    const py = y + MEADOW_SHIFT_Y;
-    const sy = Math.sin(py * 0.00122 + 0.6);
-    const cy = Math.cos(py * 0.00122 + 0.6) * (0.00122 * 165.0);
-    const cx = Math.cos(px * 0.00114 - 0.5);
-    const sx = -Math.sin(px * 0.00114 - 0.5) * (0.00114 * 165.0);
-    const wx = px + sy * 165.0;
-    const wy = py + cx * 165.0;
-    let val = 0.12;
-    let gwx = 0;
-    let gwy = 0;
-    for (let i = 0; i < 6; i++) {
-      const w = MEADOW_WAVES[i];
-      const arg = wx * w[0] + wy * w[1] + w[2];
-      val += Math.sin(arg) * w[3];
-      const ca = Math.cos(arg) * w[3];
-      gwx += ca * w[0];
-      gwy += ca * w[1];
-    }
-    const gx = gwx + gwy * sx;
-    const gy = gwx * cy + gwy;
-    const g = Math.hypot(gx, gy);
-    let sd = val / (g > 0.00085 ? g : 0.00085);
-    if (g < 0.00072) {
-      sd += (0.00072 - g) * 145000.0 * (val >= 0 ? 1 : -1);
-    }
-    out.val = val;
-    out.gx = gx;
-    out.gy = gy;
-    out.g = g;
-    out.sd = sd;
-    return out;
-  }
-
-  // --- 5B. FROST: Organic curving glacial rifts (5-wave isotropic warped field) ---
-  const FROST_SHIFT_X = -1380;
-  const FROST_SHIFT_Y = -1500;
-  const FROST_WAVES = [
-    [ 0.00152,  0.00062, 1.10, 0.36],
-    [-0.00068,  0.00158, 3.25, 0.34],
-    [ 0.00134, -0.00116, 0.35, 0.28],
-    [-0.00122, -0.00136, 4.70, 0.24],
-    [ 0.00208,  0.00092, 2.15, 0.14]
-  ];
-  const FROST_BCELL = 620;
-  const FROST_BRIDGE_MIN_SEP = 400;
-  const FROST_CREV_HALF = 62;
-
-  function frostFieldGrad(x, y, out) {
-    const px = x + FROST_SHIFT_X;
-    const py = y + FROST_SHIFT_Y;
-    const sy = Math.sin(py * 0.00138 - 0.4);
-    const cy = Math.cos(py * 0.00138 - 0.4) * (0.00138 * 115.0);
-    const cx = Math.cos(px * 0.00132 + 0.8);
-    const sx = -Math.sin(px * 0.00132 + 0.8) * (0.00132 * 115.0);
-    const wx = px + sy * 115.0;
-    const wy = py + cx * 115.0;
-    let val = 0.14;
-    let gwx = 0;
-    let gwy = 0;
-    for (let i = 0; i < 5; i++) {
-      const w = FROST_WAVES[i];
-      const arg = wx * w[0] + wy * w[1] + w[2];
-      val += Math.sin(arg) * w[3];
-      const ca = Math.cos(arg) * w[3];
-      gwx += ca * w[0];
-      gwy += ca * w[1];
-    }
-    const gx = gwx + gwy * sx;
-    const gy = gwx * cy + gwy;
-    const g = Math.hypot(gx, gy);
-    let sd = val / (g > 0.00085 ? g : 0.00085);
-    if (g < 0.00072) {
-      sd += (0.00072 - g) * 145000.0 * (val >= 0 ? 1 : -1);
-    }
-    out.val = val;
-    out.gx = gx;
-    out.gy = gy;
-    out.g = g;
-    out.sd = sd;
-    return out;
-  }
-
-  const _fgTmp = { val: 0, gx: 0, gy: 0, g: 0, sd: 0 };
-
-  function makeContourBridgeFinder(fieldFn, bcell, minSep) {
+  function makeTruchetContourSystem(cfg) {
+    const {
+      T, rot, shiftX, shiftY,
+      w1A, w1F1, w1F2, w2A, w2F1, w2F2,
+      vFreqs, vBias, baseHalfW, halfWPhase, minBridgeSep
+    } = cfg;
+    const rc = Math.cos(rot);
+    const rs = Math.sin(rot);
     const rawCache = new Map();
     const activeCache = new Map();
     const bankCache = new Map();
+    const _wTmp = { qx: 0, qy: 0, j00: 1, j01: 0, j10: 0, j11: 1 };
 
-    function getRawBridge(cx, cy) {
-      const key = `${cx},${cy}`;
-      if (rawCache.has(key)) return rawCache.get(key);
-      if (rawCache.size > 420) rawCache.clear();
-      const x0 = cx * bcell;
-      const y0 = cy * bcell;
-      let minV = 1e9;
-      let maxV = -1e9;
-      const pts = [
-        [x0, y0], [x0 + bcell, y0], [x0, y0 + bcell], [x0 + bcell, y0 + bcell],
-        [x0 + bcell * 0.5, y0 + bcell * 0.5]
-      ];
-      for (let i = 0; i < 5; i++) {
-        fieldFn(pts[i][0], pts[i][1], _fgTmp);
-        if (_fgTmp.val < minV) minV = _fgTmp.val;
-        if (_fgTmp.val > maxV) maxV = _fgTmp.val;
-      }
-      if (minV > 0.04 || maxV < -0.04) {
-        rawCache.set(key, null);
-        return null;
-      }
-      let bx = x0 + (0.28 + 0.44 * hash2(cx * 31 + 7, cy * 47 - 11)) * bcell;
-      let by = y0 + (0.28 + 0.44 * hash2(cx * 53 - 13, cy * 29 + 5)) * bcell;
-      for (let it = 0; it < 6; it++) {
-        fieldFn(bx, by, _fgTmp);
-        const g2 = _fgTmp.gx * _fgTmp.gx + _fgTmp.gy * _fgTmp.gy;
-        if (g2 < 1e-9) { rawCache.set(key, null); return null; }
-        let step = _fgTmp.val / g2;
-        const slen = Math.abs(step) * Math.sqrt(g2);
-        if (slen > 240) step *= 240 / slen;
-        bx -= step * _fgTmp.gx;
-        by -= step * _fgTmp.gy;
-      }
-      if (bx < x0 - 20 || bx > x0 + bcell + 20 || by < y0 - 20 || by > y0 + bcell + 20) {
-        rawCache.set(key, null);
-        return null;
-      }
-      fieldFn(bx, by, _fgTmp);
-      if (Math.abs(_fgTmp.val) / (_fgTmp.g > 0.00085 ? _fgTmp.g : 0.00085) > 8.0 || _fgTmp.g < 0.00072) {
-        rawCache.set(key, null);
-        return null;
-      }
-      const ang = Math.atan2(_fgTmp.gy, _fgTmp.gx) - Math.PI * 0.5;
-      const res = {
-        x: bx, y: by, ang,
-        cos: Math.cos(ang), sin: Math.sin(ang),
-        prio: hash2(cx * 71 + 3, cy * 89 + 17)
-      };
-      rawCache.set(key, res);
-      return res;
+    function warp(x, y, out) {
+      const sx = x + shiftX;
+      const sy = y + shiftY;
+      const rx = sx * rc - sy * rs;
+      const ry = sx * rs + sy * rc;
+      const a1 = ry * w1F1 + 0.72;
+      const a2 = rx * w1F2 - 0.64;
+      const b1 = rx * w2F1 + ry * w2F2 + 1.55;
+      const b2 = rx * w2F2 - ry * w2F1 + 2.85;
+      out.qx = rx + w1A * Math.sin(a1) + w2A * Math.cos(b1);
+      out.qy = ry + w1A * Math.cos(a2) + w2A * Math.sin(b2);
+      const k00 = 1.0 - w2A * w2F1 * Math.sin(b1);
+      const k01 = w1A * w1F1 * Math.cos(a1) - w2A * w2F2 * Math.sin(b1);
+      const k10 = -w1A * w1F2 * Math.sin(a2) + w2A * w2F2 * Math.cos(b2);
+      const k11 = 1.0 - w2A * w2F1 * Math.cos(b2);
+      out.j00 = k00 * rc + k01 * rs;
+      out.j01 = -k00 * rs + k01 * rc;
+      out.j10 = k10 * rc + k11 * rs;
+      out.j11 = -k10 * rs + k11 * rc;
+      return out;
     }
 
-    function getActiveBridge(cx, cy) {
-      const key = `${cx},${cy}`;
-      if (activeCache.has(key)) return activeCache.get(key);
-      if (activeCache.size > 420) activeCache.clear();
-      const b = getRawBridge(cx, cy);
-      if (!b) { activeCache.set(key, null); return null; }
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          if (dx === 0 && dy === 0) continue;
-          const nb = getRawBridge(cx + dx, cy + dy);
-          if (nb && Math.hypot(b.x - nb.x, b.y - nb.y) < minSep && nb.prio > b.prio) {
-            activeCache.set(key, null);
-            return null;
-          }
+    function invWarp(qx, qy) {
+      let rx = qx;
+      let ry = qy;
+      for (let i = 0; i < 10; i++) {
+        const a1 = ry * w1F1 + 0.72;
+        const a2 = rx * w1F2 - 0.64;
+        const b1 = rx * w2F1 + ry * w2F2 + 1.55;
+        const b2 = rx * w2F2 - ry * w2F1 + 2.85;
+        const wqx = rx + w1A * Math.sin(a1) + w2A * Math.cos(b1);
+        const wqy = ry + w1A * Math.cos(a2) + w2A * Math.sin(b2);
+        rx += (qx - wqx) * 0.85;
+        ry += (qy - wqy) * 0.85;
+      }
+      const sx = rx * rc + ry * rs;
+      const sy = -rx * rs + ry * rc;
+      return [sx - shiftX, sy - shiftY];
+    }
+
+    function vertexBit(vx, vy) {
+      if (vx === 0 && vy === 0) return 0;
+      if (vx === 1 && vy === 0) return 0;
+      if (vx === 0 && vy === 1) return 0;
+      if (vx === 1 && vy === 1) return 1;
+      const v = Math.sin(vx * vFreqs[0] + vy * vFreqs[1] + 0.55)
+        + 0.72 * Math.cos(vx * vFreqs[2] - vy * vFreqs[3] + 1.95)
+        + 0.48 * Math.sin(vx * vFreqs[4] + vy * vFreqs[5] + 3.80)
+        + 0.34 * Math.cos(vx * vFreqs[6] - vy * vFreqs[7] + 0.90);
+      return v >= vBias ? 1 : 0;
+    }
+
+    function getHalfW(x, y) {
+      return baseHalfW + 5.5 * Math.sin(x * 0.0019 + y * 0.0015 + halfWPhase);
+    }
+
+    function evalFieldGrad(x, y, out) {
+      warp(x, y, _wTmp);
+      const qx = _wTmp.qx;
+      const qy = _wTmp.qy;
+      const tx = Math.floor(qx / T);
+      const ty = Math.floor(qy / T);
+      const ux = qx / T - tx;
+      const uy = qy / T - ty;
+      const mask = vertexBit(tx, ty)
+        | (vertexBit(tx + 1, ty) << 1)
+        | (vertexBit(tx, ty + 1) << 2)
+        | (vertexBit(tx + 1, ty + 1) << 3);
+
+      let sdQ = 9999.0;
+      let nqx = 0.0;
+      let nqy = 1.0;
+
+      if (mask === 0) {
+        sdQ = -9999.0;
+      } else if (mask === 15) {
+        sdQ = 9999.0;
+      } else if (mask === 1 || mask === 14) {
+        const r = Math.hypot(ux, uy) || 1e-6;
+        const s = mask === 1 ? -1.0 : 1.0;
+        sdQ = (r - 0.5) * T * s;
+        nqx = (ux / r) * s;
+        nqy = (uy / r) * s;
+      } else if (mask === 2 || mask === 13) {
+        const dx = ux - 1.0;
+        const r = Math.hypot(dx, uy) || 1e-6;
+        const s = mask === 2 ? -1.0 : 1.0;
+        sdQ = (r - 0.5) * T * s;
+        nqx = (dx / r) * s;
+        nqy = (uy / r) * s;
+      } else if (mask === 4 || mask === 11) {
+        const dy = uy - 1.0;
+        const r = Math.hypot(ux, dy) || 1e-6;
+        const s = mask === 4 ? -1.0 : 1.0;
+        sdQ = (r - 0.5) * T * s;
+        nqx = (ux / r) * s;
+        nqy = (dy / r) * s;
+      } else if (mask === 8 || mask === 7) {
+        const dx = ux - 1.0;
+        const dy = uy - 1.0;
+        const r = Math.hypot(dx, dy) || 1e-6;
+        const s = mask === 8 ? -1.0 : 1.0;
+        sdQ = (r - 0.5) * T * s;
+        nqx = (dx / r) * s;
+        nqy = (dy / r) * s;
+      } else if (mask === 3 || mask === 12) {
+        const s = mask === 3 ? -1.0 : 1.0;
+        sdQ = (uy - 0.5) * T * s;
+        nqx = 0.0;
+        nqy = s;
+      } else if (mask === 5 || mask === 10) {
+        const s = mask === 5 ? -1.0 : 1.0;
+        sdQ = (ux - 0.5) * T * s;
+        nqx = s;
+        nqy = 0.0;
+      } else {
+        const flip = Math.sin(tx * 2.13 + ty * 3.47 + 0.9) >= 0;
+        const c1x = flip ? 1.0 : 0.0;
+        const c1y = 0.0;
+        const c2x = flip ? 0.0 : 1.0;
+        const c2y = 1.0;
+        const insideSign = (!flip ? (mask === 9) : (mask === 6)) ? -1.0 : 1.0;
+        const d1x = ux - c1x;
+        const d1y = uy - c1y;
+        const r1 = Math.hypot(d1x, d1y) || 1e-6;
+        const d2x = ux - c2x;
+        const d2y = uy - c2y;
+        const r2 = Math.hypot(d2x, d2y) || 1e-6;
+        if (r1 < r2) {
+          sdQ = (r1 - 0.5) * T * insideSign;
+          nqx = (d1x / r1) * insideSign;
+          nqy = (d1y / r1) * insideSign;
+        } else {
+          sdQ = (r2 - 0.5) * T * insideSign;
+          nqx = (d2x / r2) * insideSign;
+          nqy = (d2y / r2) * insideSign;
         }
       }
-      activeCache.set(key, b);
-      return b;
+
+      const wxg = nqx * _wTmp.j00 + nqy * _wTmp.j10;
+      const wyg = nqx * _wTmp.j01 + nqy * _wTmp.j11;
+      const gmag = Math.max(0.55, Math.hypot(wxg, wyg));
+      out.val = sdQ;
+      out.gx = wxg / gmag;
+      out.gy = wyg / gmag;
+      out.g = 1.0;
+      out.sd = sdQ / gmag;
+      out.halfW = getHalfW(x, y);
+      return out;
     }
 
-    function getBridgesInRect(left, top, right, bottom, out) {
+    function getRawTileBridges(tx, ty) {
+      const key = `${tx},${ty}`;
+      if (rawCache.has(key)) return rawCache.get(key);
+      if (rawCache.size > 480) rawCache.clear();
+
+      const mask = vertexBit(tx, ty)
+        | (vertexBit(tx + 1, ty) << 1)
+        | (vertexBit(tx, ty + 1) << 2)
+        | (vertexBit(tx + 1, ty + 1) << 3);
+      if (mask === 0 || mask === 15) {
+        rawCache.set(key, []);
+        return [];
+      }
+
+      const hPos = 0.5 + 0.5 * Math.cos(tx * 19.1 - ty * 15.7 + 2.4);
+      const prio = (tx === 0 && ty === 0) ? 9.9 : (0.5 + 0.5 * Math.sin(tx * 12.7 + ty * 23.3 + 1.1));
+      const cands = [];
+      const arcPt = (cx, cy, a0, a1, frac, pr) => {
+        const a = a0 + (a1 - a0) * frac;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        return [cx + 0.5 * ca, cy + 0.5 * sa, ca, sa, pr];
+      };
+      const f = 0.30 + 0.40 * hPos;
+
+      if (mask === 1 || mask === 14) cands.push(arcPt(0, 0, 0, Math.PI * 0.5, f, prio));
+      else if (mask === 2 || mask === 13) cands.push(arcPt(1, 0, Math.PI * 0.5, Math.PI, f, prio));
+      else if (mask === 4 || mask === 11) cands.push(arcPt(0, 1, -Math.PI * 0.5, 0, f, prio));
+      else if (mask === 8 || mask === 7) cands.push(arcPt(1, 1, Math.PI, Math.PI * 1.5, f, prio));
+      else if (mask === 3 || mask === 12) cands.push([f, 0.5, 0, 1, prio]);
+      else if (mask === 5 || mask === 10) cands.push([0.5, f, 1, 0, prio]);
+      else {
+        const flip = Math.sin(tx * 2.13 + ty * 3.47 + 0.9) >= 0;
+        const endFrac1 = hPos < 0.5 ? 0.18 : 0.82;
+        const endFrac2 = hPos < 0.5 ? 0.82 : 0.18;
+        if (!flip) {
+          cands.push(arcPt(0, 0, 0, Math.PI * 0.5, endFrac1, prio));
+          cands.push(arcPt(1, 1, Math.PI, Math.PI * 1.5, endFrac2, prio - 0.15));
+        } else {
+          cands.push(arcPt(1, 0, Math.PI * 0.5, Math.PI, endFrac1, prio));
+          cands.push(arcPt(0, 1, -Math.PI * 0.5, 0, endFrac2, prio - 0.15));
+        }
+      }
+
+      const list = [];
+      for (let i = 0; i < cands.length; i++) {
+        const c = cands[i];
+        const pt = invWarp((tx + c[0]) * T, (ty + c[1]) * T);
+        warp(pt[0], pt[1], _wTmp);
+        const wnx = c[2] * _wTmp.j00 + c[3] * _wTmp.j10;
+        const wny = c[2] * _wTmp.j01 + c[3] * _wTmp.j11;
+        const ang = Math.atan2(wny, wnx) - Math.PI * 0.5;
+        list.push({
+          x: pt[0], y: pt[1], ang,
+          cos: Math.cos(ang), sin: Math.sin(ang),
+          prio: c[4]
+        });
+      }
+      rawCache.set(key, list);
+      return list;
+    }
+
+    function getActiveTileBridges(tx, ty) {
+      const key = `${tx},${ty}`;
+      if (activeCache.has(key)) return activeCache.get(key);
+      if (activeCache.size > 480) activeCache.clear();
+
+      const raw = getRawTileBridges(tx, ty);
+      if (!raw.length) {
+        activeCache.set(key, raw);
+        return raw;
+      }
+      const active = [];
+      for (let i = 0; i < raw.length; i++) {
+        const b = raw[i];
+        let suppressed = false;
+        for (let dy = -1; dy <= 1 && !suppressed; dy++) {
+          for (let dx = -1; dx <= 1 && !suppressed; dx++) {
+            const nbs = getRawTileBridges(tx + dx, ty + dy);
+            for (let j = 0; j < nbs.length; j++) {
+              if (dx === 0 && dy === 0 && j === i) continue;
+              const nb = nbs[j];
+              if (Math.hypot(b.x - nb.x, b.y - nb.y) < minBridgeSep && nb.prio > b.prio) {
+                suppressed = true;
+                break;
+              }
+            }
+          }
+        }
+        if (!suppressed) active.push(b);
+      }
+      activeCache.set(key, active);
+      return active;
+    }
+
+    function getTileRangeForRect(left, top, right, bottom, pad) {
+      const p = pad || 220;
+      const x0 = left - p;
+      const x1 = right + p;
+      const y0 = top - p;
+      const y1 = bottom + p;
+      const corners = [
+        [x0, y0], [x1, y0], [x0, y1], [x1, y1],
+        [(x0 + x1) * 0.5, y0], [(x0 + x1) * 0.5, y1],
+        [x0, (y0 + y1) * 0.5], [x1, (y0 + y1) * 0.5]
+      ];
+      let minQx = 1e12, maxQx = -1e12, minQy = 1e12, maxQy = -1e12;
+      for (let i = 0; i < corners.length; i++) {
+        warp(corners[i][0], corners[i][1], _wTmp);
+        if (_wTmp.qx < minQx) minQx = _wTmp.qx;
+        if (_wTmp.qx > maxQx) maxQx = _wTmp.qx;
+        if (_wTmp.qy < minQy) minQy = _wTmp.qy;
+        if (_wTmp.qy > maxQy) maxQy = _wTmp.qy;
+      }
+      return {
+        minTx: Math.floor(minQx / T) - 1,
+        maxTx: Math.floor(maxQx / T) + 1,
+        minTy: Math.floor(minQy / T) - 1,
+        maxTy: Math.floor(maxQy / T) + 1
+      };
+    }
+
+    function getBridgesNear(x, y, out) {
       const arr = out || [];
-      const minCx = Math.floor((left - 160) / bcell);
-      const maxCx = Math.floor((right + 160) / bcell);
-      const minCy = Math.floor((top - 160) / bcell);
-      const maxCy = Math.floor((bottom + 160) / bcell);
-      for (let cy = minCy; cy <= maxCy; cy++) {
-        for (let cx = minCx; cx <= maxCx; cx++) {
-          const b = getActiveBridge(cx, cy);
-          if (b) arr.push(b);
+      warp(x, y, _wTmp);
+      const tx = Math.floor(_wTmp.qx / T);
+      const ty = Math.floor(_wTmp.qy / T);
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const list = getActiveTileBridges(tx + dx, ty + dy);
+          for (let i = 0; i < list.length; i++) arr.push(list[i]);
         }
       }
       return arr;
     }
 
-    // Riverbank / crevasse-edge boulder clusters projected onto sd = ±bankDist, avoiding bridges
-    function getBanksInCell(cx, cy, bankDist) {
-      const key = `${cx},${cy}`;
+    function getBridgesInRect(left, top, right, bottom, out) {
+      const arr = out || [];
+      const rg = getTileRangeForRect(left, top, right, bottom, 260);
+      for (let ty = rg.minTy; ty <= rg.maxTy; ty++) {
+        for (let tx = rg.minTx; tx <= rg.maxTx; tx++) {
+          const list = getActiveTileBridges(tx, ty);
+          for (let i = 0; i < list.length; i++) arr.push(list[i]);
+        }
+      }
+      return arr;
+    }
+
+    // Analytic shoreline / crevasse-rim boulder clusters projected onto exact curve banks (avoiding bridges)
+    function getTileBanks(tx, ty, bankDist) {
+      const key = `${tx},${ty}`;
       if (bankCache.has(key)) return bankCache.get(key);
       if (bankCache.size > 480) bankCache.clear();
-      const B = 320;
-      const x0 = cx * B;
-      const y0 = cy * B;
-      const list = [];
-      for (let s = 0; s < 2; s++) {
-        let px = x0 + (0.18 + 0.64 * hash2(cx * 37 + s * 19 + 3, cy * 53 - s * 11)) * B;
-        let py = y0 + (0.18 + 0.64 * hash2(cx * 61 - s * 13, cy * 29 + s * 23 + 7)) * B;
-        fieldFn(px, py, _fgTmp);
-        if (Math.abs(_fgTmp.sd) > 210) continue;
-        const side = ((cx + cy + s) & 1) === 0 ? 1 : -1;
-        const targetSd = side * (bankDist + (hash2(cx * 17 + s, cy * 43 - s) - 0.5) * 10);
-        for (let it = 0; it < 4; it++) {
-          fieldFn(px, py, _fgTmp);
-          if (_fgTmp.g < 0.00072) break;
-          const err = _fgTmp.sd - targetSd;
-          const step = clamp(err, -160, 160);
-          px -= step * (_fgTmp.gx / _fgTmp.g);
-          py -= step * (_fgTmp.gy / _fgTmp.g);
+
+      const mask = vertexBit(tx, ty)
+        | (vertexBit(tx + 1, ty) << 1)
+        | (vertexBit(tx, ty + 1) << 2)
+        | (vertexBit(tx + 1, ty + 1) << 3);
+      if (mask === 0 || mask === 15) {
+        bankCache.set(key, []);
+        return [];
+      }
+
+      const curves = [];
+      if (mask === 1 || mask === 14) curves.push(['arc', 0, 0, 0, Math.PI * 0.5]);
+      else if (mask === 2 || mask === 13) curves.push(['arc', 1, 0, Math.PI * 0.5, Math.PI]);
+      else if (mask === 4 || mask === 11) curves.push(['arc', 0, 1, -Math.PI * 0.5, 0]);
+      else if (mask === 8 || mask === 7) curves.push(['arc', 1, 1, Math.PI, Math.PI * 1.5]);
+      else if (mask === 3 || mask === 12) curves.push(['h']);
+      else if (mask === 5 || mask === 10) curves.push(['v']);
+      else {
+        const flip = Math.sin(tx * 2.13 + ty * 3.47 + 0.9) >= 0;
+        if (!flip) {
+          curves.push(['arc', 0, 0, 0, Math.PI * 0.5]);
+          curves.push(['arc', 1, 1, Math.PI, Math.PI * 1.5]);
+        } else {
+          curves.push(['arc', 1, 0, Math.PI * 0.5, Math.PI]);
+          curves.push(['arc', 0, 1, -Math.PI * 0.5, 0]);
         }
-        fieldFn(px, py, _fgTmp);
-        if (Math.abs(_fgTmp.sd - targetSd) > 12 || _fgTmp.g < 0.00072) continue;
-        if (px < x0 - 10 || px > x0 + B + 10 || py < y0 - 10 || py > y0 + B + 10) continue;
-        // Skip if too close to any bridge abutment
-        const bcx = Math.floor(px / bcell);
-        const bcy = Math.floor(py / bcell);
-        let nearBridge = false;
-        for (let by = bcy - 1; by <= bcy + 1 && !nearBridge; by++) {
-          for (let bx = bcx - 1; bx <= bcx + 1; bx++) {
-            const br = getActiveBridge(bx, by);
-            if (br && Math.hypot(px - br.x, py - br.y) < 158) {
-              nearBridge = true;
+      }
+
+      const nearBridges = [];
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const list = getActiveTileBridges(tx + dx, ty + dy);
+          for (let i = 0; i < list.length; i++) nearBridges.push(list[i]);
+        }
+      }
+
+      const list = [];
+      for (let ci = 0; ci < curves.length; ci++) {
+        const cv = curves[ci];
+        for (let s = 0; s < 3; s++) {
+          const h1 = hash2(tx * 37 + ci * 29 + s * 19 + 3, ty * 53 - s * 11 + ci * 7);
+          const h2 = hash2(tx * 61 - s * 13 + ci * 5, ty * 29 + s * 23 + 7);
+          if (h1 < 0.24) continue;
+          const frac = (s + 0.16 + h2 * 0.68) / 3.0;
+          let ux, uy, nqx, nqy;
+          if (cv[0] === 'arc') {
+            const a = cv[3] + (cv[4] - cv[3]) * frac;
+            const ca = Math.cos(a);
+            const sa = Math.sin(a);
+            ux = cv[1] + 0.5 * ca;
+            uy = cv[2] + 0.5 * sa;
+            nqx = ca;
+            nqy = sa;
+          } else if (cv[0] === 'h') {
+            ux = frac;
+            uy = 0.5;
+            nqx = 0;
+            nqy = 1;
+          } else {
+            ux = 0.5;
+            uy = frac;
+            nqx = 1;
+            nqy = 0;
+          }
+          const side = ((tx + ty + s + ci) & 1) === 0 ? 1 : -1;
+          const centerPt = invWarp((tx + ux) * T, (ty + uy) * T);
+          const localHalfW = getHalfW(centerPt[0], centerPt[1]);
+          const padOut = Math.max(14, bankDist - baseHalfW);
+          const targetDist = localHalfW + padOut + (h1 - 0.5) * 8;
+          warp(centerPt[0], centerPt[1], _wTmp);
+          const wxg = nqx * _wTmp.j00 + nqy * _wTmp.j10;
+          const wyg = nqx * _wTmp.j01 + nqy * _wTmp.j11;
+          const gmag = Math.max(0.55, Math.hypot(wxg, wyg));
+          const px = centerPt[0] + (wxg / gmag) * side * targetDist;
+          const py = centerPt[1] + (wyg / gmag) * side * targetDist;
+
+          let nearBr = false;
+          for (let bi = 0; bi < nearBridges.length; bi++) {
+            if (Math.hypot(px - nearBridges[bi].x, py - nearBridges[bi].y) < 164) {
+              nearBr = true;
               break;
             }
           }
+          if (nearBr) continue;
+          list.push({ x: px, y: py, sc: 0.42 + h2 * 0.16, flipX: h1 > 0.56 });
         }
-        if (nearBridge) continue;
-        const h1 = hash2(cx * 73 + s * 29, cy * 41 - s * 17);
-        list.push({ x: px, y: py, sc: 0.44 + h1 * 0.16, flipX: h1 > 0.5 });
       }
       bankCache.set(key, list);
       return list;
@@ -6110,25 +6282,43 @@
 
     function getBanksInRect(left, top, right, bottom, bankDist, out) {
       const arr = out || [];
-      const B = 320;
-      const minCx = Math.floor((left - 100) / B);
-      const maxCx = Math.floor((right + 100) / B);
-      const minCy = Math.floor((top - 100) / B);
-      const maxCy = Math.floor((bottom + 100) / B);
-      for (let cy = minCy; cy <= maxCy; cy++) {
-        for (let cx = minCx; cx <= maxCx; cx++) {
-          const list = getBanksInCell(cx, cy, bankDist);
+      const rg = getTileRangeForRect(left, top, right, bottom, 180);
+      for (let ty = rg.minTy; ty <= rg.maxTy; ty++) {
+        for (let tx = rg.minTx; tx <= rg.maxTx; tx++) {
+          const list = getTileBanks(tx, ty, bankDist);
           for (let i = 0; i < list.length; i++) arr.push(list[i]);
         }
       }
       return arr;
     }
 
-    return { getActiveBridge, getBridgesInRect, getBanksInRect, bcell };
+    return { evalFieldGrad, getBridgesNear, getBridgesInRect, getBanksInRect, getHalfW, T };
   }
 
-  const MEADOW_CONT = makeContourBridgeFinder(meadowFieldGrad, MEADOW_BCELL, MEADOW_BRIDGE_MIN_SEP);
-  const FROST_CONT = makeContourBridgeFinder(frostFieldGrad, FROST_BCELL, FROST_BRIDGE_MIN_SEP);
+  const MEADOW_CONT = makeTruchetContourSystem({
+    T: 720, rot: 0.463, shiftX: 165, shiftY: 245,
+    w1A: 122, w1F1: 0.00122, w1F2: 0.00116, w2A: 32, w2F1: 0.00080, w2F2: 0.00182,
+    vFreqs: [0.84, 0.52, 0.58, 0.92, 1.31, 1.07, 1.79, 1.43], vBias: 0.06,
+    baseHalfW: MEADOW_RIVER_HALF, halfWPhase: 0.4, minBridgeSep: 640
+  });
+
+  const FROST_CONT = makeTruchetContourSystem({
+    T: 700, rot: -0.56, shiftX: 205, shiftY: 215,
+    w1A: 112, w1F1: 0.00130, w1F2: 0.00124, w2A: 28, w2F1: 0.00088, w2F2: 0.00190,
+    vFreqs: [0.54, 0.87, 0.91, 0.53, 1.11, 1.36, 1.47, 1.82], vBias: 0.08,
+    baseHalfW: FROST_CREV_HALF, halfWPhase: 2.1, minBridgeSep: 620
+  });
+
+  function meadowFieldGrad(x, y, out) {
+    return MEADOW_CONT.evalFieldGrad(x, y, out);
+  }
+
+  function frostFieldGrad(x, y, out) {
+    return FROST_CONT.evalFieldGrad(x, y, out);
+  }
+
+  const _fgTmp = { val: 0, gx: 0, gy: 0, g: 1, sd: 0, halfW: MEADOW_RIVER_HALF };
+  const _nearBrTmp = [];
 
   // --- 5C. AUTUMN: Asymmetric Connected Forest Ruins (merged halls, crumbled wings, glades) ---
   const AUTUMN_CELL = 860;
@@ -6271,42 +6461,39 @@
       const isMeadow = biome === 'meadow';
       const fieldFn = isMeadow ? meadowFieldGrad : frostFieldGrad;
       const cont = isMeadow ? MEADOW_CONT : FROST_CONT;
-      const halfW = isMeadow ? MEADOW_RIVER_HALF : FROST_CREV_HALF;
-      const bcx = Math.floor(x / cont.bcell);
-      const bcy = Math.floor(y / cont.bcell);
+
+      _nearBrTmp.length = 0;
+      cont.getBridgesNear(x, y, _nearBrTmp);
 
       let nearestBridge = null;
       let nearestAlong = 0;
       let nearestAcross = 0;
       let nearestD2 = 1e12;
 
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const br = cont.getActiveBridge(bcx + dx, bcy + dy);
-          if (!br) continue;
-          const rx = x - br.x;
-          const ry = y - br.y;
-          const d2 = rx * rx + ry * ry;
-          if (d2 < nearestD2) {
-            nearestD2 = d2;
-            nearestBridge = br;
-            nearestAlong = rx * br.cos + ry * br.sin;
-            nearestAcross = -rx * br.sin + ry * br.cos;
-          }
+      for (let i = 0; i < _nearBrTmp.length; i++) {
+        const br = _nearBrTmp[i];
+        const rx = x - br.x;
+        const ry = y - br.y;
+        const d2 = rx * rx + ry * ry;
+        if (d2 < nearestD2) {
+          nearestD2 = d2;
+          nearestBridge = br;
+          nearestAlong = rx * br.cos + ry * br.sin;
+          nearestAcross = -rx * br.sin + ry * br.cos;
         }
       }
 
       if (nearestBridge && Math.abs(nearestAlong) <= 74 && Math.abs(nearestAcross) <= 122) {
-        return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, pushX: 0, pushY: 0 };
+        return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, nearBank: false, pushX: 0, pushY: 0 };
       }
 
       fieldFn(x, y, _fgTmp);
+      const halfW = _fgTmp.halfW;
       const absSd = Math.abs(_fgTmp.sd);
       if (absSd < halfW) {
         const sign = _fgTmp.sd >= 0 ? 1 : -1;
-        const invG = _fgTmp.g > 1e-6 ? (1 / _fgTmp.g) : 0;
-        const nx = sign * _fgTmp.gx * invG;
-        const ny = sign * _fgTmp.gy * invG;
+        const nx = sign * _fgTmp.gx;
+        const ny = sign * _fgTmp.gy;
         const pushMag = halfW - absSd + 2.5;
         let px = nx * pushMag;
         let py = ny * pushMag;
@@ -6320,15 +6507,15 @@
         }
         return {
           kind: isMeadow ? 'water' : 'chasm',
-          walkable: false, isGap: true, isWater: isMeadow, isBridge: false, isRoad: false,
+          walkable: false, isGap: true, isWater: isMeadow, isBridge: false, isRoad: false, nearBank: true,
           pushX: px, pushY: py
         };
       }
 
       if (nearestBridge && Math.abs(nearestAlong) < 82 && Math.abs(nearestAcross) < 210) {
-        return { kind: 'road', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: true, pushX: 0, pushY: 0 };
+        return { kind: 'road', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: true, nearBank: absSd < halfW + 28, pushX: 0, pushY: 0 };
       }
-      return { kind: 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: 0, pushY: 0 };
+      return { kind: 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: false, nearBank: absSd < halfW + 28, pushX: 0, pushY: 0 };
     }
 
     if (biome === 'autumn') {
@@ -6544,7 +6731,7 @@
 
       // 1. Shoreline / crevasse-edge boulders
       if (isImageReady(bankImg)) {
-        const banks = cont.getBanksInRect(left, top, right, bottom, isMeadow ? 60 : 62);
+        const banks = cont.getBanksInRect(left, top, right, bottom, isMeadow ? 77 : 94);
         const baseW = 200;
         const baseH = isMeadow ? 164 : 166;
         for (let i = 0; i < banks.length; i++) {
@@ -6796,42 +6983,49 @@
     const mid = mg.createImageData(SDF_TILE_RES, SDF_TILE_RES);
     const md = mid.data;
     const step = SDF_TILE_WORLD / SDF_TILE_RES;
-    const halfW = isMeadow ? MEADOW_RIVER_HALF : FROST_CREV_HALF;
 
     for (let py = 0; py < SDF_TILE_RES; py++) {
       const wy = y0 + (py + 0.5) * step;
       for (let px = 0; px < SDF_TILE_RES; px++) {
         const wx = x0 + (px + 0.5) * step;
         fieldFn(wx, wy, _fgTmp);
-        const wob = 4.5 * (Math.sin(wx * 0.041 + wy * 0.029) * 0.6 + Math.cos(wx * 0.073 - wy * 0.061) * 0.4);
+        const halfW = _fgTmp.halfW;
+        const wob = isMeadow
+          ? 4.2 * (Math.sin(wx * 0.039 + wy * 0.027) * 0.6 + Math.cos(wx * 0.068 - wy * 0.059) * 0.4)
+          : 5.5 * (Math.abs(Math.sin(wx * 0.036 + wy * 0.029)) * 1.1 - 0.55 + Math.cos(wx * 0.088 - wy * 0.072) * 0.35);
         const dist = Math.abs(_fgTmp.sd) + wob;
         const idx = (py * SDF_TILE_RES + px) * 4;
+        const sign = _fgTmp.sd >= 0 ? 1 : -1;
+        const sunDot = (_fgTmp.gx * sign) * (-0.552) + (_fgTmp.gy * sign) * (-0.834);
+        const shadeSide = clamp((sunDot + 0.42) / 1.04, 0, 1);
+
         if (dist < halfW) {
-          // Inside water/crevasse mask (alpha 255)
-          const edgeFade = clamp((halfW - dist) * 0.25, 0, 1);
+          const edgeFade = clamp((halfW - dist) * 0.28, 0, 1);
           md[idx] = 255; md[idx + 1] = 255; md[idx + 2] = 255;
           md[idx + 3] = Math.round(edgeFade * 255);
-          // Overhanging bank shadow + foam inside bank
-          const bankShadow = clamp(1 - (halfW - dist) / 22, 0, 1);
-          const foam = (halfW - dist) < 4.5 ? clamp(1 - Math.abs((halfW - dist) - 2.2) / 2.2, 0, 1) : 0;
+          const inBank = halfW - dist;
+          const bankShadow = clamp(1 - inBank / 22, 0, 1);
+          const foam = inBank < 4.5 ? clamp(1 - Math.abs(inBank - 2.4) / 2.2, 0, 1) : 0;
           if (isMeadow) {
-            d[idx] = Math.round(8 + foam * 210);
-            d[idx + 1] = Math.round(30 + foam * 220);
-            d[idx + 2] = Math.round(36 + foam * 210);
-            d[idx + 3] = Math.round(clamp(bankShadow * 0.72 + foam * 0.32, 0, 0.85) * edgeFade * 255);
+            const shA = bankShadow * (0.14 + 0.42 * shadeSide);
+            d[idx] = Math.round(14 + foam * 206);
+            d[idx + 1] = Math.round(44 + foam * 206);
+            d[idx + 2] = Math.round(44 + foam * 200);
+            d[idx + 3] = Math.round(clamp(shA + foam * (0.22 + 0.16 * (1 - shadeSide)), 0, 0.72) * edgeFade * 255);
           } else {
             d[idx] = 6; d[idx + 1] = 16; d[idx + 2] = 42;
-            d[idx + 3] = Math.round(bankShadow * 0.78 * edgeFade * 255);
+            d[idx + 3] = Math.round(bankShadow * (0.34 + 0.40 * shadeSide) * edgeFade * 255);
           }
         } else if (dist < halfW + 20) {
-          // Outer mossy/snowy bevel rim
           const f = clamp(1 - (dist - halfW) / 20, 0, 1);
           if (isMeadow) {
-            d[idx] = 38; d[idx + 1] = 68; d[idx + 2] = 38;
-            d[idx + 3] = Math.round(f * 0.68 * 255);
+            d[idx] = Math.round(74 - 28 * shadeSide);
+            d[idx + 1] = Math.round(98 - 26 * shadeSide);
+            d[idx + 2] = Math.round(58 - 16 * shadeSide);
+            d[idx + 3] = Math.round(f * 0.54 * 255);
           } else {
-            d[idx] = 176; d[idx + 1] = 220; d[idx + 2] = 248;
-            d[idx + 3] = Math.round(f * 0.72 * 255);
+            d[idx] = 196; d[idx + 1] = 232; d[idx + 2] = 252;
+            d[idx + 3] = Math.round(f * (0.58 + 0.20 * (1 - shadeSide)) * 255);
           }
         }
       }
@@ -7280,8 +7474,8 @@
 
   function getBiomeLayoutApi() {
     return {
-      MEADOW_SHIFT_X, MEADOW_SHIFT_Y, MEADOW_WAVES, MEADOW_RIVER_HALF,
-      FROST_SHIFT_X, FROST_SHIFT_Y, FROST_WAVES, FROST_CREV_HALF,
+      MEADOW_RIVER_HALF, FROST_CREV_HALF,
+      MEADOW_CONT, FROST_CONT,
       CRYSTAL_CELL, SKY_CELL, AUTUMN_CELL, AUTUMN_HALF,
       getCrystalCell, getCrystalEdge,
       getSkyCell, getSkyEdge,

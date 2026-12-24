@@ -6734,16 +6734,21 @@
             continue;
           }
 
-          // Rekwizyty mogą stać wyłącznie na solidnym gruncie z dala od rzek, mostów, murów, dróg i przepaści!
+          // Rekwizyty mogą stać wyłącznie na solidnym gruncie z dala od rzek, brzegów, mostów, murów, dróg i przepaści!
           if (archEval) {
             const cA = archEval(tx, ty, biome);
-            if (cA.kind !== 'ground') continue;
-            const cr = Math.min(82, clearR * 0.72);
+            if (cA.kind !== 'ground' || cA.nearBank) continue;
+            const cr = Math.max(44, Math.min(86, clearR * 0.78));
+            const cd = cr * 0.7071;
+            const ok = (ax, ay) => {
+              const e = archEval(ax, ay, biome);
+              return e.kind === 'ground' && !e.nearBank;
+            };
             if (
-              archEval(tx + cr, ty, biome).kind !== 'ground' ||
-              archEval(tx - cr, ty, biome).kind !== 'ground' ||
-              archEval(tx, ty + cr, biome).kind !== 'ground' ||
-              archEval(tx, ty - cr, biome).kind !== 'ground'
+              !ok(tx + cr, ty) || !ok(tx - cr, ty) ||
+              !ok(tx, ty + cr) || !ok(tx, ty - cr) ||
+              !ok(tx + cd, ty + cd) || !ok(tx - cd, ty + cd) ||
+              !ok(tx + cd, ty - cd) || !ok(tx - cd, ty - cd)
             ) {
               continue;
             }
