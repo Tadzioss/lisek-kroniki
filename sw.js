@@ -1,6 +1,6 @@
 /* Lisek i Zaczarowana Polana — Kroniki | PWA Service Worker */
 /* Aby wysłać aktualizację graczom, podbij APP_VERSION poniżej (np. '1.2.1') i wgraj pliki na serwer! */
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 const CACHE_NAME = 'lisek-kroniki-v' + APP_VERSION;
 
 const PRECACHE_URLS = [
@@ -40,23 +40,17 @@ const PRECACHE_URLS = [
   "./assets/enemy_slime.png",
   "./assets/enemy_spider.png",
   "./assets/hero_autumn.png",
-  "./assets/hero_autumn_run1.png",
-  "./assets/hero_autumn_run2.png",
+  "./assets/hero_autumn_anim.png",
   "./assets/hero_flame.png",
-  "./assets/hero_flame_run1.png",
-  "./assets/hero_flame_run2.png",
+  "./assets/hero_flame_anim.png",
   "./assets/hero_frost.png",
-  "./assets/hero_frost_run1.png",
-  "./assets/hero_frost_run2.png",
+  "./assets/hero_frost_anim.png",
   "./assets/hero_moon.png",
-  "./assets/hero_moon_run1.png",
-  "./assets/hero_moon_run2.png",
+  "./assets/hero_moon_anim.png",
   "./assets/hero_royal.png",
-  "./assets/hero_royal_run1.png",
-  "./assets/hero_royal_run2.png",
+  "./assets/hero_royal_anim.png",
   "./assets/hero_star.png",
-  "./assets/hero_star_run1.png",
-  "./assets/hero_star_run2.png",
+  "./assets/hero_star_anim.png",
   "./assets/keyart.jpg",
   "./assets/npc_badger_merchant.png",
   "./assets/prop_autumn_mushrooms.png",

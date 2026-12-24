@@ -1138,6 +1138,8 @@
     ensureInit();
     const o = opts || {};
     const facing = o.facing !== undefined ? (o.facing < 0 ? -1 : 1) : 1;
+    const facingScale = o.facingScale !== undefined ? o.facingScale : facing;
+    const srcRect = o.srcRect || null;
     const hopY = o.hopY || 0;
     const scaleX = o.scaleX !== undefined ? o.scaleX : 1;
     const scaleY = o.scaleY !== undefined ? o.scaleY : 1;
@@ -1188,14 +1190,18 @@
 
     ctx.translate(x, y - hopY - flapLift);
     if (tilt !== 0 || flapTilt !== 0) ctx.rotate(tilt + flapTilt);
-    ctx.scale(facing * scaleX * flapSX, scaleY * flapSY);
+    ctx.scale(facingScale * scaleX * flapSX, scaleY * flapSY);
 
     const dx = -drawW * 0.5;
     const dy = -drawH * anchorY;
 
     if (isImageReady(img)) {
       ctx.globalAlpha = alpha;
-      ctx.drawImage(img, dx, dy, drawW, drawH);
+      if (srcRect) {
+        ctx.drawImage(img, srcRect.sx, srcRect.sy, srcRect.sw, srcRect.sh, dx, dy, drawW, drawH);
+      } else {
+        ctx.drawImage(img, dx, dy, drawW, drawH);
+      }
 
       // 3D. Exact PNG silhouette hit-flash using offscreen tintCanvas (source-in)
       if (flash > 0.01) {
@@ -1206,7 +1212,11 @@
 
         tctx.globalCompositeOperation = 'source-over';
         tctx.clearRect(0, 0, cw, ch);
-        tctx.drawImage(img, 0, 0, cw, ch);
+        if (srcRect) {
+          tctx.drawImage(img, srcRect.sx, srcRect.sy, srcRect.sw, srcRect.sh, 0, 0, cw, ch);
+        } else {
+          tctx.drawImage(img, 0, 0, cw, ch);
+        }
         tctx.globalCompositeOperation = 'source-in';
         tctx.fillStyle = o.flashColor || '#fffbe8';
         tctx.fillRect(0, 0, cw, ch);

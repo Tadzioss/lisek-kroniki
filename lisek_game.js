@@ -718,7 +718,29 @@
           revivesLeft: meta.revives || 0,
           harpSpeedTimer: 0,
           shieldPulseTimer: 0,
-          regenAccum: 0
+          regenAccum: 0,
+          anim: {
+            state: 'idle',
+            facingScale: 1,
+            runDist: 0,
+            runFrame: 0,
+            moveBlend: 0,
+            idleTime: 0,
+            blinkCd: 2.8 + Math.random() * 2.2,
+            blinkTimer: 0,
+            doubleBlinkQueued: false,
+            castTimer: 0,
+            castDuration: 0.24,
+            castThrottle: 0,
+            dashLandTimer: 0,
+            hurtTimer: 0,
+            celebrateTimer: 0,
+            ultTime: 0,
+            springS: 0,
+            springVel: 0,
+            col: 0,
+            row: 1
+          }
         },
 
         // Wielki Czar (Ult)
@@ -1042,6 +1064,35 @@
       this._audio('stopMusic');
     }
 
+    _triggerFoxAnim(kind) {
+      const r = this.run;
+      if (!r || !r.player || !r.player.anim) return;
+      const a = r.player.anim;
+      const moving = a.moveBlend > 0.35;
+      if (kind === 'cast') {
+        if (a.castThrottle > 0) return;
+        a.castDuration = moving ? 0.20 : 0.26;
+        a.castTimer = a.castDuration;
+        a.castThrottle = moving ? 1.05 : 0.56;
+        a.springVel = Math.max(a.springVel, 1.5);
+      } else if (kind === 'dash') {
+        a.dashLandTimer = 0;
+        a.springVel = 3.8;
+      } else if (kind === 'dash_land') {
+        a.dashLandTimer = 0.13;
+        a.springVel = -3.2;
+      } else if (kind === 'hurt') {
+        a.hurtTimer = 0.34;
+        a.springVel = -3.8;
+      } else if (kind === 'ult') {
+        a.ultTime = 0;
+        a.springVel = 3.2;
+      } else if (kind === 'celebrate') {
+        a.celebrateTimer = 0.78;
+        a.springVel = 3.5;
+      }
+    }
+
     triggerDash() {
       const r = this.run;
       if (!r || this.modeState !== 'playing') return false;
@@ -1074,9 +1125,11 @@
 
       pl.dashDirX = dx;
       pl.dashDirY = dy;
-      pl.dashTimer = 0.20;
+      if (Math.abs(dx) > 0.08) pl.facing = dx < 0 ? -1 : 1;
+      pl.dashTimer = 0.22;
       pl.dashCd = pl.dashMaxCd;
       pl.invulnTimer = Math.max(pl.invulnTimer, 0.34);
+      this._triggerFoxAnim('dash');
 
       this._audio('dash');
       this._spawnBurst(pl.x, pl.y, r.fox.palette.accent || '#ffe484', 12, 160);
@@ -1117,6 +1170,7 @@
 
       r.bannerText = `${def.icon} WIELKI CZAR: ${def.name}!`;
       r.bannerTimer = 2.8;
+      this._triggerFoxAnim('ult');
 
       this._audio('ultimate', foxId);
       this._triggerHitStop(0.04, true);
@@ -1843,6 +1897,7 @@
         this._openNextLevelUp();
       } else {
         this.modeState = 'playing';
+        this._triggerFoxAnim('celebrate');
       }
       this._pushHudUpdate(true);
       return true;
@@ -1897,6 +1952,7 @@
       r.bannerText = `✨ EWOLUCJA: ${evo.name}!`;
       r.bannerTimer = 4.2;
       r.evoBannerAnim = { evo, timer: 0, dur: 2.2 };
+      this._triggerFoxAnim('celebrate');
 
       this._audio('evolution');
       this._spawnBurst(r.player.x, r.player.y, evo.color || '#ffe066', 32, 260);
@@ -2156,6 +2212,7 @@
         this._openNextLevelUp();
       } else {
         this.modeState = 'playing';
+        this._triggerFoxAnim('celebrate');
       }
       this._pushHudUpdate(true);
       return true;
@@ -2377,6 +2434,7 @@
 
       const prevX = pl.x;
       const prevY = pl.y;
+      const wasDashing = pl.dashTimer > 0;
 
       // Ruch lub Magiczny Sus
       if (pl.dashTimer > 0) {
@@ -2387,9 +2445,21 @@
         pl.x += pl.vx * dt;
         pl.y += pl.vy * dt;
 
-        // Powidok susu
-        if (!this.headless && (pl.afterimages.length === 0 || distSq(pl.afterimages[pl.afterimages.length - 1].x, pl.afterimages[pl.afterimages.length - 1].y, pl.x, pl.y) > 220)) {
-          pl.afterimages.push({ x: pl.x, y: pl.y, facing: pl.facing, alpha: 0.65 });
+        // Powidok susu (z dokładnie tą samą klatką poziomego skoku)
+        if (!this.headless && (pl.afterimages.length === 0 || distSq(pl.afterimages[pl.afterimages.length - 1].x, pl.afterimages[pl.afterimages.length - 1].y, pl.x, pl.y) > 210)) {
+          const a = pl.anim;
+          pl.afterimages.push({
+            x: pl.x,
+            y: pl.y,
+            facing: pl.facing,
+            facingScale: a ? a.facingScale : pl.facing,
+            col: pl.dashTimer > 0.055 ? 2 : 3,
+            row: 2,
+            alpha: 0.68
+          });
+        }
+        if (wasDashing && pl.dashTimer <= 0) {
+          this._triggerFoxAnim('dash_land');
         }
       } else {
         const move = this._readMoveInput();
@@ -2407,14 +2477,110 @@
         }
       }
 
+      // 60 FPS FoxAnimator: maszyna stanów (Bieg 4f, Oddech/Mruganie 4f, Zaklęcie 2f, Sus 2f, Ult 2f, Trafienie, Triumf)
+      const moved = Math.hypot(pl.x - prevX, pl.y - prevY);
+      const anim = pl.anim;
+      if (anim) {
+        // Płynny obrót Paper-Mario / Cult of the Lamb bez szarpania 1-klatkowego
+        const targetFace = pl.facing < 0 ? -1 : 1;
+        const diffFace = targetFace - anim.facingScale;
+        const stepFace = Math.sign(diffFace) * Math.min(Math.abs(diffFace), dt * 20);
+        anim.facingScale += stepFace;
+
+        // Sprężysty squash & stretch (tłumiona sprężyna harmoniczna)
+        const springAcc = -175 * anim.springS - 15 * anim.springVel;
+        anim.springVel += springAcc * dt;
+        anim.springS = clamp(anim.springS + anim.springVel * dt, -0.24, 0.24);
+
+        // Liczniki stanów
+        if (anim.castTimer > 0) anim.castTimer = Math.max(0, anim.castTimer - dt);
+        if (anim.castThrottle > 0) anim.castThrottle = Math.max(0, anim.castThrottle - dt);
+        if (anim.dashLandTimer > 0) anim.dashLandTimer = Math.max(0, anim.dashLandTimer - dt);
+        if (anim.hurtTimer > 0) anim.hurtTimer = Math.max(0, anim.hurtTimer - dt);
+        if (anim.celebrateTimer > 0) anim.celebrateTimer = Math.max(0, anim.celebrateTimer - dt);
+        if (r.ult && r.ult.active) anim.ultTime += dt;
+
+        // Płynne przejście bieg <-> postój (eliminuje migotanie przy mikroruchach)
+        const isMovingNow = pl.dashTimer <= 0 && moved > 0.35;
+        anim.moveBlend = clamp(anim.moveBlend + (isMovingNow ? dt * 11 : -dt * 10), 0, 1);
+
+        // Cykl biegu zsynchronizowany 1:1 z przebiegniętym dystansem (zero ślizgania i zero powrotu do Idle!)
+        if (isMovingNow) {
+          anim.runDist += moved;
+          anim.runFrame = Math.floor(anim.runDist / 27) & 3;
+        } else {
+          anim.idleTime += dt;
+        }
+
+        // Naturalne, urocze mruganie (^ ^) podczas postoju co 2.8–5.2 s (czasem podwójne mrugnięcie)
+        if (anim.blinkTimer > 0) {
+          anim.blinkTimer = Math.max(0, anim.blinkTimer - dt);
+          if (anim.blinkTimer <= 0 && anim.doubleBlinkQueued) {
+            anim.doubleBlinkQueued = false;
+            anim.blinkCd = 0.16;
+          }
+        } else {
+          anim.blinkCd -= dt;
+          if (anim.blinkCd <= 0) {
+            anim.blinkTimer = 0.17;
+            if (Math.random() < 0.24) {
+              anim.doubleBlinkQueued = true;
+              anim.blinkCd = 0.22;
+            } else {
+              anim.blinkCd = 2.8 + Math.random() * 2.5;
+            }
+          }
+        }
+
+        // Rozwiąż priorytet stanu -> dokładna komórka (col, row) w arkuszu 4x4
+        if (anim.hurtTimer > 0) {
+          anim.state = 'hurt';
+          anim.col = 2;
+          anim.row = 3;
+        } else if (r.ult && r.ult.active) {
+          anim.state = 'ult';
+          anim.col = Math.floor(anim.ultTime * 4.8) & 1;
+          anim.row = 3;
+        } else if (pl.dashTimer > 0) {
+          anim.state = 'dash';
+          anim.col = pl.dashTimer > 0.055 ? 2 : 3;
+          anim.row = 2;
+        } else if (anim.dashLandTimer > 0) {
+          anim.state = 'dash_land';
+          anim.col = 3;
+          anim.row = 2;
+        } else if (anim.celebrateTimer > 0) {
+          anim.state = 'celebrate';
+          anim.col = 3;
+          anim.row = 3;
+        } else if (anim.castTimer > 0) {
+          anim.state = 'cast';
+          const progress = 1 - anim.castTimer / Math.max(0.01, anim.castDuration);
+          anim.col = progress < 0.36 ? 0 : 1;
+          anim.row = 2;
+        } else if (anim.moveBlend > 0.26) {
+          anim.state = 'run';
+          anim.col = anim.runFrame;
+          anim.row = 0;
+        } else {
+          anim.state = 'idle';
+          anim.row = 1;
+          if (anim.blinkTimer > 0) {
+            anim.col = 2; // Urocze mrugnięcie ^ ^
+          } else {
+            const idleSeq = [0, 1, 0, 3];
+            anim.col = idleSeq[Math.floor(anim.idleTime * 1.85) & 3];
+          }
+        }
+      }
+
       // Ślady łapek Liska + ciche kroki i mikro-efekty podłoża (liście / śnieg / para oddechu)
       if (!this.headless) {
         const biome = r.stage ? r.stage.biomeStyle : 'meadow';
-        const moved = Math.hypot(pl.x - prevX, pl.y - prevY);
         if (moved > 0.5) {
           pl.pawDistAccum += moved;
-          if (pl.pawDistAccum >= 28) {
-            pl.pawDistAccum %= 28;
+          if (pl.pawDistAccum >= 27) {
+            pl.pawDistAccum %= 27;
             const moveAng = Math.atan2(pl.y - prevY, pl.x - prevX);
             r.pawprints.push({
               x: pl.x,
@@ -2491,6 +2657,7 @@
       pl.invulnTimer = 0.50;
       pl.hitFlash = 1.0;
       if (sourceName) r.lastDamageSource = sourceName;
+      this._triggerFoxAnim('hurt');
 
       this._audio('playerHurt');
       this._addShake(0.20, 6);
@@ -3258,6 +3425,7 @@
       const r = this.run;
       const pl = r.player;
       const dmg = (st.damage || st.impactDamage || 20) * r.stats.dmgMult;
+      this._triggerFoxAnim('cast');
 
       if (wId === 'boomerang') {
         const isEvo = evoId === 'season_cyclone';
@@ -5899,18 +6067,19 @@
     _renderPlayer(ctx, vfx) {
       const r = this.run;
       const pl = r.player;
-      const moving = Math.hypot(pl.vx, pl.vy) > 15;
+      const anim = pl.anim;
+      const atlasImg = this.assets[`${r.fox.asset}_anim`];
+      const useAtlas = !!(atlasImg && atlasImg.complete && atlasImg.naturalWidth >= 512 && anim);
       const baseImg = this.assets[r.fox.asset];
-      let img = baseImg;
-      if (moving || pl.dashTimer > 0) {
-        // Prawdziwa 4-taktowa animacja klatkowa biegu: run1 -> idle -> run2 -> idle
-        const stepIdx = Math.floor(pl.walkPhase * 1.15) & 3;
-        const runKey = stepIdx === 0 ? `${r.fox.asset}_run1` : stepIdx === 2 ? `${r.fox.asset}_run2` : r.fox.asset;
-        if (this.assets[runKey] && this.assets[runKey].complete && this.assets[runKey].naturalWidth > 0) {
-          img = this.assets[runKey];
-        }
-      }
-      const sz = fitSpriteSize(img, 76);
+
+      const CELL = useAtlas ? (atlasImg.naturalWidth / 4) : 0;
+      const srcRect = useAtlas
+        ? { sx: anim.col * CELL, sy: anim.row * CELL, sw: CELL, sh: CELL }
+        : null;
+      const img = useAtlas ? atlasImg : baseImg;
+      // Stały rozmiar komórki 96×96 i stały punkt stóp anchorY=0.9375 (240/256) = ZERO przeskoku skali głowy!
+      const sz = useAtlas ? { w: 96, h: 96 } : fitSpriteSize(baseImg, 76);
+      const anchorY = useAtlas ? 0.9375 : 0.78;
 
       // Subtelny złoty wskaźnik kierunku (pomaga celować Sierpami i Bumerangiem)
       const aimAng = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
@@ -5930,34 +6099,103 @@
       ctx.stroke();
       ctx.restore();
 
-      // Powidoki Magicznego Susu
+      // Magiczny krąg lewitacji pod Liskiem podczas Wielkiego Czaru (Ultimate)
+      if (r.ult && r.ult.active) {
+        const pulse = 1 + 0.08 * Math.sin(this.time * 10);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = r.fox.palette.accent || '#ffe484';
+        ctx.globalAlpha = 0.58;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(pl.x, pl.y + 2, 30 * pulse, 13 * pulse, 0, 0, TAU);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Powidoki Magicznego Susu (z prawdziwą klatką poziomego skoku!)
       for (let i = 0; i < pl.afterimages.length; i++) {
         const ai = pl.afterimages[i];
+        const aiRect = useAtlas && ai.col !== undefined
+          ? { sx: ai.col * CELL, sy: ai.row * CELL, sw: CELL, sh: CELL }
+          : srcRect;
         vfx.drawSpriteEntity(ctx, img, ai.x, ai.y, sz.w, sz.h, {
+          srcRect: aiRect,
+          anchorY,
           facing: ai.facing,
-          alpha: ai.alpha * 0.55,
+          facingScale: ai.facingScale !== undefined ? ai.facingScale : ai.facing,
+          alpha: ai.alpha * 0.56,
           shadowAlpha: 0,
           glowColor: r.fox.palette.accent,
-          glowRadius: 34,
+          glowRadius: 36,
           time: this.time
         });
       }
 
-      const hopY = moving ? Math.abs(Math.sin(pl.walkPhase)) * 6.5 : Math.sin(this.time * 3.0) * 1.5;
-      const sq = moving ? 1 + Math.sin(pl.walkPhase * 2) * 0.038 : 1 + Math.sin(this.time * 3.0) * 0.02;
+      // Płynny obrót Paper-Mario (nigdy nie znika do zera w połowie obrotu)
+      let faceSc = anim ? anim.facingScale : pl.facing;
+      if (Math.abs(faceSc) < 0.16) faceSc = (faceSc < 0 ? -1 : 1) * 0.16;
+
+      // Dedykowana, subtelna fizyka 60 FPS dopasowana do aktualnego stanu animacji (nie walczy z klatkami!)
+      const st = anim ? anim.state : 'idle';
+      const spr = anim ? anim.springS : 0;
+      let hopY = 0;
+      let sx = 1 + spr;
+      let sy = 1 - spr * 0.85;
+      let tilt = 0;
+
+      if (st === 'ult') {
+        hopY = 10 + Math.sin(this.time * 6.2) * 4.5;
+        tilt = Math.sin(this.time * 4.0) * 0.04;
+      } else if (st === 'dash') {
+        hopY = 5;
+        sx *= 1.12;
+        sy *= 0.91;
+        tilt = clamp(pl.dashDirY * 0.22 * pl.facing, -0.24, 0.24);
+      } else if (st === 'dash_land') {
+        hopY = 0;
+        sx *= 1.08;
+        sy *= 0.92;
+      } else if (st === 'hurt') {
+        hopY = 2;
+        tilt = -pl.facing * 0.14;
+      } else if (st === 'celebrate') {
+        const p = anim ? clamp(anim.celebrateTimer / 0.78, 0, 1) : 0;
+        hopY = Math.abs(Math.sin(p * Math.PI * 2)) * 9;
+        tilt = Math.sin(p * Math.PI * 4) * 0.06;
+      } else if (st === 'cast') {
+        hopY = 1.5;
+        tilt = pl.facing * (anim && anim.col === 1 ? 0.06 : -0.05);
+      } else if (st === 'run') {
+        // Delikatny akcent rytmu biegu zsynchronizowany z dystansem — zero nadmiernego podskakiwania!
+        const phase = anim ? (anim.runDist / 27) * (Math.PI * 0.5) : pl.walkPhase;
+        hopY = Math.abs(Math.sin(phase)) * 2.8;
+        sx *= 1 + Math.sin(phase * 2) * 0.025;
+        sy *= 1 - Math.sin(phase * 2) * 0.022;
+        tilt = pl.facing * (0.04 + Math.sin(phase) * 0.025);
+      } else {
+        // Spokojny oddech 60 FPS na postoju
+        const breath = Math.sin(this.time * 2.8);
+        sx *= 1 - breath * 0.014;
+        sy *= 1 + breath * 0.018;
+      }
+
       const invulnBlink = pl.invulnTimer > 0 && pl.dashTimer <= 0 && !(r.ult && r.ult.active && r.fox.id === 'moon') && Math.floor(this.time * 16) % 2 === 0;
 
       vfx.drawSpriteEntity(ctx, img, pl.x, pl.y, sz.w, sz.h, {
+        srcRect,
+        anchorY,
         facing: pl.facing,
+        facingScale: faceSc,
         hopY,
-        scaleX: pl.dashTimer > 0 ? 1.15 : sq,
-        scaleY: pl.dashTimer > 0 ? 0.89 : (2 - sq),
-        tilt: moving ? pl.facing * Math.sin(pl.walkPhase) * 0.045 : 0,
+        scaleX: sx,
+        scaleY: sy,
+        tilt,
         flash: pl.hitFlash,
-        shadowRadius: 26,
+        shadowRadius: st === 'dash' ? 28 : 25,
         shadowAlpha: 0.42,
         glowColor: r.fox.palette.lightColor,
-        glowRadius: r.ult && r.ult.active ? 54 : 36,
+        glowRadius: r.ult && r.ult.active ? 58 : (st === 'cast' ? 44 : 36),
         alpha: invulnBlink ? 0.62 : (r.ult && r.ult.active && r.fox.id === 'moon' ? 0.82 : 1),
         time: this.time
       });
@@ -5965,8 +6203,14 @@
 
     _renderMoonClone(ctx, vfx, mc) {
       const r = this.run;
-      const img = this.assets[r.fox.asset];
-      const sz = fitSpriteSize(img, 74);
+      const atlasImg = this.assets[`${r.fox.asset}_anim`];
+      const useAtlas = !!(atlasImg && atlasImg.complete && atlasImg.naturalWidth >= 512);
+      const img = useAtlas ? atlasImg : this.assets[r.fox.asset];
+      const CELL = useAtlas ? (atlasImg.naturalWidth / 4) : 0;
+      // Klon używa dynamicznej klatki ładowania zaklęcia (Cast Release) dla ekstra stylu!
+      const srcRect = useAtlas ? { sx: 1 * CELL, sy: 2 * CELL, sw: CELL, sh: CELL } : null;
+      const sz = useAtlas ? { w: 94, h: 94 } : fitSpriteSize(img, 74);
+      const anchorY = useAtlas ? 0.9375 : 0.78;
       const p = clamp(mc.timer / mc.delay, 0, 1);
 
       ctx.save();
@@ -5979,6 +6223,8 @@
       ctx.restore();
 
       vfx.drawSpriteEntity(ctx, img, mc.x, mc.y, sz.w, sz.h, {
+        srcRect,
+        anchorY,
         facing: mc.facing,
         hopY: 6 + Math.sin(this.time * 14) * 3,
         scaleX: 1 + p * 0.18,

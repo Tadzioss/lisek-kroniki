@@ -788,7 +788,8 @@
     border-radius: 50%;
     background: radial-gradient(circle, var(--fox-aura, rgba(246, 207, 120, 0.28)) 0%, transparent 72%);
   }
-  .fox-portrait-box img {
+  .fox-portrait-box img,
+  .fox-portrait-box .fox-sprite-anim {
     position: relative;
     z-index: 1;
     width: 100%;
@@ -797,8 +798,17 @@
     filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.6));
     transition: transform 0.22s ease;
   }
+  .fox-portrait-box .fox-sprite-anim {
+    width: 90px;
+    height: 90px;
+    background-size: 400% 400%;
+    background-repeat: no-repeat;
+    background-position: 0% 33.333%;
+    image-rendering: auto;
+  }
   .fox-card:hover:not(.locked) .fox-portrait-box img,
-  .fox-card.selected .fox-portrait-box img {
+  .fox-card.selected .fox-portrait-box img,
+  .fox-card.selected .fox-portrait-box .fox-sprite-anim {
     transform: scale(1.06) translateY(-2px);
   }
   .fox-card.locked .fox-portrait-box img {
@@ -5084,8 +5094,38 @@
     el.dailyModal.classList.add('visible');
   }
 
+  let hubFoxCelebrateUntil = 0;
+  let hubFoxAnimTimer = null;
+
+  function startHubFoxAnimLoop() {
+    if (hubFoxAnimTimer) return;
+    let tick = 0;
+    const idleFrames = [
+      [0, 1], [0, 1], [0, 1], [1, 1], [1, 1], [1, 1],
+      [0, 1], [2, 1], [0, 1], [3, 1], [3, 1], [3, 1],
+      [0, 1], [1, 1], [0, 1], [0, 1], [2, 1], [0, 1],
+      [0, 2], [1, 2], [1, 2], [0, 1], [0, 1], [3, 1]
+    ];
+    hubFoxAnimTimer = setInterval(() => {
+      if (!el.hubOverlay || !el.hubOverlay.classList.contains('visible')) return;
+      const spriteEl = el.foxesGrid && el.foxesGrid.querySelector('.fox-sprite-anim');
+      if (!spriteEl) return;
+      let col = 0, row = 1;
+      if (performance.now() < hubFoxCelebrateUntil) {
+        col = 3; row = 3; // Radosny skok triumfu po kliknięciu Liska!
+      } else {
+        const pair = idleFrames[tick % idleFrames.length];
+        col = pair[0];
+        row = pair[1];
+        tick++;
+      }
+      spriteEl.style.backgroundPosition = (col * 33.3333).toFixed(3) + '% ' + (row * 33.3333).toFixed(3) + '%';
+    }, 210);
+  }
+
   function renderFoxes() {
     const state = Store.getState();
+    const assetPaths = Data.ASSET_PATHS || {};
     el.foxesGrid.innerHTML = Data.FOXES.map((fox) => {
       const unlocked = state.unlockedFoxes.includes(fox.id);
       const selected = unlocked && ui.selectedFoxId === fox.id;
@@ -5093,6 +5133,10 @@
       const ult = Data.getUltimate ? Data.getUltimate(fox.id) : null;
       const canBuy = state.stardust >= fox.cost;
       const aura = (fox.palette && fox.palette.aura) || 'rgba(246, 207, 120, 0.25)';
+      const animSrc = assetPaths[fox.asset + '_anim'];
+      const portraitHtml = (selected && animSrc)
+        ? '<div class="fox-sprite-anim" role="img" aria-label="' + esc(fox.name) + '" style="background-image:url(\'' + animSrc.replace(/'/g, '%27') + '\');background-position:' + (performance.now() < hubFoxCelebrateUntil ? '100% 100%' : '0% 33.333%') + ';"></div>'
+        : '<img src="' + esc(fox.imgSrc) + '" alt="' + esc(fox.name) + '">';
 
       return (
         '<div class="fox-card' + (selected ? ' selected' : '') + (!unlocked ? ' locked' : '') + '"' +
@@ -5101,7 +5145,7 @@
           (!unlocked ? '<span class="fox-lock-badge">🔒 ' + fox.cost + ' ✨</span>' : '') +
           '<div class="fox-portrait-box">' +
             '<div class="fox-portrait-glow"></div>' +
-            '<img src="' + esc(fox.imgSrc) + '" alt="' + esc(fox.name) + '">' +
+            portraitHtml +
           '</div>' +
           '<div class="fox-name">' + esc(fox.name) + '</div>' +
           '<div class="fox-title">' + esc(fox.title) + '</div>' +
@@ -5118,6 +5162,7 @@
         '</div>'
       );
     }).join('');
+    startHubFoxAnimLoop();
   }
 
   function renderShrine() {
@@ -6642,6 +6687,7 @@
       if (!Store.getState().unlockedFoxes.includes(foxId)) return;
       Audio.uiClick();
       ui.selectedFoxId = foxId;
+      hubFoxCelebrateUntil = performance.now() + 680;
       Store.updateSelection({ foxId });
       renderFoxes();
     });
@@ -7019,7 +7065,7 @@
 <script>
 (function(){
   'use strict';
-  var APP_VERSION = '1.3.0';
+  var APP_VERSION = '1.4.0';
   window.__LISEK_APP_VERSION__ = APP_VERSION;
 
   var versionBadge = document.getElementById('pwaVersionBadge');
