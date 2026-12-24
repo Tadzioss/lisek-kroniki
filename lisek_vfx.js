@@ -5863,223 +5863,879 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 5. DISTINCT BIOME ARCHITECTURES (Bridges, Rivers, Halls, Terraces, Islands)
-  // Single source of truth for BOTH rendering & collision/spawning!
+  // 5. DISTINCT ORGANIC BIOME ARCHITECTURES (v4.0.0 — Non-Repetitive Layouts!)
+  // Single source of truth for WebGL2 shaders, Canvas 2D fallback, collision & minimap!
   // ---------------------------------------------------------------------------
-  const FROST_COS = 0.88294759; // cos(28 deg)
-  const FROST_SIN = 0.46947156; // sin(28 deg)
 
-  function meadowRiverCenterY(x, band) {
-    return band * 1080 + 360 + Math.sin(x * 0.0024 + band * 1.9) * 128 + Math.cos(x * 0.0011 - band * 0.7) * 42;
+  // --- 5A. MEADOW: Organic meandering river network (6-wave isotropic warped field) ---
+  const MEADOW_SHIFT_X = 1500;
+  const MEADOW_SHIFT_Y = -1260;
+  const MEADOW_WAVES = [
+    [ 0.00142,  0.00044, 0.55, 0.36],
+    [-0.00050,  0.00148, 2.05, 0.36],
+    [ 0.00114,  0.00126, 4.25, 0.28],
+    [-0.00128,  0.00106, 1.30, 0.25],
+    [ 0.00195, -0.00086, 5.10, 0.14],
+    [-0.00080, -0.00198, 3.05, 0.13]
+  ];
+  const MEADOW_BCELL = 640;
+  const MEADOW_BRIDGE_MIN_SEP = 420;
+  const MEADOW_RIVER_HALF = 62;
+
+  function meadowFieldGrad(x, y, out) {
+    const px = x + MEADOW_SHIFT_X;
+    const py = y + MEADOW_SHIFT_Y;
+    const sy = Math.sin(py * 0.00122 + 0.6);
+    const cy = Math.cos(py * 0.00122 + 0.6) * (0.00122 * 165.0);
+    const cx = Math.cos(px * 0.00114 - 0.5);
+    const sx = -Math.sin(px * 0.00114 - 0.5) * (0.00114 * 165.0);
+    const wx = px + sy * 165.0;
+    const wy = py + cx * 165.0;
+    let val = 0.12;
+    let gwx = 0;
+    let gwy = 0;
+    for (let i = 0; i < 6; i++) {
+      const w = MEADOW_WAVES[i];
+      const arg = wx * w[0] + wy * w[1] + w[2];
+      val += Math.sin(arg) * w[3];
+      const ca = Math.cos(arg) * w[3];
+      gwx += ca * w[0];
+      gwy += ca * w[1];
+    }
+    const gx = gwx + gwy * sx;
+    const gy = gwx * cy + gwy;
+    const g = Math.hypot(gx, gy);
+    let sd = val / (g > 0.00085 ? g : 0.00085);
+    if (g < 0.00072) {
+      sd += (0.00072 - g) * 145000.0 * (val >= 0 ? 1 : -1);
+    }
+    out.val = val;
+    out.gx = gx;
+    out.gy = gy;
+    out.g = g;
+    out.sd = sd;
+    return out;
   }
 
-  function meadowRiverSlope(x, band) {
-    return 128 * 0.0024 * Math.cos(x * 0.0024 + band * 1.9) - 42 * 0.0011 * Math.sin(x * 0.0011 - band * 0.7);
+  // --- 5B. FROST: Organic curving glacial rifts (5-wave isotropic warped field) ---
+  const FROST_SHIFT_X = -1380;
+  const FROST_SHIFT_Y = -1500;
+  const FROST_WAVES = [
+    [ 0.00152,  0.00062, 1.10, 0.36],
+    [-0.00068,  0.00158, 3.25, 0.34],
+    [ 0.00134, -0.00116, 0.35, 0.28],
+    [-0.00122, -0.00136, 4.70, 0.24],
+    [ 0.00208,  0.00092, 2.15, 0.14]
+  ];
+  const FROST_BCELL = 620;
+  const FROST_BRIDGE_MIN_SEP = 400;
+  const FROST_CREV_HALF = 62;
+
+  function frostFieldGrad(x, y, out) {
+    const px = x + FROST_SHIFT_X;
+    const py = y + FROST_SHIFT_Y;
+    const sy = Math.sin(py * 0.00138 - 0.4);
+    const cy = Math.cos(py * 0.00138 - 0.4) * (0.00138 * 115.0);
+    const cx = Math.cos(px * 0.00132 + 0.8);
+    const sx = -Math.sin(px * 0.00132 + 0.8) * (0.00132 * 115.0);
+    const wx = px + sy * 115.0;
+    const wy = py + cx * 115.0;
+    let val = 0.14;
+    let gwx = 0;
+    let gwy = 0;
+    for (let i = 0; i < 5; i++) {
+      const w = FROST_WAVES[i];
+      const arg = wx * w[0] + wy * w[1] + w[2];
+      val += Math.sin(arg) * w[3];
+      const ca = Math.cos(arg) * w[3];
+      gwx += ca * w[0];
+      gwy += ca * w[1];
+    }
+    const gx = gwx + gwy * sx;
+    const gy = gwx * cy + gwy;
+    const g = Math.hypot(gx, gy);
+    let sd = val / (g > 0.00085 ? g : 0.00085);
+    if (g < 0.00072) {
+      sd += (0.00072 - g) * 145000.0 * (val >= 0 ? 1 : -1);
+    }
+    out.val = val;
+    out.gx = gx;
+    out.gy = gy;
+    out.g = g;
+    out.sd = sd;
+    return out;
   }
 
-  function frostCrevasseCenterV(u, band) {
-    return band * 760 + 380 + Math.sin(u * 0.0026 + band * 2.1) * 46;
+  const _fgTmp = { val: 0, gx: 0, gy: 0, g: 0, sd: 0 };
+
+  function makeContourBridgeFinder(fieldFn, bcell, minSep) {
+    const rawCache = new Map();
+    const activeCache = new Map();
+    const bankCache = new Map();
+
+    function getRawBridge(cx, cy) {
+      const key = `${cx},${cy}`;
+      if (rawCache.has(key)) return rawCache.get(key);
+      if (rawCache.size > 420) rawCache.clear();
+      const x0 = cx * bcell;
+      const y0 = cy * bcell;
+      let minV = 1e9;
+      let maxV = -1e9;
+      const pts = [
+        [x0, y0], [x0 + bcell, y0], [x0, y0 + bcell], [x0 + bcell, y0 + bcell],
+        [x0 + bcell * 0.5, y0 + bcell * 0.5]
+      ];
+      for (let i = 0; i < 5; i++) {
+        fieldFn(pts[i][0], pts[i][1], _fgTmp);
+        if (_fgTmp.val < minV) minV = _fgTmp.val;
+        if (_fgTmp.val > maxV) maxV = _fgTmp.val;
+      }
+      if (minV > 0.04 || maxV < -0.04) {
+        rawCache.set(key, null);
+        return null;
+      }
+      let bx = x0 + (0.28 + 0.44 * hash2(cx * 31 + 7, cy * 47 - 11)) * bcell;
+      let by = y0 + (0.28 + 0.44 * hash2(cx * 53 - 13, cy * 29 + 5)) * bcell;
+      for (let it = 0; it < 6; it++) {
+        fieldFn(bx, by, _fgTmp);
+        const g2 = _fgTmp.gx * _fgTmp.gx + _fgTmp.gy * _fgTmp.gy;
+        if (g2 < 1e-9) { rawCache.set(key, null); return null; }
+        let step = _fgTmp.val / g2;
+        const slen = Math.abs(step) * Math.sqrt(g2);
+        if (slen > 240) step *= 240 / slen;
+        bx -= step * _fgTmp.gx;
+        by -= step * _fgTmp.gy;
+      }
+      if (bx < x0 - 20 || bx > x0 + bcell + 20 || by < y0 - 20 || by > y0 + bcell + 20) {
+        rawCache.set(key, null);
+        return null;
+      }
+      fieldFn(bx, by, _fgTmp);
+      if (Math.abs(_fgTmp.val) / (_fgTmp.g > 0.00085 ? _fgTmp.g : 0.00085) > 8.0 || _fgTmp.g < 0.00072) {
+        rawCache.set(key, null);
+        return null;
+      }
+      const ang = Math.atan2(_fgTmp.gy, _fgTmp.gx) - Math.PI * 0.5;
+      const res = {
+        x: bx, y: by, ang,
+        cos: Math.cos(ang), sin: Math.sin(ang),
+        prio: hash2(cx * 71 + 3, cy * 89 + 17)
+      };
+      rawCache.set(key, res);
+      return res;
+    }
+
+    function getActiveBridge(cx, cy) {
+      const key = `${cx},${cy}`;
+      if (activeCache.has(key)) return activeCache.get(key);
+      if (activeCache.size > 420) activeCache.clear();
+      const b = getRawBridge(cx, cy);
+      if (!b) { activeCache.set(key, null); return null; }
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          const nb = getRawBridge(cx + dx, cy + dy);
+          if (nb && Math.hypot(b.x - nb.x, b.y - nb.y) < minSep && nb.prio > b.prio) {
+            activeCache.set(key, null);
+            return null;
+          }
+        }
+      }
+      activeCache.set(key, b);
+      return b;
+    }
+
+    function getBridgesInRect(left, top, right, bottom, out) {
+      const arr = out || [];
+      const minCx = Math.floor((left - 160) / bcell);
+      const maxCx = Math.floor((right + 160) / bcell);
+      const minCy = Math.floor((top - 160) / bcell);
+      const maxCy = Math.floor((bottom + 160) / bcell);
+      for (let cy = minCy; cy <= maxCy; cy++) {
+        for (let cx = minCx; cx <= maxCx; cx++) {
+          const b = getActiveBridge(cx, cy);
+          if (b) arr.push(b);
+        }
+      }
+      return arr;
+    }
+
+    // Riverbank / crevasse-edge boulder clusters projected onto sd = ±bankDist, avoiding bridges
+    function getBanksInCell(cx, cy, bankDist) {
+      const key = `${cx},${cy}`;
+      if (bankCache.has(key)) return bankCache.get(key);
+      if (bankCache.size > 480) bankCache.clear();
+      const B = 320;
+      const x0 = cx * B;
+      const y0 = cy * B;
+      const list = [];
+      for (let s = 0; s < 2; s++) {
+        let px = x0 + (0.18 + 0.64 * hash2(cx * 37 + s * 19 + 3, cy * 53 - s * 11)) * B;
+        let py = y0 + (0.18 + 0.64 * hash2(cx * 61 - s * 13, cy * 29 + s * 23 + 7)) * B;
+        fieldFn(px, py, _fgTmp);
+        if (Math.abs(_fgTmp.sd) > 210) continue;
+        const side = ((cx + cy + s) & 1) === 0 ? 1 : -1;
+        const targetSd = side * (bankDist + (hash2(cx * 17 + s, cy * 43 - s) - 0.5) * 10);
+        for (let it = 0; it < 4; it++) {
+          fieldFn(px, py, _fgTmp);
+          if (_fgTmp.g < 0.00072) break;
+          const err = _fgTmp.sd - targetSd;
+          const step = clamp(err, -160, 160);
+          px -= step * (_fgTmp.gx / _fgTmp.g);
+          py -= step * (_fgTmp.gy / _fgTmp.g);
+        }
+        fieldFn(px, py, _fgTmp);
+        if (Math.abs(_fgTmp.sd - targetSd) > 12 || _fgTmp.g < 0.00072) continue;
+        if (px < x0 - 10 || px > x0 + B + 10 || py < y0 - 10 || py > y0 + B + 10) continue;
+        // Skip if too close to any bridge abutment
+        const bcx = Math.floor(px / bcell);
+        const bcy = Math.floor(py / bcell);
+        let nearBridge = false;
+        for (let by = bcy - 1; by <= bcy + 1 && !nearBridge; by++) {
+          for (let bx = bcx - 1; bx <= bcx + 1; bx++) {
+            const br = getActiveBridge(bx, by);
+            if (br && Math.hypot(px - br.x, py - br.y) < 158) {
+              nearBridge = true;
+              break;
+            }
+          }
+        }
+        if (nearBridge) continue;
+        const h1 = hash2(cx * 73 + s * 29, cy * 41 - s * 17);
+        list.push({ x: px, y: py, sc: 0.44 + h1 * 0.16, flipX: h1 > 0.5 });
+      }
+      bankCache.set(key, list);
+      return list;
+    }
+
+    function getBanksInRect(left, top, right, bottom, bankDist, out) {
+      const arr = out || [];
+      const B = 320;
+      const minCx = Math.floor((left - 100) / B);
+      const maxCx = Math.floor((right + 100) / B);
+      const minCy = Math.floor((top - 100) / B);
+      const maxCy = Math.floor((bottom + 100) / B);
+      for (let cy = minCy; cy <= maxCy; cy++) {
+        for (let cx = minCx; cx <= maxCx; cx++) {
+          const list = getBanksInCell(cx, cy, bankDist);
+          for (let i = 0; i < list.length; i++) arr.push(list[i]);
+        }
+      }
+      return arr;
+    }
+
+    return { getActiveBridge, getBridgesInRect, getBanksInRect, bcell };
   }
 
-  function frostCrevasseSlope(u, band) {
-    return 46 * 0.0026 * Math.cos(u * 0.0026 + band * 2.1);
+  const MEADOW_CONT = makeContourBridgeFinder(meadowFieldGrad, MEADOW_BCELL, MEADOW_BRIDGE_MIN_SEP);
+  const FROST_CONT = makeContourBridgeFinder(frostFieldGrad, FROST_BCELL, FROST_BRIDGE_MIN_SEP);
+
+  // --- 5C. AUTUMN: Asymmetric Connected Forest Ruins (merged halls, crumbled wings, glades) ---
+  const AUTUMN_CELL = 860;
+  const AUTUMN_HALF = 430;
+  const AUTUMN_WALL_T = 46;
+  const AUTUMN_GATE_HALF = 104;
+
+  function getAutumnEdgeType(cx, cy, horiz) {
+    // Guaranteed spanning tree: every cell guarantees either South (horiz=true) or East (horiz=false) is passable
+    const treeHoriz = hash2(cx * 37 + 11, cy * 53 - 7) < 0.5;
+    const forcedPassable = (horiz === treeHoriz);
+    // Iconic asymmetric spawn sanctuary around (0, 0)
+    if (cx === 0 && cy === 0 && horiz) return 'gate';
+    if (cx === 0 && cy === 0 && !horiz) return 'crumbled_a';
+    if (cx === -1 && cy === 0 && !horiz) return 'open';
+    if (cx === 0 && cy === -1 && horiz) return 'crumbled_b';
+    const h = hash2(cx * (horiz ? 97 : 61) + 19, cy * (horiz ? 43 : 83) - 23);
+    if (forcedPassable) {
+      if (h < 0.44) return 'open';
+      if (h < 0.74) return 'gate';
+      return h < 0.87 ? 'crumbled_a' : 'crumbled_b';
+    }
+    if (h < 0.34) return 'open';
+    if (h < 0.58) return 'gate';
+    if (h < 0.72) return 'crumbled_a';
+    if (h < 0.84) return 'crumbled_b';
+    return 'solid';
   }
 
+  function getAutumnCellInfo(cx, cy) {
+    const ox = cx * AUTUMN_CELL;
+    const oy = cy * AUTUMN_CELL;
+    const hasPlaza = (cx === 0 && cy === 0) || hash2(cx * 41 + 7, cy * 67 - 3) < 0.34;
+    const hasCloister = !hasPlaza && hash2(cx * 29 - 11, cy * 53 + 17) < 0.24;
+    return { ox, oy, hasPlaza, hasCloister };
+  }
+
+  function getAutumnEdgeSegments(edgeType) {
+    if (edgeType === 'open') return [];
+    if (edgeType === 'solid') return [[-AUTUMN_HALF, AUTUMN_HALF]];
+    if (edgeType === 'gate') return [[-AUTUMN_HALF, -AUTUMN_GATE_HALF], [AUTUMN_GATE_HALF, AUTUMN_HALF]];
+    if (edgeType === 'crumbled_a') return [[-AUTUMN_HALF, -44]];
+    if (edgeType === 'crumbled_b') return [[44, AUTUMN_HALF]];
+    return [];
+  }
+
+  // --- 5D. CRYSTAL: Varied Caverns, Twin-Hall Merges & Selective Angled Bridges ---
+  const CRYSTAL_CELL = 840;
+  const CRYSTAL_CELL_CACHE = new Map();
+
+  function getCrystalCell(cx, cy) {
+    const key = `${cx},${cy}`;
+    let c = CRYSTAL_CELL_CACHE.get(key);
+    if (c) return c;
+    if (CRYSTAL_CELL_CACHE.size > 420) CRYSTAL_CELL_CACHE.clear();
+    if (cx === 0 && cy === 0) {
+      c = { cx, cy, ox: 0, oy: 0, hall: 320, oct: 525 };
+    } else {
+      const jx = (hash2(cx * 23 + 5, cy * 41 - 9) - 0.5) * 84;
+      const jy = (hash2(cx * 59 - 3, cy * 19 + 13) - 0.5) * 84;
+      const hall = 278 + hash2(cx * 71 + 1, cy * 37 + 11) * 64;
+      const oct = hall * (1.58 + hash2(cx * 13 - 7, cy * 83 + 5) * 0.20);
+      c = { cx, cy, ox: cx * CRYSTAL_CELL + jx, oy: cy * CRYSTAL_CELL + jy, hall, oct };
+    }
+    CRYSTAL_CELL_CACHE.set(key, c);
+    return c;
+  }
+
+  function getCrystalEdge(cx, cy, horiz) {
+    const treeH = hash2(cx * 31 + 7, cy * 67 - 11) < 0.5;
+    if (cx === 0 && cy === 0 && horiz) return 'bridge';
+    if (cx === 0 && cy === 0 && !horiz) return 'bridge';
+    if (cx === -1 && cy === 0 && !horiz) return 'merge';
+    if (cx === 0 && cy === -1 && horiz) return 'bridge';
+    const h = hash2(cx * (horiz ? 89 : 53) + 17, cy * (horiz ? 37 : 79) - 13);
+    if (horiz === treeH) return h < 0.30 ? 'merge' : 'bridge';
+    if (h < 0.24) return 'merge';
+    if (h < 0.68) return 'bridge';
+    return 'none';
+  }
+
+  // --- 5E. SKY CITADEL: Varied Floating Island Archipelago & Selective Golden Bridges ---
+  const SKY_CELL = 880;
+  const SKY_CELL_CACHE = new Map();
+
+  function getSkyCell(cx, cy) {
+    const key = `${cx},${cy}`;
+    let c = SKY_CELL_CACHE.get(key);
+    if (c) return c;
+    if (SKY_CELL_CACHE.size > 420) SKY_CELL_CACHE.clear();
+    if (cx === 0 && cy === 0) {
+      c = { cx, cy, ox: 0, oy: 0, rad: 336 };
+    } else {
+      const jx = (hash2(cx * 29 + 11, cy * 43 - 5) - 0.5) * 90;
+      const jy = (hash2(cx * 61 - 7, cy * 17 + 19) - 0.5) * 90;
+      const rad = 252 + hash2(cx * 83 + 3, cy * 31 + 13) * 108;
+      c = { cx, cy, ox: cx * SKY_CELL + jx, oy: cy * SKY_CELL + jy, rad };
+    }
+    SKY_CELL_CACHE.set(key, c);
+    return c;
+  }
+
+  function getSkyEdge(cx, cy, horiz) {
+    const treeH = hash2(cx * 41 + 3, cy * 59 - 7) < 0.5;
+    if (cx === 0 && cy === 0) return 'bridge';
+    if (cx === -1 && cy === 0 && !horiz) return 'bridge';
+    if (cx === 0 && cy === -1 && horiz) return 'none';
+    if (horiz === treeH) return 'bridge';
+    const h = hash2(cx * (horiz ? 73 : 47) + 11, cy * (horiz ? 29 : 89) - 5);
+    return h < 0.58 ? 'bridge' : 'none';
+  }
+
+  // Oriented segment-box containment + push helper for angled Crystal/Sky bridges & merges
+  function evalSegmentCorridor(x, y, x1, y1, x2, y2, halfW) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len;
+    const uy = dy / len;
+    const rx = x - x1;
+    const ry = y - y1;
+    const along = rx * ux + ry * uy;
+    const perp = -rx * uy + ry * ux;
+    const clampedAlong = clamp(along, 0, len);
+    const clampedPerp = clamp(perp, -halfW, halfW);
+    const inside = along >= 0 && along <= len && Math.abs(perp) <= halfW;
+    const px = (clampedAlong - along) * ux - (clampedPerp - perp) * uy;
+    const py = (clampedAlong - along) * uy + (clampedPerp - perp) * ux;
+    const d = Math.hypot(px, py);
+    return { inside, px, py, d, along, perp, len };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Single Source of Truth: evalBiomeArchitecture(x, y, biomeStyle)
+  // ---------------------------------------------------------------------------
   function evalBiomeArchitecture(x, y, biomeStyle) {
     const biome = normalizeBiome(biomeStyle);
 
-    if (biome === 'meadow') {
-      const band = Math.round((y - 360) / 1080);
-      const bx = Math.round(x / 540) * 540;
-      const by = meadowRiverCenterY(bx, band);
-      const bAng = Math.atan2(meadowRiverSlope(bx, band), 1);
-      const bc = Math.cos(bAng);
-      const bs = Math.sin(bAng);
-      const relX = x - bx;
-      const relY = y - by;
-      const along = relX * bc + relY * bs;
-      const across = -relX * bs + relY * bc;
-      if (Math.abs(along) <= 72 && Math.abs(across) <= 118) {
+    if (biome === 'meadow' || biome === 'frost') {
+      const isMeadow = biome === 'meadow';
+      const fieldFn = isMeadow ? meadowFieldGrad : frostFieldGrad;
+      const cont = isMeadow ? MEADOW_CONT : FROST_CONT;
+      const halfW = isMeadow ? MEADOW_RIVER_HALF : FROST_CREV_HALF;
+      const bcx = Math.floor(x / cont.bcell);
+      const bcy = Math.floor(y / cont.bcell);
+
+      let nearestBridge = null;
+      let nearestAlong = 0;
+      let nearestAcross = 0;
+      let nearestD2 = 1e12;
+
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const br = cont.getActiveBridge(bcx + dx, bcy + dy);
+          if (!br) continue;
+          const rx = x - br.x;
+          const ry = y - br.y;
+          const d2 = rx * rx + ry * ry;
+          if (d2 < nearestD2) {
+            nearestD2 = d2;
+            nearestBridge = br;
+            nearestAlong = rx * br.cos + ry * br.sin;
+            nearestAcross = -rx * br.sin + ry * br.cos;
+          }
+        }
+      }
+
+      if (nearestBridge && Math.abs(nearestAlong) <= 74 && Math.abs(nearestAcross) <= 122) {
         return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, pushX: 0, pushY: 0 };
       }
-      const ry = meadowRiverCenterY(x, band);
-      const dy = y - ry;
-      const absDy = Math.abs(dy);
-      const riverHalf = 66;
-      if (absDy < riverHalf) {
-        const sign = dy >= 0 ? 1 : -1;
-        const pushOutY = sign * (riverHalf - absDy + 2);
-        const pushAlong = (along >= 0 ? -1 : 1) * (Math.abs(along) - 70);
-        if (Math.abs(pushAlong) < Math.abs(pushOutY) && Math.abs(along) < 124 && Math.abs(across) <= 118) {
-          return { kind: 'water', walkable: false, isGap: true, isWater: true, isBridge: false, isRoad: false, pushX: pushAlong * bc, pushY: pushAlong * bs };
+
+      fieldFn(x, y, _fgTmp);
+      const absSd = Math.abs(_fgTmp.sd);
+      if (absSd < halfW) {
+        const sign = _fgTmp.sd >= 0 ? 1 : -1;
+        const invG = _fgTmp.g > 1e-6 ? (1 / _fgTmp.g) : 0;
+        const nx = sign * _fgTmp.gx * invG;
+        const ny = sign * _fgTmp.gy * invG;
+        const pushMag = halfW - absSd + 2.5;
+        let px = nx * pushMag;
+        let py = ny * pushMag;
+
+        if (nearestBridge && Math.abs(nearestAlong) < 126 && Math.abs(nearestAcross) <= 122) {
+          const pushAlong = (nearestAlong >= 0 ? -1 : 1) * (Math.abs(nearestAlong) - 72);
+          if (Math.abs(pushAlong) < pushMag) {
+            px = pushAlong * nearestBridge.cos;
+            py = pushAlong * nearestBridge.sin;
+          }
         }
-        return { kind: 'water', walkable: false, isGap: true, isWater: true, isBridge: false, isRoad: false, pushX: 0, pushY: pushOutY };
+        return {
+          kind: isMeadow ? 'water' : 'chasm',
+          walkable: false, isGap: true, isWater: isMeadow, isBridge: false, isRoad: false,
+          pushX: px, pushY: py
+        };
       }
-      if (Math.abs(along) < 76 && Math.abs(across) < 205) {
+
+      if (nearestBridge && Math.abs(nearestAlong) < 82 && Math.abs(nearestAcross) < 210) {
         return { kind: 'road', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: true, pushX: 0, pushY: 0 };
       }
       return { kind: 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: 0, pushY: 0 };
     }
 
     if (biome === 'autumn') {
-      const CELL = 860;
-      const HALF = 430;
-      const WALL_IN = 382;
-      const GATE_HALF = 104;
-      const lx = mod(x + HALF, CELL) - HALF;
-      const ly = mod(y + HALF, CELL) - HALF;
-      const alx = Math.abs(lx);
-      const aly = Math.abs(ly);
-      const inWallBandX = alx > WALL_IN;
-      const inWallBandY = aly > WALL_IN;
-      const inGateX = alx <= GATE_HALF;
-      const inGateY = aly <= GATE_HALF;
-      if ((inWallBandX && !inGateY) || (inWallBandY && !inGateX)) {
-        let bestX = 0;
-        let bestY = 0;
-        let bestDist = 1e9;
-        if (inWallBandX && !inWallBandY) {
-          const toRoom = (lx >= 0 ? -1 : 1) * (alx - WALL_IN + 2);
-          bestX = toRoom; bestY = 0; bestDist = Math.abs(toRoom);
-          if (aly < GATE_HALF + 70) {
-            const toGateY = (ly >= 0 ? -1 : 1) * (aly - GATE_HALF + 2);
-            if (Math.abs(toGateY) < bestDist) { bestX = 0; bestY = toGateY; bestDist = Math.abs(toGateY); }
+      const cx = Math.floor((x + AUTUMN_HALF) / AUTUMN_CELL);
+      const cy = Math.floor((y + AUTUMN_HALF) / AUTUMN_CELL);
+      const ox = cx * AUTUMN_CELL;
+      const oy = cy * AUTUMN_CELL;
+
+      let hitWall = false;
+      let bestPushX = 0;
+      let bestPushY = 0;
+      let bestDist = 1e9;
+
+      const testBox = (xMin, xMax, yMin, yMax) => {
+        if (x > xMin && x < xMax && y > yMin && y < yMax) {
+          hitWall = true;
+          const dL = x - xMin;
+          const dR = xMax - x;
+          const dT = y - yMin;
+          const dB = yMax - y;
+          const m = Math.min(dL, dR, dT, dB);
+          if (m < bestDist) {
+            bestDist = m;
+            if (m === dL) { bestPushX = -(dL + 2); bestPushY = 0; }
+            else if (m === dR) { bestPushX = dR + 2; bestPushY = 0; }
+            else if (m === dT) { bestPushX = 0; bestPushY = -(dT + 2); }
+            else { bestPushX = 0; bestPushY = dB + 2; }
           }
-        } else if (inWallBandY && !inWallBandX) {
-          const toRoom = (ly >= 0 ? -1 : 1) * (aly - WALL_IN + 2);
-          bestX = 0; bestY = toRoom; bestDist = Math.abs(toRoom);
-          if (alx < GATE_HALF + 70) {
-            const toGateX = (lx >= 0 ? -1 : 1) * (alx - GATE_HALF + 2);
-            if (Math.abs(toGateX) < bestDist) { bestX = toGateX; bestY = 0; bestDist = Math.abs(toGateX); }
-          }
-        } else {
-          bestX = (lx >= 0 ? -1 : 1) * (alx - WALL_IN + 2);
-          bestY = (ly >= 0 ? -1 : 1) * (aly - WALL_IN + 2);
         }
-        return { kind: 'wall', walkable: false, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: bestX, pushY: bestY };
+      };
+
+      // Check the 4 boundary walls around cell (cx, cy) — only where walls actually exist!
+      const hBottom = getAutumnEdgeSegments(getAutumnEdgeType(cx, cy, true));
+      for (let i = 0; i < hBottom.length; i++) {
+        testBox(ox + hBottom[i][0], ox + hBottom[i][1], oy + AUTUMN_HALF - AUTUMN_WALL_T, oy + AUTUMN_HALF + AUTUMN_WALL_T);
       }
-      if (alx <= 72 || aly <= 72 || Math.hypot(lx, ly) <= 135) {
+      const hTop = getAutumnEdgeSegments(getAutumnEdgeType(cx, cy - 1, true));
+      for (let i = 0; i < hTop.length; i++) {
+        testBox(ox + hTop[i][0], ox + hTop[i][1], oy - AUTUMN_HALF - AUTUMN_WALL_T, oy - AUTUMN_HALF + AUTUMN_WALL_T);
+      }
+      const vRight = getAutumnEdgeSegments(getAutumnEdgeType(cx, cy, false));
+      for (let i = 0; i < vRight.length; i++) {
+        testBox(ox + AUTUMN_HALF - AUTUMN_WALL_T, ox + AUTUMN_HALF + AUTUMN_WALL_T, oy + vRight[i][0], oy + vRight[i][1]);
+      }
+      const vLeft = getAutumnEdgeSegments(getAutumnEdgeType(cx - 1, cy, false));
+      for (let i = 0; i < vLeft.length; i++) {
+        testBox(ox - AUTUMN_HALF - AUTUMN_WALL_T, ox - AUTUMN_HALF + AUTUMN_WALL_T, oy + vLeft[i][0], oy + vLeft[i][1]);
+      }
+
+      if (hitWall) {
+        return { kind: 'wall', walkable: false, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: bestPushX, pushY: bestPushY };
+      }
+
+      // Clearance for plaza / stepping-stone pathways leading through actual gates/crumbled openings
+      const info = getAutumnCellInfo(cx, cy);
+      const lx = x - ox;
+      const ly = y - oy;
+      if (info.hasPlaza && Math.hypot(lx, ly) <= 142) {
+        return { kind: 'road', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: true, pushX: 0, pushY: 0 };
+      }
+      if (
+        (Math.abs(lx) <= 72 && ly >= 0 && getAutumnEdgeType(cx, cy, true) !== 'solid') ||
+        (Math.abs(lx) <= 72 && ly <= 0 && getAutumnEdgeType(cx, cy - 1, true) !== 'solid') ||
+        (Math.abs(ly) <= 72 && lx >= 0 && getAutumnEdgeType(cx, cy, false) !== 'solid') ||
+        (Math.abs(ly) <= 72 && lx <= 0 && getAutumnEdgeType(cx - 1, cy, false) !== 'solid')
+      ) {
         return { kind: 'road', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: true, pushX: 0, pushY: 0 };
       }
       return { kind: 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: 0, pushY: 0 };
     }
 
     if (biome === 'crystal') {
-      const CELL = 840;
-      const HALF = 420;
-      const HALL = 315;
-      const OCT = 520;
-      const CORRIDOR_HALF = 92;
-      const lx = mod(x + HALF, CELL) - HALF;
-      const ly = mod(y + HALF, CELL) - HALF;
-      const alx = Math.abs(lx);
-      const aly = Math.abs(ly);
-      const inHall = alx <= HALL && aly <= HALL && (alx + aly) <= OCT;
-      if (inHall) {
-        if ((alx <= 82 && aly >= HALL - 75) || (aly <= 82 && alx >= HALL - 75)) {
-          return { kind: 'road', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: true, pushX: 0, pushY: 0 };
+      const bcx = Math.round(x / CRYSTAL_CELL);
+      const bcy = Math.round(y / CRYSTAL_CELL);
+      let bestDist = 1e9;
+      let bestPx = 0;
+      let bestPy = 0;
+      let onBridge = false;
+      let onRoad = false;
+
+      // 1. Check nearby varied octagonal cavern chambers
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const c = getCrystalCell(bcx + dx, bcy + dy);
+          const lx = x - c.ox;
+          const ly = y - c.oy;
+          const alx = Math.abs(lx);
+          const aly = Math.abs(ly);
+          if (alx <= c.hall && aly <= c.hall && (alx + aly) <= c.oct) {
+            if (Math.max(alx, aly) >= c.hall - 80 && Math.min(alx, aly) <= 88) onRoad = true;
+            return { kind: onRoad ? 'road' : 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: onRoad, pushX: 0, pushY: 0 };
+          }
+          const penX = Math.max(0, alx - c.hall);
+          const penY = Math.max(0, aly - c.hall);
+          const penDiag = Math.max(0, (alx + aly) - c.oct) * 0.55;
+          const hx = (lx >= 0 ? -1 : 1) * (penX + penDiag + 2);
+          const hy = (ly >= 0 ? -1 : 1) * (penY + penDiag + 2);
+          const d = Math.hypot(hx, hy);
+          if (d < bestDist) { bestDist = d; bestPx = hx; bestPy = hy; }
         }
-        return { kind: 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: 0, pushY: 0 };
       }
-      if (alx <= CORRIDOR_HALF || aly <= CORRIDOR_HALF) {
+
+      // 2. Check connecting merged halls & selective crystal bridges
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const ccx = bcx + dx;
+          const ccy = bcy + dy;
+          const c1 = getCrystalCell(ccx, ccy);
+          for (let h = 0; h < 2; h++) {
+            const horiz = h === 0;
+            const et = getCrystalEdge(ccx, ccy, horiz);
+            if (et === 'none') continue;
+            const c2 = horiz ? getCrystalCell(ccx, ccy + 1) : getCrystalCell(ccx + 1, ccy);
+            const res = evalSegmentCorridor(x, y, c1.ox, c1.oy, c2.ox, c2.oy, et === 'merge' ? 118 : 88);
+            if (res.inside) {
+              if (et === 'merge') {
+                return { kind: 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: 0, pushY: 0 };
+              }
+              onBridge = true;
+            } else if (res.d < bestDist) {
+              bestDist = res.d;
+              bestPx = res.px + (res.px > 0 ? 2 : res.px < 0 ? -2 : 0);
+              bestPy = res.py + (res.py > 0 ? 2 : res.py < 0 ? -2 : 0);
+            }
+          }
+        }
+      }
+      if (onBridge) {
         return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, pushX: 0, pushY: 0 };
       }
-      const toCorrX = (lx >= 0 ? -1 : 1) * (alx - CORRIDOR_HALF + 2);
-      const toCorrY = (ly >= 0 ? -1 : 1) * (aly - CORRIDOR_HALF + 2);
-      let px = 0, py = 0;
-      const penX = Math.max(0, alx - HALL);
-      const penY = Math.max(0, aly - HALL);
-      const penDiag = Math.max(0, (alx + aly) - OCT) * 0.55;
-      const hallPushX = (lx >= 0 ? -1 : 1) * (penX + penDiag + 2);
-      const hallPushY = (ly >= 0 ? -1 : 1) * (penY + penDiag + 2);
-      const dHall = Math.hypot(hallPushX, hallPushY);
-      const dCx = Math.abs(toCorrX);
-      const dCy = Math.abs(toCorrY);
-      if (dHall <= dCx && dHall <= dCy) {
-        px = hallPushX; py = hallPushY;
-      } else if (dCx <= dCy) {
-        px = toCorrX; py = 0;
-      } else {
-        px = 0; py = toCorrY;
-      }
-      return { kind: 'chasm', walkable: false, isGap: true, isWater: false, isBridge: false, isRoad: false, pushX: px, pushY: py };
+      return { kind: 'chasm', walkable: false, isGap: true, isWater: false, isBridge: false, isRoad: false, pushX: bestPx, pushY: bestPy };
     }
 
-    if (biome === 'frost') {
-      const u = x * FROST_COS + y * FROST_SIN;
-      const v = -x * FROST_SIN + y * FROST_COS;
-      const band = Math.round((v - 380) / 760);
-      const bu = Math.round(u / 480) * 480;
-      const bv = frostCrevasseCenterV(bu, band);
-      const bAng = Math.atan2(frostCrevasseSlope(bu, band), 1);
-      const bc = Math.cos(bAng);
-      const bs = Math.sin(bAng);
-      const ru = u - bu;
-      const rv = v - bv;
-      const along = ru * bc + rv * bs;
-      const across = -ru * bs + rv * bc;
-      if (Math.abs(along) <= 74 && Math.abs(across) <= 116) {
-        return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, pushX: 0, pushY: 0 };
-      }
-      const cv = frostCrevasseCenterV(u, band);
-      const dv = v - cv;
-      const absDv = Math.abs(dv);
-      const crevHalf = 68;
-      if (absDv < crevHalf) {
-        const pushV = (dv >= 0 ? 1 : -1) * (crevHalf - absDv + 2);
-        const pushAlong = (along >= 0 ? -1 : 1) * (Math.abs(along) - 72);
-        if (Math.abs(pushAlong) < Math.abs(pushV) && Math.abs(along) < 124 && Math.abs(across) <= 116) {
-          const duPush = pushAlong * bc;
-          const dvPush = pushAlong * bs;
-          return {
-            kind: 'chasm', walkable: false, isGap: true, isWater: false, isBridge: false, isRoad: false,
-            pushX: duPush * FROST_COS - dvPush * FROST_SIN,
-            pushY: duPush * FROST_SIN + dvPush * FROST_COS
-          };
+    // biome === 'sky': Varied floating marble island archipelago & selective golden bridges
+    const scx = Math.round(x / SKY_CELL);
+    const scy = Math.round(y / SKY_CELL);
+    let bestDist = 1e9;
+    let bestPx = 0;
+    let bestPy = 0;
+
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const c = getSkyCell(scx + dx, scy + dy);
+        const lx = x - c.ox;
+        const ly = y - c.oy;
+        const dist = Math.hypot(lx, ly);
+        if (dist <= c.rad) {
+          const nearRim = dist >= c.rad - 75;
+          return { kind: nearRim ? 'road' : 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: nearRim, pushX: 0, pushY: 0 };
         }
-        const px = -pushV * FROST_SIN;
-        const py = pushV * FROST_COS;
-        return { kind: 'chasm', walkable: false, isGap: true, isWater: false, isBridge: false, isRoad: false, pushX: px, pushY: py };
+        const pushR = dist - c.rad + 2;
+        if (pushR < bestDist) {
+          bestDist = pushR;
+          bestPx = (-lx / (dist || 1)) * pushR;
+          bestPy = (-ly / (dist || 1)) * pushR;
+        }
       }
-      if (Math.abs(along) < 76 && Math.abs(across) < 200) {
-        return { kind: 'road', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: true, pushX: 0, pushY: 0 };
-      }
-      return { kind: 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: 0, pushY: 0 };
     }
 
-    // biome === 'sky': Floating circular marble islands + 4 radiant golden starlight bridges
-    const CELL = 880;
-    const HALF = 440;
-    const ISLAND_R = 332;
-    const BRIDGE_HALF = 86;
-    const lx = mod(x + HALF, CELL) - HALF;
-    const ly = mod(y + HALF, CELL) - HALF;
-    const dist = Math.hypot(lx, ly);
-    const alx = Math.abs(lx);
-    const aly = Math.abs(ly);
-    if (dist <= ISLAND_R) {
-      if ((alx <= 80 && aly >= ISLAND_R - 72) || (aly <= 80 && alx >= ISLAND_R - 72)) {
-        return { kind: 'road', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: true, pushX: 0, pushY: 0 };
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const ccx = scx + dx;
+        const ccy = scy + dy;
+        if (getSkyEdge(ccx, ccy, true) === 'bridge') {
+          const c1 = getSkyCell(ccx, ccy);
+          const c2 = getSkyCell(ccx, ccy + 1);
+          const res = evalSegmentCorridor(x, y, c1.ox, c1.oy, c2.ox, c2.oy, 86);
+          if (res.inside) {
+            return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, pushX: 0, pushY: 0 };
+          }
+          if (res.d < bestDist) {
+            bestDist = res.d;
+            bestPx = res.px + (res.px > 0 ? 2 : res.px < 0 ? -2 : 0);
+            bestPy = res.py + (res.py > 0 ? 2 : res.py < 0 ? -2 : 0);
+          }
+        }
+        if (getSkyEdge(ccx, ccy, false) === 'bridge') {
+          const c1 = getSkyCell(ccx, ccy);
+          const c2 = getSkyCell(ccx + 1, ccy);
+          const res = evalSegmentCorridor(x, y, c1.ox, c1.oy, c2.ox, c2.oy, 86);
+          if (res.inside) {
+            return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, pushX: 0, pushY: 0 };
+          }
+          if (res.d < bestDist) {
+            bestDist = res.d;
+            bestPx = res.px + (res.px > 0 ? 2 : res.px < 0 ? -2 : 0);
+            bestPy = res.py + (res.py > 0 ? 2 : res.py < 0 ? -2 : 0);
+          }
+        }
       }
-      return { kind: 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: 0, pushY: 0 };
     }
-    if (alx <= BRIDGE_HALF || aly <= BRIDGE_HALF) {
-      return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, pushX: 0, pushY: 0 };
-    }
-    const pushR = dist - ISLAND_R + 2;
-    const toIslX = (-lx / (dist || 1)) * pushR;
-    const toIslY = (-ly / (dist || 1)) * pushR;
-    const toBx = (lx >= 0 ? -1 : 1) * (alx - BRIDGE_HALF + 2);
-    const toBy = (ly >= 0 ? -1 : 1) * (aly - BRIDGE_HALF + 2);
-    const dBx = Math.abs(toBx);
-    const dBy = Math.abs(toBy);
-    let px = toIslX, py = toIslY;
-    if (dBx < pushR && dBx <= dBy) { px = toBx; py = 0; }
-    else if (dBy < pushR && dBy < dBx) { px = 0; py = toBy; }
-    return { kind: 'chasm', walkable: false, isGap: true, isWater: false, isBridge: false, isRoad: false, pushX: px, pushY: py };
+
+    return { kind: 'chasm', walkable: false, isGap: true, isWater: false, isBridge: false, isRoad: false, pushX: bestPx, pushY: bestPy };
   }
 
-  // Cache kafelkowanych ręcznie malowanych tekstur (woda strumienia Ghibli, lodowa otchłań)
+  // ---------------------------------------------------------------------------
+  // Shared Sprite Collector for Biome Ground Architecture (Used by WebGL2 & 2D!)
+  // ---------------------------------------------------------------------------
+  function collectBiomeGroundItems(biomeStyle, camX, camY, viewW, viewH, assets, outList, outLights, time) {
+    const biome = normalizeBiome(biomeStyle);
+    const A = assets || {};
+    const t = Number.isFinite(time) ? time : 0;
+    const left = camX - viewW * 0.5 - 260;
+    const right = camX + viewW * 0.5 + 260;
+    const top = camY - viewH * 0.5 - 260;
+    const bottom = camY + viewH * 0.5 + 260;
+
+    if (biome === 'meadow' || biome === 'frost') {
+      const isMeadow = biome === 'meadow';
+      const cont = isMeadow ? MEADOW_CONT : FROST_CONT;
+      const bankImg = isMeadow ? A.arch_bank_meadow : A.arch_bank_frost;
+      const bridgeImg = isMeadow ? A.arch_bridge_meadow : A.arch_bridge_frost;
+
+      // 1. Shoreline / crevasse-edge boulders
+      if (isImageReady(bankImg)) {
+        const banks = cont.getBanksInRect(left, top, right, bottom, isMeadow ? 60 : 62);
+        const baseW = 200;
+        const baseH = isMeadow ? 164 : 166;
+        for (let i = 0; i < banks.length; i++) {
+          const bk = banks[i];
+          outList.push({
+            kind: 'bank', img: bankImg,
+            x: bk.x, y: bk.y, w: baseW * bk.sc, h: baseH * bk.sc,
+            rot: 0, flipX: bk.flipX, alpha: 1,
+            shadowAlpha: isMeadow ? 0.24 : 0.20,
+            shadowRx: baseW * bk.sc * 0.42, shadowRy: baseH * bk.sc * 0.22, shadowOffY: baseH * bk.sc * 0.14
+          });
+        }
+      }
+
+      // 2. Perpendicular hand-painted bridges
+      const bridges = cont.getBridgesInRect(left, top, right, bottom);
+      const bw = isMeadow ? 212 : 204;
+      const bh = isMeadow ? 314 : 316;
+      for (let i = 0; i < bridges.length; i++) {
+        const br = bridges[i];
+        outList.push({
+          kind: 'bridge', img: bridgeImg,
+          x: br.x, y: br.y, w: bw, h: bh,
+          rot: br.ang, flipX: false, alpha: 1,
+          shadowW: bw * 0.78, shadowH: 126, shadowAlpha: isMeadow ? 0.36 : 0.42,
+          glowColor: isMeadow ? '#ffd678' : '#9ef6ff',
+          glowAlpha: isMeadow ? 0.34 : 0.36,
+          glowR: isMeadow ? 30 : 28,
+          glowPts: isMeadow
+            ? [[-65, -66], [65, -66], [-65, 66], [65, 66]]
+            : [[-70, -105], [70, -105], [-70, 105], [70, 105]]
+        });
+        if (outLights && isMeadow) {
+          outLights.push({ x: br.x, y: br.y, r: 145, color: '#ffcf74', intensity: 0.52 });
+        }
+      }
+      return;
+    }
+
+    if (biome === 'autumn') {
+      const cMinX = Math.floor((left + AUTUMN_HALF) / AUTUMN_CELL) - 1;
+      const cMaxX = Math.ceil((right + AUTUMN_HALF) / AUTUMN_CELL) + 1;
+      const cMinY = Math.floor((top + AUTUMN_HALF) / AUTUMN_CELL) - 1;
+      const cMaxY = Math.ceil((bottom + AUTUMN_HALF) / AUTUMN_CELL) + 1;
+      const plazaImg = A.arch_plaza_autumn;
+      const stepImg = A.arch_stepping_autumn;
+
+      const pushStep = (sx, sy, horiz, seed) => {
+        if (!isImageReady(stepImg)) return;
+        const sc = 0.48 + ((seed & 0xff) % 100) * 0.0011;
+        outList.push({
+          kind: 'step', img: stepImg,
+          x: sx, y: sy,
+          w: 177 * sc * (horiz ? 1.08 : 1.0),
+          h: 200 * sc * (horiz ? 0.78 : 0.96),
+          rot: (((seed * 13) % 19) - 9) * 0.012,
+          flipX: (seed & 1) === 1,
+          alpha: 0.90
+        });
+      };
+
+      for (let cy = cMinY; cy <= cMaxY; cy++) {
+        for (let cx = cMinX; cx <= cMaxX; cx++) {
+          const info = getAutumnCellInfo(cx, cy);
+          const ox = info.ox;
+          const oy = info.oy;
+          const baseSeed = ((cx * 73 + cy * 151) & 0xffff);
+          const eS = getAutumnEdgeType(cx, cy, true);
+          const eN = getAutumnEdgeType(cx, cy - 1, true);
+          const eE = getAutumnEdgeType(cx, cy, false);
+          const eW = getAutumnEdgeType(cx - 1, cy, false);
+
+          // Stepping stones only along actual gateways & paths (never straight into a solid wall!)
+          if (eS === 'gate') {
+            pushStep(ox, oy + AUTUMN_HALF, false, baseSeed + 71);
+            if (info.hasPlaza) {
+              pushStep(ox + (hash2(cx * 17, cy * 29) - 0.5) * 12, oy + 200, false, baseSeed + 19);
+              pushStep(ox + (hash2(cx * 19, cy * 31) - 0.5) * 12, oy + 312, false, baseSeed + 23);
+            }
+          }
+          if (eN === 'gate' && info.hasPlaza) {
+            pushStep(ox + (hash2(cx * 21, cy * 37) - 0.5) * 12, oy - 200, false, baseSeed + 29);
+            pushStep(ox + (hash2(cx * 23, cy * 41) - 0.5) * 12, oy - 312, false, baseSeed + 31);
+          }
+          if (eE === 'gate') {
+            pushStep(ox + AUTUMN_HALF, oy, true, baseSeed + 97);
+            if (info.hasPlaza) {
+              pushStep(ox + 200, oy + (hash2(cx * 29, cy * 17) - 0.5) * 12, true, baseSeed + 41);
+              pushStep(ox + 312, oy + (hash2(cx * 31, cy * 19) - 0.5) * 12, true, baseSeed + 43);
+            }
+          }
+          if (eW === 'gate' && info.hasPlaza) {
+            pushStep(ox - 200, oy + (hash2(cx * 37, cy * 23) - 0.5) * 12, true, baseSeed + 53);
+            pushStep(ox - 312, oy + (hash2(cx * 41, cy * 29) - 0.5) * 12, true, baseSeed + 59);
+          }
+
+          if (info.hasPlaza && isImageReady(plazaImg)) {
+            outList.push({
+              kind: 'plaza', img: plazaImg,
+              x: ox, y: oy, w: 256, h: 198, rot: 0, flipX: false, alpha: 1,
+              shadowAlpha: 0.24, shadowRx: 125, shadowRy: 95, shadowOffY: 4,
+              glowColor: '#ffcf70', glowAlpha: 0.14, glowR: 92, glowPts: [[0, 0]]
+            });
+          }
+        }
+      }
+      return;
+    }
+
+    if (biome === 'crystal') {
+      const cMinX = Math.floor(left / CRYSTAL_CELL) - 1;
+      const cMaxX = Math.ceil(right / CRYSTAL_CELL) + 1;
+      const cMinY = Math.floor(top / CRYSTAL_CELL) - 1;
+      const cMaxY = Math.ceil(bottom / CRYSTAL_CELL) + 1;
+      const crystalBridgeImg = A.arch_bridge_crystal;
+
+      for (let cy = cMinY; cy <= cMaxY; cy++) {
+        for (let cx = cMinX; cx <= cMaxX; cx++) {
+          const c1 = getCrystalCell(cx, cy);
+          for (let h = 0; h < 2; h++) {
+            const horiz = h === 0;
+            if (getCrystalEdge(cx, cy, horiz) !== 'bridge') continue;
+            const c2 = horiz ? getCrystalCell(cx, cy + 1) : getCrystalCell(cx + 1, cy);
+            const dx = c2.ox - c1.ox;
+            const dy = c2.oy - c1.oy;
+            const dist = Math.hypot(dx, dy) || CRYSTAL_CELL;
+            const ux = dx / dist;
+            const uy = dy / dist;
+            // Span cleanly from edge of chamber 1 to edge of chamber 2
+            const r1 = Math.min(c1.hall, c1.oct * 0.65);
+            const r2 = Math.min(c2.hall, c2.oct * 0.65);
+            const tMid = (r1 + (dist - r2)) * 0.5;
+            const bx = c1.ox + ux * tMid;
+            const by = c1.oy + uy * tMid;
+            const span = Math.max(240, (dist - r1 - r2) + 135);
+            const rot = Math.atan2(dy, dx) - Math.PI * 0.5;
+            const pulse = 0.5 + 0.5 * Math.sin(t * 2.2 + bx * 0.007 + by * 0.009);
+            outList.push({
+              kind: 'bridge', img: crystalBridgeImg,
+              x: bx, y: by, w: 214, h: span, rot, flipX: false, alpha: 1,
+              shadowW: 178, shadowH: span * 0.72, shadowAlpha: 0.46,
+              glowColor: '#6cf6ff', glowAlpha: 0.22 + pulse * 0.14, glowR: 32,
+              glowPts: [[-74, -span * 0.34], [74, -span * 0.34], [-74, span * 0.34], [74, span * 0.34]]
+            });
+          }
+        }
+      }
+      return;
+    }
+
+    if (biome === 'sky') {
+      const cMinX = Math.floor(left / SKY_CELL) - 1;
+      const cMaxX = Math.ceil(right / SKY_CELL) + 1;
+      const cMinY = Math.floor(top / SKY_CELL) - 1;
+      const cMaxY = Math.ceil(bottom / SKY_CELL) + 1;
+      const skyBridgeImg = A.arch_bridge_sky;
+
+      for (let cy = cMinY; cy <= cMaxY; cy++) {
+        for (let cx = cMinX; cx <= cMaxX; cx++) {
+          const c1 = getSkyCell(cx, cy);
+          for (let h = 0; h < 2; h++) {
+            const horiz = h === 0;
+            if (getSkyEdge(cx, cy, horiz) !== 'bridge') continue;
+            const c2 = horiz ? getSkyCell(cx, cy + 1) : getSkyCell(cx + 1, cy);
+            const dx = c2.ox - c1.ox;
+            const dy = c2.oy - c1.oy;
+            const dist = Math.hypot(dx, dy) || SKY_CELL;
+            const ux = dx / dist;
+            const uy = dy / dist;
+            const tMid = (c1.rad + (dist - c2.rad)) * 0.5;
+            const bx = c1.ox + ux * tMid;
+            const by = c1.oy + uy * tMid;
+            const span = Math.max(270, (dist - c1.rad - c2.rad) + 146);
+            const rot = Math.atan2(dy, dx) - Math.PI * 0.5;
+            outList.push({
+              kind: 'bridge', img: skyBridgeImg,
+              x: bx, y: by, w: 204, h: span, rot, flipX: false, alpha: 1,
+              shadowW: 170, shadowH: span * 0.72, shadowAlpha: 0.34,
+              glowColor: '#ffe494', glowAlpha: 0.42, glowR: 32,
+              glowPts: [[-70, -span * 0.42], [70, -span * 0.42], [-70, span * 0.42], [70, span * 0.42]]
+            });
+          }
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Canvas 2D Fallback Cached Organic River / Crevasse Tile Renderer
+  // (WebGL2 replaces this entire pass with a 1-draw-call live water shader!)
+  // ---------------------------------------------------------------------------
   const PAINTED_PAT_CACHE = new WeakMap();
   function getPaintedTilePattern(ctx, img, tileSize) {
     if (!isImageReady(img) || typeof document === 'undefined' || typeof ctx.createPattern !== 'function') return null;
@@ -6101,7 +6757,116 @@
     return pat;
   }
 
-  // Cache chmur, otchłani Cytadeli i narożników przepaści Kryształowej Groty (0 różnicy wizualnej, mniej alloc/fill na klatkę)
+  const SDF_TILE_CACHE = new Map();
+  const SDF_TILE_WORLD = 320;
+  const SDF_TILE_RES = 128; // 2.5 world px per sample -> smooth bilinear upscale in Canvas 2D fallback
+
+  function getOrganicContourTile(biome, tx, ty, subImg) {
+    const hasImg = isImageReady(subImg);
+    const key = `${biome}:${tx},${ty}:${hasImg ? 1 : 0}`;
+    const existing = SDF_TILE_CACHE.get(key);
+    if (existing !== undefined) return existing;
+    if (SDF_TILE_CACHE.size > 56) {
+      SDF_TILE_CACHE.delete(SDF_TILE_CACHE.keys().next().value);
+    }
+    if (typeof document === 'undefined') return null;
+
+    const isMeadow = biome === 'meadow';
+    const fieldFn = isMeadow ? meadowFieldGrad : frostFieldGrad;
+    const x0 = tx * SDF_TILE_WORLD;
+    const y0 = ty * SDF_TILE_WORLD;
+    // Quick reject: if corners + center are all far from river/crevasse (> 260px), tile is empty!
+    let near = false;
+    const chk = [[0,0],[1,0],[0,1],[1,1],[0.5,0.5],[0.5,0],[0.5,1],[0,0.5],[1,0.5]];
+    for (let i = 0; i < chk.length; i++) {
+      fieldFn(x0 + chk[i][0] * SDF_TILE_WORLD, y0 + chk[i][1] * SDF_TILE_WORLD, _fgTmp);
+      if (Math.abs(_fgTmp.sd) < 235) { near = true; break; }
+    }
+    if (!near) {
+      SDF_TILE_CACHE.set(key, null);
+      return null;
+    }
+
+    const c = createOffscreen(SDF_TILE_RES, SDF_TILE_RES);
+    const g = c.getContext('2d');
+    const id = g.createImageData(SDF_TILE_RES, SDF_TILE_RES);
+    const d = id.data;
+    const maskC = createOffscreen(SDF_TILE_RES, SDF_TILE_RES);
+    const mg = maskC.getContext('2d');
+    const mid = mg.createImageData(SDF_TILE_RES, SDF_TILE_RES);
+    const md = mid.data;
+    const step = SDF_TILE_WORLD / SDF_TILE_RES;
+    const halfW = isMeadow ? MEADOW_RIVER_HALF : FROST_CREV_HALF;
+
+    for (let py = 0; py < SDF_TILE_RES; py++) {
+      const wy = y0 + (py + 0.5) * step;
+      for (let px = 0; px < SDF_TILE_RES; px++) {
+        const wx = x0 + (px + 0.5) * step;
+        fieldFn(wx, wy, _fgTmp);
+        const wob = 4.5 * (Math.sin(wx * 0.041 + wy * 0.029) * 0.6 + Math.cos(wx * 0.073 - wy * 0.061) * 0.4);
+        const dist = Math.abs(_fgTmp.sd) + wob;
+        const idx = (py * SDF_TILE_RES + px) * 4;
+        if (dist < halfW) {
+          // Inside water/crevasse mask (alpha 255)
+          const edgeFade = clamp((halfW - dist) * 0.25, 0, 1);
+          md[idx] = 255; md[idx + 1] = 255; md[idx + 2] = 255;
+          md[idx + 3] = Math.round(edgeFade * 255);
+          // Overhanging bank shadow + foam inside bank
+          const bankShadow = clamp(1 - (halfW - dist) / 22, 0, 1);
+          const foam = (halfW - dist) < 4.5 ? clamp(1 - Math.abs((halfW - dist) - 2.2) / 2.2, 0, 1) : 0;
+          if (isMeadow) {
+            d[idx] = Math.round(8 + foam * 210);
+            d[idx + 1] = Math.round(30 + foam * 220);
+            d[idx + 2] = Math.round(36 + foam * 210);
+            d[idx + 3] = Math.round(clamp(bankShadow * 0.72 + foam * 0.32, 0, 0.85) * edgeFade * 255);
+          } else {
+            d[idx] = 6; d[idx + 1] = 16; d[idx + 2] = 42;
+            d[idx + 3] = Math.round(bankShadow * 0.78 * edgeFade * 255);
+          }
+        } else if (dist < halfW + 20) {
+          // Outer mossy/snowy bevel rim
+          const f = clamp(1 - (dist - halfW) / 20, 0, 1);
+          if (isMeadow) {
+            d[idx] = 38; d[idx + 1] = 68; d[idx + 2] = 38;
+            d[idx + 3] = Math.round(f * 0.68 * 255);
+          } else {
+            d[idx] = 176; d[idx + 1] = 220; d[idx + 2] = 248;
+            d[idx + 3] = Math.round(f * 0.72 * 255);
+          }
+        }
+      }
+    }
+
+    mg.putImageData(mid, 0, 0);
+    g.putImageData(id, 0, 0);
+
+    // Composite painted water / glacier abyss texture inside the mask
+    const finalC = createOffscreen(SDF_TILE_RES, SDF_TILE_RES);
+    const fg = finalC.getContext('2d');
+    if (hasImg) {
+      const pat = getPaintedTilePattern(fg, subImg, 128);
+      if (pat) {
+        fg.save();
+        fg.fillStyle = pat;
+        fg.fillRect(0, 0, SDF_TILE_RES, SDF_TILE_RES);
+        fg.globalCompositeOperation = 'destination-in';
+        fg.drawImage(maskC, 0, 0);
+        fg.restore();
+      }
+    } else {
+      fg.save();
+      fg.fillStyle = isMeadow ? '#1d7584' : '#0d2042';
+      fg.fillRect(0, 0, SDF_TILE_RES, SDF_TILE_RES);
+      fg.globalCompositeOperation = 'destination-in';
+      fg.drawImage(maskC, 0, 0);
+      fg.restore();
+    }
+    fg.drawImage(c, 0, 0);
+
+    SDF_TILE_CACHE.set(key, finalC);
+    return finalC;
+  }
+
   const CLOUD_STAMP_CACHE = Object.create(null);
   function getCloudStamp(color) {
     const key = color || '#ffffff';
@@ -6117,39 +6882,6 @@
       g.fill();
     }
     CLOUD_STAMP_CACHE[key] = c;
-    return c;
-  }
-
-  let SKY_VOID_CACHE = null;
-  function getSkyVoidTile(cell, islandR, half) {
-    const key = `${cell}:${islandR}:${half}`;
-    if (SKY_VOID_CACHE && SKY_VOID_CACHE.key === key) return SKY_VOID_CACHE.canvas;
-    if (typeof document === 'undefined') return null;
-    const c = createOffscreen(cell, cell);
-    const gctx = c.getContext('2d');
-    const g = gctx.createRadialGradient(half, half, islandR * 0.95, half, half, half * 1.42);
-    g.addColorStop(0, '#8a74c4');
-    g.addColorStop(0.45, '#6a58aa');
-    g.addColorStop(1, '#40397f');
-    gctx.fillStyle = g;
-    gctx.fillRect(0, 0, cell, cell);
-    SKY_VOID_CACHE = { key, canvas: c };
-    return c;
-  }
-
-  let CRYSTAL_CHASM_CORNER = null;
-  function getCrystalChasmCorner() {
-    if (CRYSTAL_CHASM_CORNER) return CRYSTAL_CHASM_CORNER;
-    if (typeof document === 'undefined') return null;
-    const c = createOffscreen(340, 340);
-    const gctx = c.getContext('2d');
-    const cg = gctx.createRadialGradient(0, 0, 20, 0, 0, 340);
-    cg.addColorStop(0, '#090922');
-    cg.addColorStop(0.6, '#14113a');
-    cg.addColorStop(1, '#1d2454');
-    gctx.fillStyle = cg;
-    gctx.fillRect(0, 0, 340, 340);
-    CRYSTAL_CHASM_CORNER = c;
     return c;
   }
 
@@ -6173,15 +6905,7 @@
       ctx.globalAlpha *= alpha;
       ctx.drawImage(stamp, x - dw * 0.5, y - dh * 0.5, dw, dh);
       ctx.restore();
-      return;
     }
-    ctx.save();
-    ctx.globalAlpha *= alpha;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.ellipse(x, y, w * 0.5, h * 0.5, 0, 0, TAU);
-    ctx.fill();
-    ctx.restore();
   }
 
   function drawRoundedRectPath(ctx, x, y, w, h, r) {
@@ -6199,719 +6923,201 @@
     ctx.closePath();
   }
 
+  function drawGroundItem2D(ctx, it) {
+    ctx.save();
+    ctx.translate(it.x, it.y);
+    if (it.rot) ctx.rotate(it.rot);
+    if (it.flipX) ctx.scale(-1, 1);
+    if (it.alpha !== undefined && it.alpha < 1) ctx.globalAlpha *= it.alpha;
+
+    if (it.shadowW && it.shadowH) {
+      ctx.fillStyle = `rgba(8, 20, 32, ${(it.shadowAlpha || 0.36).toFixed(2)})`;
+      drawRoundedRectPath(ctx, -it.shadowW * 0.5 + 8, -it.shadowH * 0.5 + 8, it.shadowW, it.shadowH, 14);
+      ctx.fill();
+    } else if (it.shadowRx && it.shadowRy) {
+      ctx.fillStyle = `rgba(14, 18, 12, ${(it.shadowAlpha || 0.24).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(0, it.shadowOffY || 0, it.shadowRx, it.shadowRy, 0, 0, TAU);
+      ctx.fill();
+    }
+
+    if (isImageReady(it.img)) {
+      ctx.drawImage(it.img, -it.w * 0.5, -it.h * 0.5, it.w, it.h);
+    } else if (it.kind === 'bridge') {
+      ctx.fillStyle = '#8b5e38';
+      drawRoundedRectPath(ctx, -74, -it.h * 0.42, 148, it.h * 0.84, 12);
+      ctx.fill();
+    }
+
+    if (it.glowPts && it.glowColor) {
+      for (let k = 0; k < it.glowPts.length; k++) {
+        drawSoftGlow(ctx, it.glowPts[k][0], it.glowPts[k][1], it.glowR || 30, it.glowColor, it.glowAlpha || 0.32, 'lighter');
+      }
+    }
+    ctx.restore();
+  }
+
   function drawBiomeArchitecture(ctx, biomeStyle, camX, camY, viewW, viewH, time, assets) {
     const biome = normalizeBiome(biomeStyle);
     const t = Number.isFinite(time) ? time : 0;
     const A = assets || {};
-    const left = camX - viewW * 0.5 - 220;
-    const right = camX + viewW * 0.5 + 220;
-    const top = camY - viewH * 0.5 - 220;
-    const bottom = camY + viewH * 0.5 + 220;
+    const left = camX - viewW * 0.5 - 240;
+    const right = camX + viewW * 0.5 + 240;
+    const top = camY - viewH * 0.5 - 240;
+    const bottom = camY + viewH * 0.5 + 240;
 
     ctx.save();
 
-    if (biome === 'meadow') {
-      // Malowany bajkowy strumień Studio Ghibli + omszałe głazy z liliami + prostopadłe dębowe mostki
-      const minBand = Math.floor((top - 540) / 1080);
-      const maxBand = Math.ceil((bottom + 540) / 1080);
-      const stepX = 28;
-      const sx0 = Math.floor(left / stepX) * stepX;
-      const bridgeImg = A.arch_bridge_meadow;
-      const bankImg = A.arch_bank_meadow;
-
-      for (let band = minBand; band <= maxBand; band++) {
-        const pts = [];
-        for (let wx = sx0; wx <= right + stepX; wx += stepX) {
-          pts.push({ x: wx, y: meadowRiverCenterY(wx, band) });
-        }
-        if (pts.length < 2) continue;
-
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-
-        // Organiczne, lekko falujące brzegi rzeki (zamiast dwóch idealnie równoległych linii od linijki!)
-        const traceWavyRibbon = (halfW, amp) => {
-          ctx.beginPath();
-          for (let i = 0; i < pts.length; i++) {
-            const p = pts[i];
-            const wob = amp * (Math.sin(p.x * 0.043 + band * 2.7) * 0.6 + Math.cos(p.x * 0.089 - band * 1.3) * 0.4);
-            const ny = p.y - (halfW + wob);
-            if (i === 0) ctx.moveTo(p.x, ny);
-            else ctx.lineTo(p.x, ny);
-          }
-          for (let i = pts.length - 1; i >= 0; i--) {
-            const p = pts[i];
-            const wob = amp * (Math.sin(p.x * 0.039 - band * 2.1 + 1.4) * 0.6 + Math.cos(p.x * 0.083 + band * 1.7) * 0.4);
-            ctx.lineTo(p.x, p.y + (halfW + wob));
-          }
-          ctx.closePath();
-        };
-
-        traceWavyRibbon(84, 7.5);
-        ctx.fillStyle = 'rgba(18, 44, 24, 0.36)';
-        ctx.fill();
-
-        traceWavyRibbon(74, 6.5);
-        ctx.fillStyle = 'rgba(42, 74, 40, 0.68)';
-        ctx.fill();
-
-        traceWavyRibbon(67, 5.5);
-        ctx.fillStyle = 'rgba(72, 88, 60, 0.66)';
-        ctx.fill();
-
-        // Tafla strumienia: ręcznie malowana akwarela Ghibli z kamykami na dnie + płynący nurt + głęboki cień pod brzegami!
-        const waterPat = getPaintedTilePattern(ctx, A.arch_water_meadow, 272);
-        ctx.save();
-        traceWavyRibbon(63, 4.8);
-        ctx.clip();
-
-        if (waterPat) {
-          // 1. Dno strumienia z malowanymi otoczakami (osadzone w świecie)
-          ctx.fillStyle = waterPat;
-          ctx.fill();
-
-          // 2. Płynąca, półprzezroczysta warstwa nurtu i słonecznych kaustyk przesuwająca się z prądem rzeki
-          const flowX = (t * 22) % 272;
-          const flowY = Math.sin(t * 0.85) * 6;
-          ctx.save();
-          ctx.translate(flowX, flowY);
-          ctx.globalAlpha *= 0.30;
-          ctx.fillStyle = waterPat;
-          ctx.fillRect(left - 400 - flowX, top - 400 - flowY, (right - left) + 800, (bottom - top) + 800);
-          ctx.restore();
-
-          // Subtelna turkusowo-szmaragdowa głębia na środku koryta
-          ctx.beginPath();
-          ctx.moveTo(pts[0].x, pts[0].y);
-          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-          ctx.strokeStyle = 'rgba(26, 138, 152, 0.28)';
-          ctx.lineWidth = 76;
-          ctx.stroke();
-        } else {
-          ctx.fillStyle = '#1b6d7c';
-          ctx.fill();
-        }
-
-        // 3. Cień podmytego trawiastego brzegu (rzeka jest zagłębiona w ziemi, nie przyklejona na wierzchu!)
-        traceWavyRibbon(63, 4.8);
-        ctx.strokeStyle = 'rgba(6, 26, 30, 0.72)';
-        ctx.lineWidth = 24;
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(12, 52, 58, 0.34)';
-        ctx.lineWidth = 46;
-        ctx.stroke();
-
-        // Delikatna jasna pianka tuż przy mokrych kamieniach brzegu
-        ctx.strokeStyle = 'rgba(212, 248, 242, 0.28)';
-        ctx.lineWidth = 2.6;
-        ctx.stroke();
-        ctx.restore();
-
-        // Delikatne malarskie refleksy na wodzie
-        const shimmerMin = Math.floor(left / 90) - 1;
-        const shimmerMax = Math.ceil(right / 90) + 1;
-        ctx.save();
-        for (let si = shimmerMin; si <= shimmerMax; si++) {
-          const h1 = hash2(si * 19 + 3, band * 31 + 7);
-          const drift = ((t * (18 + h1 * 10) + si * 90) % 90 + 90) % 90;
-          const wx = si * 90 + drift - 45;
-          const wy = meadowRiverCenterY(wx, band) + (h1 - 0.5) * 62;
-          const ang = Math.atan2(meadowRiverSlope(wx, band), 1);
-          const pulse = 0.35 + 0.65 * Math.sin(t * 2.1 + si * 1.7 + band);
-          ctx.save();
-          ctx.translate(wx, wy);
-          ctx.rotate(ang);
-          ctx.strokeStyle = `rgba(218, 250, 248, ${(0.14 + 0.18 * pulse).toFixed(3)})`;
-          ctx.lineWidth = 1.8;
-          ctx.beginPath();
-          ctx.moveTo(-14, 0);
-          ctx.quadraticCurveTo(0, (h1 > 0.5 ? 3 : -3), 14, 0);
-          ctx.stroke();
-          ctx.restore();
-        }
-        ctx.restore();
-
-        // Omszałe głazy rzeczne, stokrotki i lilie wodne — gwarantowane w każdym odcinku między mostkami!
-        const bMin = Math.floor(left / 540) - 1;
-        const bMax = Math.ceil(right / 540) + 1;
-        if (isImageReady(bankImg)) {
-          const slotOffsets = [165, 270, 375];
-          for (let bi = bMin; bi <= bMax; bi++) {
-            for (let si = 0; si < slotOffsets.length; si++) {
-              const h1 = hash2(bi * 37 + si * 13 + 5, band * 53 - 7);
-              const h2 = hash2(bi * 61 - si * 19, band * 29 + 13);
-              const wx = bi * 540 + slotOffsets[si] + (h2 - 0.5) * 26;
-              if (wx < left - 90 || wx > right + 90) continue;
-              const side = ((bi + si + band) & 1) === 0 ? -1 : 1;
-              const slope = meadowRiverSlope(wx, band);
-              const normFactor = 1 / Math.hypot(1, slope);
-              const bankDist = 60 + (h1 - 0.5) * 10;
-              const bxPos = wx - side * bankDist * slope * normFactor;
-              const byPos = meadowRiverCenterY(wx, band) + side * bankDist * normFactor;
-              const sc = 0.44 + h2 * 0.16;
-              const dw = 200 * sc;
-              const dh = 164 * sc;
-              ctx.save();
-              ctx.translate(bxPos, byPos);
-              if (h1 > 0.5) ctx.scale(-1, 1);
-              ctx.fillStyle = 'rgba(10, 32, 26, 0.24)';
-              ctx.beginPath();
-              ctx.ellipse(0, dh * 0.16, dw * 0.42, dh * 0.22, 0, 0, TAU);
-              ctx.fill();
-              ctx.drawImage(bankImg, -dw * 0.5, -dh * 0.55, dw, dh);
-              ctx.restore();
-            }
-          }
-        }
-
-        // 2. Ręcznie malowane dębowe mostki obrócone DOKŁADNIE prostopadle do nurtu rzeki!
-        for (let bi = bMin; bi <= bMax; bi++) {
-          const bx = bi * 540;
-          const by = meadowRiverCenterY(bx, band);
-          const bAng = Math.atan2(meadowRiverSlope(bx, band), 1);
-          const bw = 212;
-          const bh = 314;
-
-          ctx.save();
-          ctx.translate(bx, by);
-          ctx.rotate(bAng);
-
-          // Miękki cień przęsła wyłącznie na tafli wody (nie wystaje na trawę!)
-          ctx.fillStyle = 'rgba(8, 30, 38, 0.38)';
-          drawRoundedRectPath(ctx, -bw * 0.38 + 8, -62 + 8, bw * 0.76, 124, 14);
-          ctx.fill();
-
-          if (isImageReady(bridgeImg)) {
-            ctx.drawImage(bridgeImg, -bw * 0.5, -bh * 0.5, bw, bh);
-          } else {
-            ctx.fillStyle = '#8b5e38';
-            drawRoundedRectPath(ctx, -74, -116, 148, 232, 12);
-            ctx.fill();
-          }
-
-          // Ciepły blask 4 latarenek na słupkach mostu
-          for (const [lx, ly] of [[-65, -66], [65, -66], [-65, 66], [65, 66]]) {
-            drawSoftGlow(ctx, lx, ly, 30, '#ffd678', 0.34, 'lighter');
-          }
-          ctx.restore();
-        }
-      }
-    } else if (biome === 'autumn') {
-      // Dziedzińce leśnych ruin (860x860): malowany omszały medalion runiczny + naturalne kamienie ścieżki
-      // (Bryła 3/4 omszałych murów i latarni bram jest sortowana po Y z Liskiem w collectBiomeYItems!)
-      const CELL = 860;
-      const HALF = 430;
-      const cMinX = Math.floor((left + HALF) / CELL) - 1;
-      const cMaxX = Math.ceil((right + HALF) / CELL) + 1;
-      const cMinY = Math.floor((top + HALF) / CELL) - 1;
-      const cMaxY = Math.ceil((bottom + HALF) / CELL) + 1;
-      const plazaImg = A.arch_plaza_autumn;
-      const stepImg = A.arch_stepping_autumn;
-
-      const drawStepping = (sx, sy, horiz, seed) => {
-        if (!isImageReady(stepImg)) return;
-        const sc = 0.48 + (seed % 100) * 0.0011;
-        const dw = 177 * sc * (horiz ? 1.08 : 1.0);
-        const dh = 200 * sc * (horiz ? 0.78 : 0.96);
-        ctx.save();
-        ctx.translate(sx, sy);
-        // Zachowujemy naturalną perspektywę 3/4 (bez obrotu o 90°, który stawiał płaskie kamienie dęba!)
-        ctx.rotate((((seed * 13) % 19) - 9) * 0.012);
-        if ((seed & 1) === 1) ctx.scale(-1, 1);
-        ctx.globalAlpha *= 0.90;
-        ctx.drawImage(stepImg, -dw * 0.5, -dh * 0.5, dw, dh);
-        ctx.restore();
-      };
-
-      for (let cy = cMinY; cy <= cMaxY; cy++) {
-        for (let cx = cMinX; cx <= cMaxX; cx++) {
-          const ox = cx * CELL;
-          const oy = cy * CELL;
-
-          const baseSeed = ((cx * 73 + cy * 151) & 0xffff);
-          for (const d of [-305, -195, 195, 305]) {
-            const jx = (hash2(cx * 17 + d, cy * 29) - 0.5) * 12;
-            const jy = (hash2(cx * 23, cy * 31 + d) - 0.5) * 12;
-            drawStepping(ox + jx, oy + d, false, baseSeed + d + 11);
-            drawStepping(ox + d, oy + jy, true, baseSeed + d + 37);
-          }
-          drawStepping(ox, oy + HALF, false, baseSeed + 71);
-          drawStepping(ox + HALF, oy, true, baseSeed + 97);
-
-          // Centralny omszały krąg runiczny dziedzińca
-          if (isImageReady(plazaImg)) {
-            const pw = 256;
-            const ph = 198;
-            ctx.save();
-            ctx.fillStyle = 'rgba(20, 12, 6, 0.24)';
-            ctx.beginPath();
-            ctx.ellipse(ox, oy + 4, pw * 0.49, ph * 0.48, 0, 0, TAU);
-            ctx.fill();
-            ctx.drawImage(plazaImg, ox - pw * 0.5, oy - ph * 0.5, pw, ph);
-            drawSoftGlow(ctx, ox, oy, 92, '#ffcf70', 0.14, 'lighter');
-            ctx.restore();
+    if (biome === 'meadow' || biome === 'frost') {
+      const subImg = biome === 'meadow' ? A.arch_water_meadow : A.arch_abyss_frost;
+      const minTx = Math.floor(left / SDF_TILE_WORLD);
+      const maxTx = Math.floor(right / SDF_TILE_WORLD);
+      const minTy = Math.floor(top / SDF_TILE_WORLD);
+      const maxTy = Math.floor(bottom / SDF_TILE_WORLD);
+      for (let ty = minTy; ty <= maxTy; ty++) {
+        for (let tx = minTx; tx <= maxTx; tx++) {
+          const tile = getOrganicContourTile(biome, tx, ty, subImg);
+          if (tile) {
+            ctx.drawImage(tile, tx * SDF_TILE_WORLD, ty * SDF_TILE_WORLD, SDF_TILE_WORLD + 1, SDF_TILE_WORLD + 1);
           }
         }
       }
     } else if (biome === 'crystal') {
-      // Podziemne komnaty (840x840) + rzeźbione skalne krawędzie przepaści + malowane kryształowe mosty!
-      const CELL = 840;
-      const HALF = 420;
-      const HALL = 315;
-      const OCT = 520;
-      const CORR = 92;
-      const cMinX = Math.floor((left + HALF) / CELL) - 1;
-      const cMaxX = Math.ceil((right + HALF) / CELL) + 1;
-      const cMinY = Math.floor((top + HALF) / CELL) - 1;
-      const cMaxY = Math.ceil((bottom + HALF) / CELL) + 1;
-      const crystalBridgeImg = A.arch_bridge_crystal;
+      // Masking outside varied octagons + merged mega-caverns with deep glowing abyss
+      const cMinX = Math.floor(left / CRYSTAL_CELL) - 1;
+      const cMaxX = Math.ceil(right / CRYSTAL_CELL) + 1;
+      const cMinY = Math.floor(top / CRYSTAL_CELL) - 1;
+      const cMaxY = Math.ceil(bottom / CRYSTAL_CELL) + 1;
 
-      const cornerCut = OCT - HALL; // 205
-      for (let cy = cMinY; cy <= cMaxY; cy++) {
-        for (let cx = cMinX; cx <= cMaxX; cx++) {
-          const ox = cx * CELL;
-          const oy = cy * CELL;
-
-          for (const sx of [-1, 1]) {
-            for (const sy of [-1, 1]) {
-              ctx.save();
-              ctx.beginPath();
-              ctx.moveTo(ox + sx * CORR, oy + sy * HALF);
-              ctx.lineTo(ox + sx * HALF, oy + sy * HALF);
-              ctx.lineTo(ox + sx * HALF, oy + sy * CORR);
-              ctx.lineTo(ox + sx * HALL, oy + sy * CORR);
-              ctx.lineTo(ox + sx * HALL, oy + sy * cornerCut);
-              ctx.lineTo(ox + sx * cornerCut, oy + sy * HALL);
-              ctx.lineTo(ox + sx * CORR, oy + sy * HALL);
-              ctx.closePath();
-
-              const chasmStamp = getCrystalChasmCorner();
-              if (chasmStamp) {
-                ctx.fillStyle = '#1d2454';
-                ctx.fill();
-                ctx.save();
-                ctx.clip();
-                ctx.save();
-                ctx.translate(ox + sx * HALF, oy + sy * HALF);
-                ctx.scale(-sx, -sy);
-                ctx.drawImage(chasmStamp, 0, 0);
-                ctx.restore();
-              } else {
-                const cg = ctx.createRadialGradient(ox + sx * HALF, oy + sy * HALF, 20, ox + sx * HALF, oy + sy * HALF, 340);
-                cg.addColorStop(0, '#090922');
-                cg.addColorStop(0.6, '#14113a');
-                cg.addColorStop(1, '#1d2454');
-                ctx.fillStyle = cg;
-                ctx.fill();
-                ctx.save();
-                ctx.clip();
-              }
-              // Cień urwiska wyłącznie wzdłuż skalnych ścian komnaty (brak ciemnego krzyża na styku komórek!)
-              ctx.beginPath();
-              ctx.moveTo(ox + sx * HALL, oy + sy * CORR);
-              ctx.lineTo(ox + sx * HALL, oy + sy * cornerCut);
-              ctx.lineTo(ox + sx * cornerCut, oy + sy * HALL);
-              ctx.lineTo(ox + sx * CORR, oy + sy * HALL);
-              ctx.strokeStyle = 'rgba(2, 2, 12, 0.62)';
-              ctx.lineWidth = 48;
-              ctx.stroke();
-              for (let m = 0; m < 3; m++) {
-                const ph = (t * 0.18 + m * 0.33 + (cx * 0.13 + cy * 0.29)) % 1;
-                const mx = ox + sx * (250 + m * 50);
-                const my = oy + sy * (360 - ph * 120);
-                drawSoftGlow(ctx, mx, my, 12, '#8ff4ff', 0.5 * Math.sin(ph * Math.PI), 'lighter');
-              }
-              ctx.restore();
-
-              // Rzeźbiony skalny gzyms jaskini
-              ctx.lineCap = 'round';
-              ctx.lineJoin = 'round';
-              ctx.beginPath();
-              ctx.moveTo(ox + sx * HALL, oy + sy * CORR);
-              ctx.lineTo(ox + sx * HALL, oy + sy * cornerCut);
-              ctx.lineTo(ox + sx * cornerCut, oy + sy * HALL);
-              ctx.lineTo(ox + sx * CORR, oy + sy * HALL);
-              ctx.strokeStyle = 'rgba(8, 16, 26, 0.88)';
-              ctx.lineWidth = 15;
-              ctx.stroke();
-              ctx.strokeStyle = 'rgba(52, 84, 94, 0.78)';
-              ctx.lineWidth = 7;
-              ctx.stroke();
-              ctx.strokeStyle = 'rgba(116, 238, 250, 0.32)';
-              ctx.lineWidth = 2;
-              ctx.stroke();
-
-              // Dalekie kryształy w głębi przepaści
-              const shardX = ox + sx * 355;
-              const shardY = oy + sy * 355;
-              const tw = 0.5 + 0.5 * Math.sin(t * 2.2 + cx * 3 + cy * 5 + sx + sy);
-              drawSoftGlow(ctx, shardX, shardY, 44, '#a67cff', 0.28 * tw, 'lighter');
-              ctx.fillStyle = 'rgba(176, 134, 255, 0.42)';
-              ctx.beginPath();
-              ctx.moveTo(shardX, shardY - 18);
-              ctx.lineTo(shardX + 12, shardY);
-              ctx.lineTo(shardX, shardY + 14);
-              ctx.lineTo(shardX - 10, shardY);
-              ctx.closePath();
-              ctx.fill();
-              ctx.restore();
-            }
-          }
-        }
-      }
-
-      // PASS 2: Pełne ręcznie malowane kryształowo-skalne mosty (po jednym na wspólną granicę komnat — zero szwów!)
-      const drawFullCrystalBridge = (bx, by, horiz) => {
-        const bw = 214;
-        const bh = 306;
-        const pulse = 0.5 + 0.5 * Math.sin(t * 2.2 + bx * 0.007 + by * 0.009);
-        ctx.save();
-        ctx.translate(bx, by);
-        if (horiz) ctx.rotate(Math.PI * 0.5);
-        ctx.fillStyle = 'rgba(4, 8, 22, 0.48)';
-        drawRoundedRectPath(ctx, -bw * 0.42 + 8, -104 + 10, bw * 0.84, 208, 16);
-        ctx.fill();
-        if (isImageReady(crystalBridgeImg)) {
-          ctx.drawImage(crystalBridgeImg, -bw * 0.5, -bh * 0.5, bw, bh);
-        } else {
-          ctx.fillStyle = '#2d5866';
-          drawRoundedRectPath(ctx, -CORR, -120, CORR * 2, 240, 14);
-          ctx.fill();
-        }
-        for (const [gx, gy] of [[-74, -100], [74, -100], [-74, 100], [74, 100]]) {
-          drawSoftGlow(ctx, gx, gy, 32, '#6cf6ff', 0.22 + pulse * 0.14, 'lighter');
-        }
-        ctx.restore();
-      };
-
-      for (let cy = cMinY; cy <= cMaxY; cy++) {
-        for (let cx = cMinX; cx <= cMaxX; cx++) {
-          const ox = cx * CELL;
-          const oy = cy * CELL;
-          drawFullCrystalBridge(ox, oy + HALF, false);
-          drawFullCrystalBridge(ox + HALF, oy, true);
-        }
-      }
-    } else if (biome === 'frost') {
-      // Ukośne lodowcowe rozpadliny + ośnieżone głazy z kryształami + prostopadłe malowane mosty lodowe
-      const frostAngle = Math.atan2(FROST_SIN, FROST_COS);
-      const frostBridgeImg = A.arch_bridge_frost;
-      const frostBankImg = A.arch_bank_frost;
-
-      ctx.save();
-      ctx.rotate(frostAngle);
-      const corners = [
-        [left, top], [right, top], [left, bottom], [right, bottom]
-      ];
-      let minU = 1e9, maxU = -1e9, minV = 1e9, maxV = -1e9;
-      for (const [wx, wy] of corners) {
-        const u = wx * FROST_COS + wy * FROST_SIN;
-        const v = -wx * FROST_SIN + wy * FROST_COS;
-        if (u < minU) minU = u;
-        if (u > maxU) maxU = u;
-        if (v < minV) minV = v;
-        if (v > maxV) maxV = v;
-      }
-
-      const minBand = Math.floor((minV - 480) / 760);
-      const maxBand = Math.ceil((maxV + 480) / 760);
-      const stepU = 28;
-      const su0 = Math.floor(minU / stepU) * stepU;
-
-      for (let band = minBand; band <= maxBand; band++) {
-        const pts = [];
-        for (let u = su0; u <= maxU + stepU; u += stepU) {
-          pts.push({ u, v: frostCrevasseCenterV(u, band) });
-        }
-        if (pts.length < 2) continue;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-
-        // Poszarpane, organiczne krawędzie lodowej rozpadliny (zamiast prostych kresek od linijki)
-        const traceJaggedCrevasse = (halfW, amp) => {
-          ctx.beginPath();
-          for (let i = 0; i < pts.length; i++) {
-            const p = pts[i];
-            const wob = amp * (Math.sin(p.u * 0.052 + band * 2.3) * 0.6 + Math.cos(p.u * 0.11 - band * 1.5) * 0.4);
-            if (i === 0) ctx.moveTo(p.u, p.v - (halfW + wob));
-            else ctx.lineTo(p.u, p.v - (halfW + wob));
-          }
-          for (let i = pts.length - 1; i >= 0; i--) {
-            const p = pts[i];
-            const wob = amp * (Math.sin(p.u * 0.047 - band * 1.9 + 1.1) * 0.6 + Math.cos(p.u * 0.103 + band * 2.1) * 0.4);
-            ctx.lineTo(p.u, p.v + (halfW + wob));
-          }
-          ctx.closePath();
-        };
-
-        traceJaggedCrevasse(85, 8.0);
-        ctx.fillStyle = 'rgba(78, 114, 158, 0.42)';
-        ctx.fill();
-
-        traceJaggedCrevasse(75, 6.8);
-        ctx.fillStyle = 'rgba(186, 226, 250, 0.76)';
-        ctx.fill();
-
-        traceJaggedCrevasse(68, 5.8);
-        ctx.fillStyle = '#1d4573';
-        ctx.fill();
-
-        // Wnętrze rozpadliny wypełnione ręcznie malowaną teksturą popękanego lodowca Ghibli + głęboki cień urwiska
-        const frostAbyssPat = getPaintedTilePattern(ctx, A.arch_abyss_frost, 300);
-        ctx.save();
-        traceJaggedCrevasse(62, 5.0);
-        ctx.clip();
-        ctx.fillStyle = frostAbyssPat || '#0c1e3f';
-        ctx.fill();
-
-        // Cień nawisu śnieżnego wzdłuż obu krawędzi rozpadliny
-        ctx.strokeStyle = 'rgba(4, 10, 26, 0.76)';
-        ctx.lineWidth = 28;
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(10, 26, 56, 0.42)';
-        ctx.lineWidth = 54;
-        ctx.stroke();
-
-        // Subtelna dryfująca zorza w głębi szczeliny
-        ctx.beginPath();
-        ctx.moveTo(pts[0].u, pts[0].v);
-        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].u, pts[i].v);
-        ctx.strokeStyle = `rgba(92, 236, 226, ${(0.14 + 0.06 * Math.sin(t * 1.5 + band)).toFixed(3)})`;
-        ctx.lineWidth = 46;
-        ctx.stroke();
-        ctx.restore();
-
-        // Ośnieżone głazy z kryształami lodu — gwarantowane w każdym odcinku między mostami (odkręcone o -frostAngle!)
-        const bMin = Math.floor(minU / 480) - 1;
-        const bMax = Math.ceil(maxU / 480) + 1;
-        if (isImageReady(frostBankImg)) {
-          const frostSlots = [155, 240, 325];
-          for (let bi = bMin; bi <= bMax; bi++) {
-            for (let si = 0; si < frostSlots.length; si++) {
-              const h1 = hash2(bi * 41 + si * 17 + 7, band * 47 - 13);
-              const h2 = hash2(bi * 59 - si * 23, band * 37 + 19);
-              const uPos = bi * 480 + frostSlots[si] + (h2 - 0.5) * 24;
-              if (uPos < minU - 90 || uPos > maxU + 90) continue;
-              const side = ((bi + si + band) & 1) === 0 ? -1 : 1;
-              const vPos = frostCrevasseCenterV(uPos, band) + side * (64 + h1 * 10);
-              const sc = 0.44 + h2 * 0.16;
-              const dw = 200 * sc;
-              const dh = 166 * sc;
-              ctx.save();
-              ctx.translate(uPos, vPos);
-              ctx.rotate(-frostAngle);
-              if (h1 > 0.5) ctx.scale(-1, 1);
-              ctx.drawImage(frostBankImg, -dw * 0.5, -dh * 0.58, dw, dh);
-              ctx.restore();
-            }
-          }
-        }
-
-        // Ręcznie malowane lodowo-kamienne mosty obrócone prostopadle do lokalnego biegu szczeliny!
-        for (let bi = bMin; bi <= bMax; bi++) {
-          const bu = bi * 480;
-          const bv = frostCrevasseCenterV(bu, band);
-          const bAng = Math.atan2(frostCrevasseSlope(bu, band), 1);
-          const bw = 204;
-          const bh = 316;
-
-          ctx.save();
-          ctx.translate(bu, bv);
-          ctx.rotate(bAng);
-
-          ctx.fillStyle = 'rgba(4, 12, 30, 0.45)';
-          drawRoundedRectPath(ctx, -bw * 0.40 + 8, -64 + 10, bw * 0.80, 128, 14);
-          ctx.fill();
-
-          if (isImageReady(frostBridgeImg)) {
-            ctx.drawImage(frostBridgeImg, -bw * 0.5, -bh * 0.5, bw, bh);
-          } else {
-            ctx.fillStyle = '#bfeaff';
-            drawRoundedRectPath(ctx, -74, -116, 148, 232, 12);
-            ctx.fill();
-          }
-
-          for (const [pu, pv] of [[-70, -105], [70, -105], [-70, 105], [70, 105]]) {
-            drawSoftGlow(ctx, pu, pv, 28, '#9ef6ff', 0.36, 'lighter');
-          }
-          ctx.restore();
-        }
-      }
-      ctx.restore();
-    } else if (biome === 'sky') {
-      // Latające marmurowe wyspy (880x880) + malowane chmury Studio Ghibli + marmurowo-złote mosty gwiazd!
-      const CELL = 880;
-      const HALF = 440;
-      const ISLAND_R = 332;
-      const BR = 86;
-      const cMinX = Math.floor((left + HALF) / CELL) - 1;
-      const cMaxX = Math.ceil((right + HALF) / CELL) + 1;
-      const cMinY = Math.floor((top + HALF) / CELL) - 1;
-      const cMaxY = Math.ceil((bottom + HALF) / CELL) + 1;
-      const skyBridgeImg = A.arch_bridge_sky;
-      const skyCloudImg = A.arch_cloud_sky;
-
-      // PASS 1: jedna globalna, bezszwowa ścieżka otchłani
-      const yOnCircle = Math.sqrt(ISLAND_R * ISLAND_R - BR * BR);
+      // Invert clip using evenodd rule: fill viewport rectangle MINUS walkable chambers & merges!
       ctx.save();
       ctx.beginPath();
+      ctx.rect(left - 60, top - 60, (right - left) + 120, (bottom - top) + 120);
       for (let cy = cMinY; cy <= cMaxY; cy++) {
         for (let cx = cMinX; cx <= cMaxX; cx++) {
-          const ox = cx * CELL;
-          const oy = cy * CELL;
-          for (const qx of [-1, 1]) {
-            for (const qy of [-1, 1]) {
-              ctx.moveTo(ox + qx * BR, oy + qy * yOnCircle);
-              ctx.lineTo(ox + qx * BR, oy + qy * HALF);
-              ctx.lineTo(ox + qx * HALF, oy + qy * HALF);
-              ctx.lineTo(ox + qx * HALF, oy + qy * BR);
-              ctx.lineTo(ox + qx * yOnCircle, oy + qy * BR);
-              const a0 = Math.atan2(qy * BR, qx * yOnCircle);
-              const a1 = Math.atan2(qy * yOnCircle, qx * BR);
-              const ccw = (qx * qy) < 0;
-              ctx.arc(ox, oy, ISLAND_R, a0, a1, ccw);
-              ctx.closePath();
-            }
+          const c = getCrystalCell(cx, cy);
+          const cut = c.oct - c.hall;
+          ctx.moveTo(c.ox - cut, c.oy - c.hall);
+          ctx.lineTo(c.ox + cut, c.oy - c.hall);
+          ctx.lineTo(c.ox + c.hall, c.oy - cut);
+          ctx.lineTo(c.ox + c.hall, c.oy + cut);
+          ctx.lineTo(c.ox + cut, c.oy + c.hall);
+          ctx.lineTo(c.ox - cut, c.oy + c.hall);
+          ctx.lineTo(c.ox - c.hall, c.oy + cut);
+          ctx.lineTo(c.ox - c.hall, c.oy - cut);
+          ctx.closePath();
+          for (let h = 0; h < 2; h++) {
+            const horiz = h === 0;
+            if (getCrystalEdge(cx, cy, horiz) !== 'merge') continue;
+            const c2 = horiz ? getCrystalCell(cx, cy + 1) : getCrystalCell(cx + 1, cy);
+            const dx = c2.ox - c.ox;
+            const dy = c2.oy - c.oy;
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = (-dy / len) * 116;
+            const ny = (dx / len) * 116;
+            ctx.moveTo(c.ox + nx, c.oy + ny);
+            ctx.lineTo(c2.ox + nx, c2.oy + ny);
+            ctx.lineTo(c2.ox - nx, c2.oy - ny);
+            ctx.lineTo(c.ox - nx, c.oy - ny);
+            ctx.closePath();
           }
         }
       }
-      ctx.clip();
+      ctx.fillStyle = '#0c0d2a';
+      ctx.fill('evenodd');
+      ctx.restore();
 
-      // PASS 2a: zmierzchowe niebo
-      const skyVoidTile = getSkyVoidTile(CELL, ISLAND_R, HALF);
+      // Glowing slate cavern rims on chambers
       for (let cy = cMinY; cy <= cMaxY; cy++) {
         for (let cx = cMinX; cx <= cMaxX; cx++) {
-          const ox = cx * CELL;
-          const oy = cy * CELL;
-          if (skyVoidTile) {
-            ctx.drawImage(skyVoidTile, ox - HALF, oy - HALF);
-          } else {
-            ctx.fillStyle = '#4e4490';
-            ctx.fillRect(ox - HALF, oy - HALF, CELL, CELL);
-          }
-        }
-      }
-      // PASS 2b: cień spodu wysp
-      ctx.fillStyle = 'rgba(28, 18, 66, 0.34)';
-      for (let cy = cMinY; cy <= cMaxY; cy++) {
-        for (let cx = cMinX; cx <= cMaxX; cx++) {
+          const c = getCrystalCell(cx, cy);
+          const cut = c.oct - c.hall;
           ctx.beginPath();
-          ctx.ellipse(cx * CELL + 20, cy * CELL + 38, ISLAND_R + 26, ISLAND_R + 18, 0, 0, TAU);
-          ctx.fill();
+          ctx.moveTo(c.ox - cut, c.oy - c.hall);
+          ctx.lineTo(c.ox + cut, c.oy - c.hall);
+          ctx.lineTo(c.ox + c.hall, c.oy - cut);
+          ctx.lineTo(c.ox + c.hall, c.oy + cut);
+          ctx.lineTo(c.ox + cut, c.oy + c.hall);
+          ctx.lineTo(c.ox - cut, c.oy + c.hall);
+          ctx.lineTo(c.ox - c.hall, c.oy + cut);
+          ctx.lineTo(c.ox - c.hall, c.oy - cut);
+          ctx.closePath();
+          ctx.strokeStyle = 'rgba(48, 86, 98, 0.72)';
+          ctx.lineWidth = 7;
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(116, 238, 250, 0.34)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
         }
       }
-      // PASS 2c: dalekie gwiazdy (parallaksa 0.45)
+    } else if (biome === 'sky') {
+      const cMinX = Math.floor(left / SKY_CELL) - 1;
+      const cMaxX = Math.ceil(right / SKY_CELL) + 1;
+      const cMinY = Math.floor(top / SKY_CELL) - 1;
+      const cMaxY = Math.ceil(bottom / SKY_CELL) + 1;
+      const skyCloudImg = A.arch_cloud_sky;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left - 60, top - 60, (right - left) + 120, (bottom - top) + 120);
       for (let cy = cMinY; cy <= cMaxY; cy++) {
         for (let cx = cMinX; cx <= cMaxX; cx++) {
-          const ox = cx * CELL;
-          const oy = cy * CELL;
-          for (let k = 0; k < 10; k++) {
-            const hx = (((cx * 73 + cy * 151 + k * 97) % 997) + 997) % 997 / 997;
-            const hy = (((cx * 211 + cy * 89 + k * 61) % 991) + 991) % 991 / 991;
-            const tw = 0.45 + 0.55 * Math.sin(t * 2.6 + k * 1.7 + cx * 7 + cy * 11);
-            const stx = ox - HALF + hx * CELL + (camX - ox) * 0.45;
-            const sty = oy - HALF + hy * CELL + (camY - oy) * 0.45;
-            drawSparkle4(ctx, stx, sty, 2.5 + tw * 3.5, t * 0.4 + k, k % 3 === 0 ? '#ffe89c' : '#e2ecff', tw * 0.8);
+          const c = getSkyCell(cx, cy);
+          ctx.moveTo(c.ox + c.rad, c.oy);
+          ctx.arc(c.ox, c.oy, c.rad, 0, TAU, true);
+        }
+      }
+      ctx.clip('evenodd');
+      ctx.fillStyle = '#584b9c';
+      ctx.fillRect(left - 60, top - 60, (right - left) + 120, (bottom - top) + 120);
+
+      for (let cy = cMinY; cy <= cMaxY; cy++) {
+        for (let cx = cMinX; cx <= cMaxX; cx++) {
+          const ox = cx * SKY_CELL;
+          const oy = cy * SKY_CELL;
+          for (let k = 0; k < 3; k++) {
+            const drift = ((t * 10 + k * 170 + cx * 60) % 340 + 340) % 340 - 170;
+            const clx = ox + (k - 1) * 320 + drift + (camX - ox) * 0.25;
+            const cly = oy + ((k & 1) ? 310 : -310) + (camY - oy) * 0.25;
+            drawSoftCloud(ctx, clx, cly, 260, 170, '#efe4ff', 0.48, skyCloudImg, ((cx + cy + k) & 1) === 1);
           }
-        }
-      }
-      // PASS 2d: malowane obłoki Studio Ghibli dryfujące pod wyspami (parallaksa 0.3)
-      for (let cy = cMinY; cy <= cMaxY; cy++) {
-        for (let cx = cMinX; cx <= cMaxX; cx++) {
-          const ox = cx * CELL;
-          const oy = cy * CELL;
-          for (let k = 0; k < 4; k++) {
-            const sxk = k % 2 === 0 ? -1 : 1;
-            const syk = k < 2 ? -1 : 1;
-            const drift = ((t * 9 + k * 140 + cx * 60) % 260 + 260) % 260 - 130;
-            const clx = ox + sxk * 395 + drift + (camX - ox) * 0.3;
-            const cly = oy + syk * 395 + (camY - oy) * 0.3;
-            drawSoftCloud(ctx, clx, cly, 255, 165, '#efe4ff', 0.52, skyCloudImg, ((cx + cy + k) & 1) === 1);
-            drawSoftCloud(ctx, clx + 74, cly + 32, 175, 115, '#ffd9ec', 0.34, skyCloudImg, ((cx + k) & 1) === 0);
-          }
-        }
-      }
-      // PASS 2e: bliższe obłoki przelatujące pod mostami (parallaksa -0.15)
-      for (let cy = cMinY; cy <= cMaxY; cy++) {
-        for (let cx = cMinX; cx <= cMaxX; cx++) {
-          const ox = cx * CELL;
-          const oy = cy * CELL;
-          const drift = ((t * 20 + cy * 90 + cx * 37) % 880 + 880) % 880 - 440;
-          drawSoftCloud(ctx, ox + drift - (camX - ox) * 0.15, oy + 405 - (camY - oy) * 0.15, 290, 185, '#ffffff', 0.30, skyCloudImg, (cy & 1) === 1);
         }
       }
       ctx.restore();
 
-      // PASS 3a: Rzeźbiony marmurowo-złoty gzyms każdej latającej wyspy
       for (let cy = cMinY; cy <= cMaxY; cy++) {
         for (let cx = cMinX; cx <= cMaxX; cx++) {
-          const ox = cx * CELL;
-          const oy = cy * CELL;
-          ctx.save();
+          const c = getSkyCell(cx, cy);
           ctx.beginPath();
-          ctx.arc(ox, oy, ISLAND_R + 2, 0, TAU);
-          ctx.strokeStyle = 'rgba(26, 20, 52, 0.62)';
-          ctx.lineWidth = 15;
+          ctx.arc(c.ox, c.oy, c.rad + 2, 0, TAU);
+          ctx.strokeStyle = 'rgba(26, 20, 52, 0.58)';
+          ctx.lineWidth = 14;
           ctx.stroke();
-
           ctx.beginPath();
-          ctx.arc(ox, oy, ISLAND_R, 0, TAU);
+          ctx.arc(c.ox, c.oy, c.rad, 0, TAU);
           ctx.strokeStyle = '#e5dcc8';
-          ctx.lineWidth = 10;
+          ctx.lineWidth = 9;
           ctx.stroke();
-
           ctx.beginPath();
-          ctx.arc(ox, oy, ISLAND_R + 4.5, 0, TAU);
-          ctx.strokeStyle = 'rgba(218, 174, 88, 0.85)';
+          ctx.arc(c.ox, c.oy, c.rad + 4.5, 0, TAU);
+          ctx.strokeStyle = 'rgba(224, 180, 92, 0.85)';
           ctx.lineWidth = 2.2;
           ctx.stroke();
-
-          ctx.beginPath();
-          ctx.arc(ox, oy, ISLAND_R - 4.5, 0, TAU);
-          ctx.strokeStyle = 'rgba(232, 192, 108, 0.78)';
-          ctx.lineWidth = 2.0;
-          ctx.stroke();
-          ctx.restore();
         }
       }
+    }
 
-      // PASS 3b: Pełne ręcznie malowane marmurowo-złote mosty gwiazd
-      const drawFullSkyBridge = (bx, by, horiz) => {
-        const bw = 204;
-        const bh = 344;
-        ctx.save();
-        ctx.translate(bx, by);
-        if (horiz) ctx.rotate(Math.PI * 0.5);
-        ctx.fillStyle = 'rgba(24, 16, 54, 0.34)';
-        drawRoundedRectPath(ctx, -bw * 0.42 + 10, -112 + 12, bw * 0.84, 224, 16);
-        ctx.fill();
-        if (isImageReady(skyBridgeImg)) {
-          ctx.drawImage(skyBridgeImg, -bw * 0.5, -bh * 0.5, bw, bh);
-        } else {
-          ctx.fillStyle = '#efe6d2';
-          drawRoundedRectPath(ctx, -BR, -124, BR * 2, 248, 14);
-          ctx.fill();
-        }
-        for (const [gx, gy] of [[-70, -144], [70, -144], [-70, 144], [70, 144]]) {
-          drawSoftGlow(ctx, gx, gy, 32, '#ffe494', 0.42, 'lighter');
-        }
-        ctx.restore();
-      };
-
-      for (let cy = cMinY; cy <= cMaxY; cy++) {
-        for (let cx = cMinX; cx <= cMaxX; cx++) {
-          const ox = cx * CELL;
-          const oy = cy * CELL;
-          drawFullSkyBridge(ox, oy + HALF, false);
-          drawFullSkyBridge(ox + HALF, oy, true);
-        }
-      }
+    // Shared ground sprites (bridges, riverbank boulders, autumn plazas & stepping stones)
+    const items = [];
+    collectBiomeGroundItems(biome, camX, camY, viewW, viewH, A, items, null, t);
+    for (let i = 0; i < items.length; i++) {
+      drawGroundItem2D(ctx, items[i]);
     }
 
     ctx.restore();
   }
 
-  // 3/4 Y-sorted Biome Architecture (Autumn mossy ruin boulder walls & glowing lantern gateway pillars!)
+  // 3/4 Y-sorted Biome Architecture (Organic Autumn mossy ruin walls, crumbled wings & cloister pillars!)
   function collectBiomeYItems(biomeStyle, camX, camY, viewW, viewH, assets, ySorted, lights) {
     const biome = normalizeBiome(biomeStyle);
     if (biome !== 'autumn' || !Array.isArray(ySorted)) return;
@@ -6920,81 +7126,104 @@
     const wallV = A.arch_wall_autumn_v;
     const pillar = A.arch_pillar_autumn;
 
-    const CELL = 860;
-    const HALF = 430;
     const left = camX - viewW * 0.5 - 260;
     const right = camX + viewW * 0.5 + 260;
     const top = camY - viewH * 0.5 - 260;
     const bottom = camY + viewH * 0.5 + 260;
 
-    const cMinX = Math.floor((left + HALF) / CELL) - 1;
-    const cMaxX = Math.ceil((right + HALF) / CELL);
-    const cMinY = Math.floor((top + HALF) / CELL) - 1;
-    const cMaxY = Math.ceil((bottom + HALF) / CELL);
+    const cMinX = Math.floor((left + AUTUMN_HALF) / AUTUMN_CELL) - 1;
+    const cMaxX = Math.ceil((right + AUTUMN_HALF) / AUTUMN_CELL);
+    const cMinY = Math.floor((top + AUTUMN_HALF) / AUTUMN_CELL) - 1;
+    const cMaxY = Math.ceil((bottom + AUTUMN_HALF) / AUTUMN_CELL);
+
+    const pushLight = (lx, ly) => {
+      if (Array.isArray(lights) && Math.abs(lx - camX) < viewW * 0.68 && Math.abs(ly - camY) < viewH * 0.68) {
+        lights.push({ x: lx, y: ly, r: 155, color: '#ffb84d', intensity: 0.86 });
+      }
+    };
 
     for (let cy = cMinY; cy <= cMaxY; cy++) {
-      const oy = cy * CELL;
-      const wy = oy + HALF;
+      const oy = cy * AUTUMN_CELL;
+      const wy = oy + AUTUMN_HALF;
 
       for (let cx = cMinX; cx <= cMaxX; cx++) {
-        const ox = cx * CELL;
-        const wx = ox + HALF;
+        const ox = cx * AUTUMN_CELL;
+        const wx = ox + AUTUMN_HALF;
 
-        // 1. Poziome odcinki omszałego muru wzdłuż y = wy (po obu stronach bramy N/S w ox)
-        ySorted.push({
-          kind: 'arch', sub: 'wall_h', img: wallH,
-          x: ox - 270, y: wy + 52, w: 336, h: 164, flipX: false, sortY: wy + 48
-        });
-        ySorted.push({
-          kind: 'arch', sub: 'wall_h', img: wallH,
-          x: ox + 270, y: wy + 52, w: 336, h: 164, flipX: true, sortY: wy + 48
-        });
-
-        // Dwa filary z latarnią przy bramie N/S (ox ± 128, wy — poza światłem przejścia [-104..+104])
-        for (const sg of [-1, 1]) {
-          const px = ox + sg * 128;
-          ySorted.push({
-            kind: 'arch', sub: 'pillar', img: pillar,
-            x: px, y: wy + 52, w: 82, h: 166, flipX: sg > 0, sortY: wy + 53
-          });
-          if (Array.isArray(lights) && Math.abs(px - camX) < viewW * 0.65 && Math.abs(wy - camY) < viewH * 0.65) {
-            lights.push({ x: px, y: wy - 92, r: 155, color: '#ffb84d', intensity: 0.86 });
+        // 1. Horizontal wall edge along y = wy
+        const eH = getAutumnEdgeType(cx, cy, true);
+        if (eH === 'gate') {
+          ySorted.push({ kind: 'arch', sub: 'wall_h', img: wallH, x: ox - 270, y: wy + 52, w: 336, h: 164, flipX: false, sortY: wy + 48 });
+          ySorted.push({ kind: 'arch', sub: 'wall_h', img: wallH, x: ox + 270, y: wy + 52, w: 336, h: 164, flipX: true, sortY: wy + 48 });
+          for (const sg of [-1, 1]) {
+            const px = ox + sg * 128;
+            ySorted.push({ kind: 'arch', sub: 'pillar', img: pillar, x: px, y: wy + 52, w: 82, h: 166, flipX: sg > 0, sortY: wy + 53 });
+            pushLight(px, wy - 92);
           }
+        } else if (eH === 'solid') {
+          ySorted.push({ kind: 'arch', sub: 'wall_h', img: wallH, x: ox - 215, y: wy + 52, w: 430, h: 168, flipX: false, sortY: wy + 48 });
+          ySorted.push({ kind: 'arch', sub: 'wall_h', img: wallH, x: ox + 215, y: wy + 52, w: 430, h: 168, flipX: true, sortY: wy + 48 });
+          ySorted.push({ kind: 'arch', sub: 'pillar', img: pillar, x: ox, y: wy + 53, w: 84, h: 170, flipX: (cx & 1) === 1, sortY: wy + 54 });
+          pushLight(ox, wy - 92);
+        } else if (eH === 'crumbled_a') {
+          ySorted.push({ kind: 'arch', sub: 'wall_h', img: wallH, x: ox - 238, y: wy + 52, w: 392, h: 164, flipX: false, sortY: wy + 48 });
+          ySorted.push({ kind: 'arch', sub: 'pillar', img: pillar, x: ox - 44, y: wy + 52, w: 80, h: 162, flipX: false, sortY: wy + 53 });
+          pushLight(ox - 44, wy - 90);
+        } else if (eH === 'crumbled_b') {
+          ySorted.push({ kind: 'arch', sub: 'wall_h', img: wallH, x: ox + 238, y: wy + 52, w: 392, h: 164, flipX: true, sortY: wy + 48 });
+          ySorted.push({ kind: 'arch', sub: 'pillar', img: pillar, x: ox + 44, y: wy + 52, w: 80, h: 162, flipX: true, sortY: wy + 53 });
+          pushLight(ox + 44, wy - 90);
         }
 
-        // 2. Pionowe odcinki omszałego muru wzdłuż x = wx (powyżej i poniżej bramy E/W w oy)
-        ySorted.push({
-          kind: 'arch', sub: 'wall_v', img: wallV,
-          x: wx, y: oy - 266, w: 146, h: 342, flipX: ((cx + cy) & 1) === 1, sortY: oy - 96
-        });
-        ySorted.push({
-          kind: 'arch', sub: 'wall_v', img: wallV,
-          x: wx, y: oy + 266, w: 146, h: 342, flipX: ((cx + cy) & 1) === 0, sortY: oy + 422
-        });
-
-        // Dwa filary z latarnią przy bramie E/W (wx, oy ± 114)
-        ySorted.push({
-          kind: 'arch', sub: 'pillar', img: pillar,
-          x: wx, y: oy - 96, w: 82, h: 166, flipX: false, sortY: oy - 94
-        });
-        ySorted.push({
-          kind: 'arch', sub: 'pillar', img: pillar,
-          x: wx, y: oy + 134, w: 82, h: 166, flipX: true, sortY: oy + 132
-        });
-        if (Array.isArray(lights) && Math.abs(wx - camX) < viewW * 0.65) {
-          if (Math.abs(oy - 114 - camY) < viewH * 0.65) {
-            lights.push({ x: wx, y: oy - 238, r: 155, color: '#ffb84d', intensity: 0.86 });
-          }
-          if (Math.abs(oy + 114 - camY) < viewH * 0.65) {
-            lights.push({ x: wx, y: oy - 8, r: 155, color: '#ffb84d', intensity: 0.86 });
-          }
+        // 2. Vertical wall edge along x = wx
+        const eV = getAutumnEdgeType(cx, cy, false);
+        if (eV === 'gate') {
+          ySorted.push({ kind: 'arch', sub: 'wall_v', img: wallV, x: wx, y: oy - 266, w: 146, h: 342, flipX: ((cx + cy) & 1) === 1, sortY: oy - 96 });
+          ySorted.push({ kind: 'arch', sub: 'wall_v', img: wallV, x: wx, y: oy + 266, w: 146, h: 342, flipX: ((cx + cy) & 1) === 0, sortY: oy + 422 });
+          ySorted.push({ kind: 'arch', sub: 'pillar', img: pillar, x: wx, y: oy - 96, w: 82, h: 166, flipX: false, sortY: oy - 94 });
+          ySorted.push({ kind: 'arch', sub: 'pillar', img: pillar, x: wx, y: oy + 134, w: 82, h: 166, flipX: true, sortY: oy + 132 });
+          pushLight(wx, oy - 238);
+          pushLight(wx, oy - 8);
+        } else if (eV === 'solid') {
+          ySorted.push({ kind: 'arch', sub: 'wall_v', img: wallV, x: wx, y: oy - 210, w: 150, h: 436, flipX: ((cx + cy) & 1) === 1, sortY: oy + 8 });
+          ySorted.push({ kind: 'arch', sub: 'wall_v', img: wallV, x: wx, y: oy + 210, w: 150, h: 436, flipX: ((cx + cy) & 1) === 0, sortY: oy + 422 });
+          ySorted.push({ kind: 'arch', sub: 'pillar', img: pillar, x: wx, y: oy + 24, w: 84, h: 168, flipX: (cy & 1) === 1, sortY: oy + 26 });
+          pushLight(wx, oy - 118);
+        } else if (eV === 'crumbled_a') {
+          ySorted.push({ kind: 'arch', sub: 'wall_v', img: wallV, x: wx, y: oy - 236, w: 146, h: 396, flipX: ((cx + cy) & 1) === 1, sortY: oy - 38 });
+          ySorted.push({ kind: 'arch', sub: 'pillar', img: pillar, x: wx, y: oy - 36, w: 80, h: 162, flipX: false, sortY: oy - 34 });
+          pushLight(wx, oy - 178);
+        } else if (eV === 'crumbled_b') {
+          ySorted.push({ kind: 'arch', sub: 'wall_v', img: wallV, x: wx, y: oy + 236, w: 146, h: 396, flipX: ((cx + cy) & 1) === 0, sortY: oy + 422 });
+          ySorted.push({ kind: 'arch', sub: 'pillar', img: pillar, x: wx, y: oy + 76, w: 80, h: 162, flipX: true, sortY: oy + 78 });
+          pushLight(wx, oy - 66);
         }
 
-        // 3. Narożny omszały filar z latarnią spinający skrzyżowanie 4 murów (wx, wy)
-        ySorted.push({
-          kind: 'arch', sub: 'pillar', img: pillar,
-          x: wx, y: wy + 54, w: 90, h: 182, flipX: (cx & 1) === 1, sortY: wy + 55
-        });
+        // 3. Corner pillar at (wx, wy) ONLY if at least one incident wall actually reaches that corner!
+        const eHNext = getAutumnEdgeType(cx + 1, cy, true);
+        const eVNext = getAutumnEdgeType(cx, cy + 1, false);
+        const touchesCorner =
+          (eH === 'gate' || eH === 'solid' || eH === 'crumbled_b') ||
+          (eHNext === 'gate' || eHNext === 'solid' || eHNext === 'crumbled_a') ||
+          (eV === 'gate' || eV === 'solid' || eV === 'crumbled_b') ||
+          (eVNext === 'gate' || eVNext === 'solid' || eVNext === 'crumbled_a');
+        if (touchesCorner) {
+          ySorted.push({ kind: 'arch', sub: 'pillar', img: pillar, x: wx, y: wy + 54, w: 90, h: 182, flipX: (cx & 1) === 1, sortY: wy + 55 });
+        }
+
+        // 4. Optional Ruined Cloister pillars in overgrown glades
+        const info = getAutumnCellInfo(cx, cy);
+        if (info.hasCloister) {
+          for (const [dxp, dyp] of [[-165, -145], [165, -145], [-165, 165], [165, 165]]) {
+            if (hash2(cx * 31 + dxp, cy * 47 + dyp) < 0.72) {
+              ySorted.push({
+                kind: 'arch', sub: 'pillar', img: pillar,
+                x: ox + dxp, y: oy + dyp, w: 76, h: 154, flipX: dxp > 0, sortY: oy + dyp + 2
+              });
+              pushLight(ox + dxp, oy + dyp - 125);
+            }
+          }
+        }
       }
     }
   }
@@ -7047,6 +7276,34 @@
       }
     }
     ctx.restore();
+  }
+
+  function getBiomeLayoutApi() {
+    return {
+      MEADOW_SHIFT_X, MEADOW_SHIFT_Y, MEADOW_WAVES, MEADOW_RIVER_HALF,
+      FROST_SHIFT_X, FROST_SHIFT_Y, FROST_WAVES, FROST_CREV_HALF,
+      CRYSTAL_CELL, SKY_CELL, AUTUMN_CELL, AUTUMN_HALF,
+      getCrystalCell, getCrystalEdge,
+      getSkyCell, getSkyEdge,
+      getAutumnEdgeType, getAutumnCellInfo,
+      meadowFieldGrad, frostFieldGrad,
+      collectBiomeGroundItems
+    };
+  }
+
+  function getInternalRenderHelpers() {
+    ensureInit();
+    return {
+      PROP_SPECS,
+      sampleDayState,
+      normalizeBiome,
+      getGlowStamp,
+      getGodRayStamp,
+      getShadowStamp: () => state.shadowStamp,
+      getFgMotes: () => state.fgMotes || [],
+      getCornerFoliage: () => state.cornerFoliage || [],
+      getSpellOpacity: () => state.spellOpacity
+    };
   }
 
   // ---------------------------------------------------------------------------
@@ -7164,8 +7421,11 @@
     drawMeadow,
     evalBiomeArchitecture,
     drawBiomeArchitecture,
+    collectBiomeGroundItems,
     collectBiomeYItems,
     drawBiomeYItem,
+    getBiomeLayoutApi,
+    getInternalRenderHelpers,
     drawSpriteEntity,
     drawProp,
     drawSpellFirefly,

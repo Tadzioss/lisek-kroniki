@@ -1848,7 +1848,6 @@
     font-weight: 700;
     color: var(--gold-bright);
     white-space: nowrap;
-    backdrop-filter: blur(6px);
   }
   .pill-sep { color: rgba(246, 207, 120, 0.48); }
   .endless-tag {
@@ -1903,7 +1902,6 @@
     margin-left: -14px;
     min-width: min(246px, 38vw);
     box-shadow: 0 7px 22px rgba(0, 0, 0, 0.46);
-    backdrop-filter: blur(7px);
   }
   .hp-row {
     display: flex;
@@ -2123,7 +2121,6 @@
     justify-content: center;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
     transition: all 0.16s ease;
-    backdrop-filter: blur(6px);
   }
   .hud-icon-btn:hover {
     background: rgba(28, 46, 56, 0.95);
@@ -2150,7 +2147,6 @@
     background: linear-gradient(180deg, rgba(42, 14, 24, 0.94), rgba(18, 10, 18, 0.96));
     border: 1.5px solid rgba(255, 198, 108, 0.66);
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.68), 0 0 24px rgba(232, 67, 98, 0.34);
-    backdrop-filter: blur(7px);
   }
   #bossBarWrap.visible { display: flex; }
   .boss-portrait {
@@ -3058,7 +3054,6 @@
       0 8px 24px rgba(0, 0, 0, 0.58),
       0 0 18px rgba(246, 207, 120, 0.2),
       inset 0 0 14px rgba(126, 227, 255, 0.14);
-    backdrop-filter: blur(6px);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -4777,7 +4772,7 @@
     <div class="settings-section">
       <div class="settings-section-title">
         <span>📱 Aplikacja PWA i Aktualizacje</span>
-        <span id="pwaVersionBadge" class="vfx-pct-pill">v3.3.0</span>
+        <span id="pwaVersionBadge" class="vfx-pct-pill">v4.0.0</span>
       </div>
       <div class="pwa-version-row">
         <span id="pwaOfflineStatus" class="pwa-status-pill">✨ Tryb lokalny</span>
@@ -4849,6 +4844,7 @@
 <script src="lisek_data.js"></script>
 <script src="lisek_audio.js"></script>
 <script src="lisek_vfx.js"></script>
+<script src="lisek_webgl.js"></script>
 <script src="lisek_game.js"></script>
 
 <script>
@@ -7687,6 +7683,14 @@
       if (state.settings && state.settings.vfxOpacity !== undefined && typeof window.LisekGame.setVfxOpacity === 'function') {
         window.LisekGame.setVfxOpacity(state.settings.vfxOpacity);
       }
+      // Pokaż aktywny silnik graficzny w Ustawieniach (⚡ WebGL2 / Canvas 2D)
+      if (typeof window.LisekGame.getRendererInfo === 'function') {
+        const rInfo = window.LisekGame.getRendererInfo();
+        const badge = document.getElementById('pwaVersionBadge');
+        if (badge && rInfo && rInfo.backend === 'webgl2') {
+          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '4.0.0') + ' • ⚡ WebGL2';
+        }
+      }
       // Safety fallback in case assets were cached or loaded synchronously
       setTimeout(() => el.loadingOverlay.classList.add('hidden'), 1600);
     } else {
@@ -7714,7 +7718,7 @@
 <script>
 (function(){
   'use strict';
-  var APP_VERSION = '3.3.0';
+  var APP_VERSION = '4.0.0';
   window.__LISEK_APP_VERSION__ = APP_VERSION;
 
   var versionBadge = document.getElementById('pwaVersionBadge');
@@ -7727,7 +7731,10 @@
   var hubInstallBtn = document.getElementById('hubInstallBtn');
   var settingsInstallBtn = document.getElementById('pwaSettingsInstallBtn');
 
-  if (versionBadge) versionBadge.textContent = 'v' + APP_VERSION;
+  if (versionBadge) {
+    var rInf = window.LisekGame && typeof window.LisekGame.getRendererInfo === 'function' ? window.LisekGame.getRendererInfo() : null;
+    versionBadge.textContent = 'v' + APP_VERSION + (rInf && rInf.backend === 'webgl2' ? ' • ⚡ WebGL2' : '');
+  }
 
   var deferredInstallPrompt = null;
   var swRegistration = null;

@@ -243,10 +243,28 @@
       this.headless = false;
       this.customMetaStore = null;
       this.canvas = canvas || null;
-      this.ctx = this.canvas && typeof this.canvas.getContext === 'function'
-        ? this.canvas.getContext('2d')
-        : null;
       this.callbacks = callbacks || {};
+      this.glRenderer = null;
+      this.ctx = null;
+      this._frameLights = [];
+      this._frameGroundProps = [];
+      this._frameYSorted = [];
+
+      const vfx = getVFX();
+      if (vfx && typeof vfx.init === 'function') {
+        try {
+          vfx.init(this.viewW || 1280, this.viewH || 720);
+        } catch (_) {}
+      }
+
+      const force2d = (typeof window !== 'undefined' && window.location && /renderer=2d/.test(window.location.search || ''));
+      const webglMod = !force2d && (typeof window !== 'undefined' ? window.LisekWebGL : global.LisekWebGL);
+      if (this.canvas && webglMod && typeof webglMod.createRenderer === 'function') {
+        this.glRenderer = webglMod.createRenderer(this.canvas);
+      }
+      if (!this.glRenderer && this.canvas && typeof this.canvas.getContext === 'function') {
+        this.ctx = this.canvas.getContext('2d');
+      }
 
       this._loadAssets();
       this._handleResize();
@@ -274,13 +292,6 @@
         }
       }
 
-      const vfx = getVFX();
-      if (vfx && typeof vfx.init === 'function') {
-        try {
-          vfx.init(this.viewW, this.viewH);
-        } catch (_) {}
-      }
-
       // Synchronizuj zapisany suwak przezroczystości zaklęć
       const ms = this._getMetaStore();
       if (ms && vfx && typeof vfx.setSpellOpacity === 'function') {
@@ -292,6 +303,17 @@
 
       this._startLoop();
       return true;
+    }
+
+    _isTallTree(type) {
+      return TALL_TREE_TYPES.has(type);
+    }
+
+    getRendererInfo() {
+      if (this.glRenderer && typeof this.glRenderer.getStats === 'function') {
+        return this.glRenderer.getStats();
+      }
+      return { backend: this.headless ? 'headless' : 'canvas2d', drawCalls: 0, quads: 0 };
     }
 
     initHeadless(customMetaStore, callbacks) {
@@ -406,6 +428,11 @@
       if (vfx && typeof vfx.resize === 'function') {
         try {
           vfx.resize(this.viewW, this.viewH);
+        } catch (_) {}
+      }
+      if (this.glRenderer && typeof this.glRenderer.resize === 'function') {
+        try {
+          this.glRenderer.resize(this.viewW, this.viewH, this.dpr);
         } catch (_) {}
       }
     }
@@ -5918,9 +5945,10 @@
       const r = this.run;
       const pl = r.player;
       const pullR2 = r.stats.pickupRadius * r.stats.pickupRadius;
+      const pickups = r.pickups;
 
-      for (let i = r.pickups.length - 1; i >= 0; i--) {
-        const pk = r.pickups[i];
+      for (let i = pickups.length - 1; i >= 0; i--) {
+        const pk = pickups[i];
         pk.life -= dt;
         const d2 = distSq(pk.x, pk.y, pl.x, pl.y);
 
@@ -5942,7 +5970,8 @@
             this._addFloatText(pl.x, pl.y - 32, `+${heal} HP`, '#78f5ad', 1.1);
             this._audio('heal');
           } else if (pk.type === 'magnet') {
-            for (const other of r.pickups) {
+            for (let j = 0; j < pickups.length; j++) {
+              const other = pickups[j];
               if (other.type === 'xp' || other.type === 'stardust') other.magnetized = true;
             }
             this._addFloatText(pl.x, pl.y - 34, 'MAGNES!', '#8ce8ff', 1.2);
@@ -5952,11 +5981,42 @@
             this._addFloatText(pl.x, pl.y - 30, `+${pk.value} ✨`, '#ffe066', 1.05);
             this._audio('xp');
           }
-          r.pickups.splice(i, 1);
+          pickups[i] = pickups[pickups.length - 1];
+          pickups.pop();
           continue;
         }
 
-        if (pk.life <= 0) r.pickups.splice(i, 1);
+        if (pk.life <= 0) {
+          pickups[i] = pickups[pickups.length - 1];
+          pickups.pop();
+        }
+      }
+
+      // 120Hz Bezstratne scalanie kryształków XP w większe klejnoty (0 utraty XP, 3-5x mniej obiektów w tłumie!)
+      if (pickups.length > 75) {
+        r._xpMergeCd = (r._xpMergeCd || 0) - dt;
+        if (r._xpMergeCd <= 0) {
+          r._xpMergeCd = 0.25;
+          const mergeR2 = 64 * 64;
+          for (let i = pickups.length - 1; i >= 1 && pickups.length > 65; i--) {
+            const a = pickups[i];
+            if (a.type !== 'xp' || a.magnetized || a.tier >= 2) continue;
+            const scanStart = Math.max(0, i - 28);
+            for (let j = i - 1; j >= scanStart; j--) {
+              const b = pickups[j];
+              if (b.type !== 'xp' || b.magnetized) continue;
+              if (distSq(a.x, a.y, b.x, b.y) <= mergeR2) {
+                b.value += a.value;
+                b.life = Math.max(b.life, a.life);
+                if (b.value >= 35) b.tier = 2;
+                else if (b.value >= 12) b.tier = Math.max(b.tier, 1);
+                pickups[i] = pickups[pickups.length - 1];
+                pickups.pop();
+                break;
+              }
+            }
+          }
+        }
       }
 
       // Skrzynie Skarbów na polanie
@@ -5997,20 +6057,29 @@
       if (this.headless) return;
       const r = this.run;
       if (!r) return;
+      const parts = r.particles;
       for (let i = 0; i < count; i++) {
-        if (r.particles.length >= MAX_PARTICLES) r.particles.shift();
         const a = Math.random() * TAU;
         const sp = randRange(speed * 0.25, speed);
-        r.particles.push({
-          x,
-          y,
-          vx: Math.cos(a) * sp,
-          vy: Math.sin(a) * sp,
-          size: randRange(2.2, 5.2),
-          color,
-          life: randRange(0.24, 0.55),
-          maxLife: 0.55
-        });
+        if (parts.length >= MAX_PARTICLES) {
+          // O(1) recycle instead of O(n) shift!
+          const idx = (r._partRing = ((r._partRing || 0) + 1) % MAX_PARTICLES);
+          const p = parts[idx];
+          p.x = x; p.y = y;
+          p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp;
+          p.size = randRange(2.2, 5.2); p.color = color;
+          p.life = randRange(0.24, 0.55); p.maxLife = 0.55;
+        } else {
+          parts.push({
+            x, y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp,
+            size: randRange(2.2, 5.2),
+            color,
+            life: randRange(0.24, 0.55),
+            maxLife: 0.55
+          });
+        }
       }
     }
 
@@ -6018,47 +6087,71 @@
       if (this.headless) return;
       const r = this.run;
       if (!r) return;
-      if (r.floatTexts.length >= MAX_FLOAT_TEXTS) r.floatTexts.shift();
-      r.floatTexts.push({
-        x,
-        y,
-        vy: -44,
-        text,
-        color: color || '#ffffff',
-        scale: scale || 1,
-        life: 0.72,
-        maxLife: 0.72
-      });
+      const fts = r.floatTexts;
+      if (fts.length >= MAX_FLOAT_TEXTS) {
+        const idx = (r._ftRing = ((r._ftRing || 0) + 1) % MAX_FLOAT_TEXTS);
+        const ft = fts[idx];
+        ft.x = x; ft.y = y; ft.vy = -44;
+        ft.text = text; ft.color = color || '#ffffff'; ft.scale = scale || 1;
+        ft.life = 0.72; ft.maxLife = 0.72;
+      } else {
+        fts.push({
+          x, y, vy: -44, text,
+          color: color || '#ffffff',
+          scale: scale || 1,
+          life: 0.72, maxLife: 0.72
+        });
+      }
     }
 
     _updateParticlesAndText(dt) {
       if (this.headless) return;
       const r = this.run;
-      for (let i = r.particles.length - 1; i >= 0; i--) {
-        const pt = r.particles[i];
+      const dampP = Math.pow(0.08, dt);
+      const dampT = Math.pow(0.25, dt);
+      const parts = r.particles;
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const pt = parts[i];
         pt.life -= dt;
+        if (pt.life <= 0) {
+          parts[i] = parts[parts.length - 1];
+          parts.pop();
+          continue;
+        }
         pt.x += pt.vx * dt;
         pt.y += pt.vy * dt;
-        pt.vx *= Math.pow(0.08, dt);
-        pt.vy *= Math.pow(0.08, dt);
-        if (pt.life <= 0) r.particles.splice(i, 1);
+        pt.vx *= dampP;
+        pt.vy *= dampP;
       }
-      for (let i = r.floatTexts.length - 1; i >= 0; i--) {
-        const ft = r.floatTexts[i];
+      const fts = r.floatTexts;
+      for (let i = fts.length - 1; i >= 0; i--) {
+        const ft = fts[i];
         ft.life -= dt;
+        if (ft.life <= 0) {
+          fts[i] = fts[fts.length - 1];
+          fts.pop();
+          continue;
+        }
         ft.y += ft.vy * dt;
-        ft.vy *= Math.pow(0.25, dt);
-        if (ft.life <= 0) r.floatTexts.splice(i, 1);
+        ft.vy *= dampT;
       }
-      for (let i = r.coverSparks.length - 1; i >= 0; i--) {
-        const cs = r.coverSparks[i];
+      const sparks = r.coverSparks;
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const cs = sparks[i];
         cs.t += dt;
-        if (cs.t >= cs.dur) r.coverSparks.splice(i, 1);
+        if (cs.t >= cs.dur) {
+          sparks[i] = sparks[sparks.length - 1];
+          sparks.pop();
+        }
       }
-      for (let i = r.flashingProps.length - 1; i >= 0; i--) {
-        const fp = r.flashingProps[i];
+      const fprops = r.flashingProps;
+      for (let i = fprops.length - 1; i >= 0; i--) {
+        const fp = fprops[i];
         fp.coverFlash = Math.max(0, (fp.coverFlash || 0) - dt * 3.8);
-        if (fp.coverFlash <= 0) r.flashingProps.splice(i, 1);
+        if (fp.coverFlash <= 0) {
+          fprops[i] = fprops[fprops.length - 1];
+          fprops.pop();
+        }
       }
     }
 
@@ -6705,19 +6798,23 @@
 
     render() {
       if (this.headless) return;
-      const ctx = this.ctx;
       const vfx = getVFX();
-      if (!ctx || !vfx) return;
+      const glr = this.glRenderer;
+      const ctx = this.ctx;
+      if (!vfx || (!glr && !ctx)) return;
 
       const W = this.viewW;
       const H = this.viewH;
       const r = this.run;
 
-      ctx.save();
-      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-
       // Jeśli jesteśmy w Hubie — lekkie tło podglądowe
       if (!r) {
+        if (glr) {
+          glr.renderHub(this.assets, this.time, W, H);
+          return;
+        }
+        ctx.save();
+        ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
         vfx.drawMeadow(ctx, this.assets.bg_meadow, this.time * 18, this.time * 8, W, H, this.time, 0.15, 'meadow');
         ctx.restore();
         return;
@@ -6740,11 +6837,14 @@
       const camX = r.camX + shakeX;
       const camY = r.camY + shakeY;
 
-      // 1. Tło biomu (przestrzeń ekranu)
-      vfx.drawMeadow(ctx, bgImg, camX, camY, W, H, this.time, dayProgress, biome);
+      // Wspólne zbieranie świateł, rekwizytów i listy Y-sorting (zero zbędnych alokacji tablic!)
+      const lights = this._frameLights || (this._frameLights = []);
+      const groundProps = this._frameGroundProps || (this._frameGroundProps = []);
+      const ySorted = this._frameYSorted || (this._frameYSorted = []);
+      lights.length = 0;
+      groundProps.length = 0;
+      ySorted.length = 0;
 
-      // Zbieranie dynamicznych świateł dla drawLightingAndAtmosphere
-      const lights = [];
       const pl = r.player;
       lights.push({
         x: pl.x,
@@ -6754,7 +6854,6 @@
         intensity: 1.05
       });
 
-      // Zbieranie widocznych rekwizytów z chunków 440x440
       const worldLeft = camX - W * 0.5 - 160;
       const worldRight = camX + W * 0.5 + 160;
       const worldTop = camY - H * 0.5 - 180;
@@ -6764,9 +6863,6 @@
       const maxCx = Math.floor(worldRight / CHUNK_SIZE);
       const minCy = Math.floor(worldTop / CHUNK_SIZE);
       const maxCy = Math.floor(worldBottom / CHUNK_SIZE);
-
-      const groundProps = [];
-      const ySorted = [];
 
       for (let cy = minCy; cy <= maxCy; cy++) {
         for (let cx = minCx; cx <= maxCx; cx++) {
@@ -6787,7 +6883,6 @@
             } else if (prop.type === 'runestone') {
               lights.push({ x: prop.x, y: prop.y - 32 * s, r: 120, color: '#ffd972', intensity: 0.72 });
             } else if (prop.type === 'autumn_stump') {
-              // Zsynchronizowane z celownikiem #34: prop_autumn_stump (118x93, anchorY=0.84, nx=0.8211, ny=0.3334)
               lights.push({ x: prop.x + 118 * s * (0.8211 - 0.5), y: prop.y - 93 * s * (0.84 - 0.3334), r: 155, color: '#ffad48', intensity: 0.96 });
             } else if (prop.type === 'autumn_shrine') {
               lights.push({ x: prop.x - 96 * s * 0.04, y: prop.y - 126 * s * 0.44, r: 135, color: '#ffb84d', intensity: 0.84 });
@@ -6802,7 +6897,6 @@
             } else if (prop.type === 'crystal_pool') {
               lights.push({ x: prop.x, y: prop.y - 4 * s, r: 125, color: '#3cf2f0', intensity: 0.58 });
             } else if (prop.type === 'frost_lantern') {
-              // Zsynchronizowane z celownikiem #34: prop_frost_lantern (97x129, anchorY=0.88, nx=0.7121, ny=0.3915)
               lights.push({ x: prop.x + 97 * s * (0.7121 - 0.5), y: prop.y - 129 * s * (0.88 - 0.3915), r: 165, color: '#ffb84a', intensity: 0.98 });
             } else if (prop.type === 'frost_crystal') {
               lights.push({ x: prop.x, y: prop.y - 128 * s * 0.48, r: 135, color: '#9cf0ff', intensity: 0.85 });
@@ -6816,6 +6910,61 @@
           }
         }
       }
+
+      if (r.merchant) {
+        ySorted.push({ kind: 'merchant', sortY: r.merchant.y, m: r.merchant });
+        lights.push({ x: r.merchant.x, y: r.merchant.y - 48, r: 175, color: '#ffd86b', intensity: 0.96 });
+      }
+      if (r.pactAltar) {
+        ySorted.push({ kind: 'pact', sortY: r.pactAltar.y, pa: r.pactAltar });
+        lights.push({ x: r.pactAltar.x + 100 * (0.4764 - 0.5), y: r.pactAltar.y - 161 * (0.88 - 0.1461), r: 195, color: '#b478ff', intensity: 1.08 });
+      }
+      for (let i = 0; i < r.chests.length; i++) {
+        const ch = r.chests[i];
+        ySorted.push({ kind: 'chest', sortY: ch.y, ch });
+        lights.push({ x: ch.x, y: ch.y - 14, r: 120, color: '#ffd966', intensity: 0.9 });
+      }
+      for (let i = 0; i < r.moonClones.length; i++) {
+        const mc = r.moonClones[i];
+        ySorted.push({ kind: 'clone', sortY: mc.y, mc });
+        lights.push({ x: mc.x, y: mc.y - 16, r: 130, color: '#b7c9ff', intensity: 0.95 });
+      }
+      if (r.ult && r.ult.active && r.fox.id === 'moon' && r.ult.orbits.length > 0) {
+        for (let i = 0; i < r.ult.orbits.length; i++) {
+          const cl = r.ult.orbits[i];
+          ySorted.push({ kind: 'ult_clone', sortY: cl.y, cl });
+          lights.push({ x: cl.x, y: cl.y - 16, r: 110, color: '#c2d8ff', intensity: 0.9 });
+        }
+      }
+      for (let i = 0; i < r.enemies.length; i++) {
+        const e = r.enemies[i];
+        if (e.x < worldLeft || e.x > worldRight || e.y < worldTop || e.y > worldBottom) continue;
+        ySorted.push({ kind: 'enemy', sortY: e.y, e });
+        if (e.isBoss || e.isElite || e.id === 'lantern' || e.id === 'scarab') {
+          lights.push({ x: e.x, y: e.y - 18, r: e.isBoss ? 195 : e.isElite ? 120 : 85, color: e.isElite ? '#ffaa44' : (e.def.color || '#ffe066'), intensity: e.isBoss ? 1.0 : 0.78 });
+        }
+      }
+      ySorted.push({ kind: 'player', sortY: pl.y });
+      if (typeof vfx.collectBiomeYItems === 'function') {
+        vfx.collectBiomeYItems(biome, camX, camY, W, H, this.assets, ySorted, lights, this.time);
+      }
+      ySorted.sort((a, b) => a.sortY - b.sortY);
+
+      // Główna ścieżka: Hybrydowy silnik WebGL2 (batched GPU + shader wody + FBO lighting/bloom!)
+      if (glr) {
+        glr.renderFrame(this, vfx, {
+          W, H, r, biome, dayProgress, bossActive, bgImg, camX, camY, time: this.time,
+          lights, groundProps, ySorted, worldLeft, worldRight, worldTop, worldBottom
+        });
+        return;
+      }
+
+      // Automatyczny fallback Canvas 2D (dla urządzeń bez WebGL2)
+      ctx.save();
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+      // 1. Tło biomu (przestrzeń ekranu)
+      vfx.drawMeadow(ctx, bgImg, camX, camY, W, H, this.time, dayProgress, biome);
 
       // Przejście w przestrzeń świata
       ctx.save();
@@ -6927,47 +7076,7 @@
         }
       }
 
-      // 9. Zbuduj listę Y-sorting (rekwizyty pionowe + spotkania + skrzynie + klony + wrogowie + bossowie + Lisek)
-      if (r.merchant) {
-        ySorted.push({ kind: 'merchant', sortY: r.merchant.y, m: r.merchant });
-        lights.push({ x: r.merchant.x, y: r.merchant.y - 48, r: 175, color: '#ffd86b', intensity: 0.96 });
-      }
-      if (r.pactAltar) {
-        ySorted.push({ kind: 'pact', sortY: r.pactAltar.y, pa: r.pactAltar });
-        // Zsynchronizowane z celownikiem #34: prop_pact_altar (100x161, anchorY=0.88, orbNX=0.4764, orbNY=0.1461)
-        lights.push({ x: r.pactAltar.x + 100 * (0.4764 - 0.5), y: r.pactAltar.y - 161 * (0.88 - 0.1461), r: 195, color: '#b478ff', intensity: 1.08 });
-      }
-      for (let i = 0; i < r.chests.length; i++) {
-        const ch = r.chests[i];
-        ySorted.push({ kind: 'chest', sortY: ch.y, ch });
-        lights.push({ x: ch.x, y: ch.y - 14, r: 120, color: '#ffd966', intensity: 0.9 });
-      }
-      for (let i = 0; i < r.moonClones.length; i++) {
-        const mc = r.moonClones[i];
-        ySorted.push({ kind: 'clone', sortY: mc.y, mc });
-        lights.push({ x: mc.x, y: mc.y - 16, r: 130, color: '#b7c9ff', intensity: 0.95 });
-      }
-      if (r.ult && r.ult.active && r.fox.id === 'moon' && r.ult.orbits.length > 0) {
-        for (let i = 0; i < r.ult.orbits.length; i++) {
-          const cl = r.ult.orbits[i];
-          ySorted.push({ kind: 'ult_clone', sortY: cl.y, cl });
-          lights.push({ x: cl.x, y: cl.y - 16, r: 110, color: '#c2d8ff', intensity: 0.9 });
-        }
-      }
-      for (let i = 0; i < r.enemies.length; i++) {
-        const e = r.enemies[i];
-        if (e.x < worldLeft || e.x > worldRight || e.y < worldTop || e.y > worldBottom) continue;
-        ySorted.push({ kind: 'enemy', sortY: e.y, e });
-        if (e.isBoss || e.isElite || e.id === 'lantern' || e.id === 'scarab') {
-          lights.push({ x: e.x, y: e.y - 18, r: e.isBoss ? 195 : e.isElite ? 120 : 85, color: e.isElite ? '#ffaa44' : (e.def.color || '#ffe066'), intensity: e.isBoss ? 1.0 : 0.78 });
-        }
-      }
-      ySorted.push({ kind: 'player', sortY: pl.y });
-      if (typeof vfx.collectBiomeYItems === 'function') {
-        vfx.collectBiomeYItems(biome, camX, camY, W, H, this.assets, ySorted, lights, this.time);
-      }
-
-      ySorted.sort((a, b) => a.sortY - b.sortY);
+      // 9. Renderuj posortowaną listę Y-sorting (zbudowaną wyżej dla ścieżek WebGL2 i Canvas 2D)
 
       for (let i = 0; i < ySorted.length; i++) {
         const item = ySorted[i];
@@ -7619,6 +7728,7 @@
     setVfxOpacity: (v) => engine.setVfxOpacity(v),
     getVfxOpacity: () => engine.getVfxOpacity(),
     getAssets: () => engine.getAssets(),
+    getRendererInfo: () => engine.getRendererInfo(),
     isRunning: () => engine.isRunning(),
     step: (dt) => engine.step(dt),
     render: () => engine.render(),
