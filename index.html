@@ -3481,6 +3481,85 @@
     background: radial-gradient(circle, #fff0f4 0%, #ff3b5c 52%, #a60d2c 100%);
     box-shadow: 0 0 12px #ff3b5c;
   }
+  .gfx-tier-group {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 8px 0;
+  }
+  .gfx-tier-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 9px 8px;
+    border-radius: 11px;
+    background: rgba(14, 26, 34, 0.88);
+    border: 1.5px solid rgba(246, 207, 120, 0.28);
+    color: var(--text-soft);
+    font-family: var(--font-display);
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
+  }
+  .gfx-tier-btn:hover {
+    border-color: rgba(246, 207, 120, 0.62);
+    color: var(--gold-bright);
+    transform: translateY(-1px);
+  }
+  .gfx-tier-btn small {
+    font-family: var(--font-body);
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .gfx-tier-btn.active {
+    background: linear-gradient(180deg, rgba(246, 207, 120, 0.28), rgba(196, 134, 42, 0.22));
+    border-color: var(--gold-bright);
+    color: var(--gold-bright);
+    box-shadow: 0 0 16px rgba(246, 207, 120, 0.28), inset 0 1px 0 rgba(255, 248, 214, 0.35);
+  }
+  .gfx-tier-btn.active small {
+    color: #fff2c6;
+  }
+  .gfx-tier-btn[data-gfx-quality="ultra"].active {
+    background: linear-gradient(180deg, rgba(134, 224, 255, 0.24), rgba(246, 207, 120, 0.28));
+    border-color: #ffe896;
+    box-shadow: 0 0 20px rgba(132, 232, 255, 0.28), 0 0 14px rgba(246, 207, 120, 0.32);
+  }
+  .gfx-desc-box {
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--text-soft);
+    background: rgba(8, 16, 22, 0.78);
+    border: 1px solid rgba(246, 207, 120, 0.2);
+    border-radius: 10px;
+    padding: 8px 11px;
+    margin-top: 6px;
+  }
+  .pause-gfx-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: rgba(10, 18, 25, 0.82);
+    border: 1px solid rgba(246, 207, 120, 0.26);
+    margin-bottom: 12px;
+  }
+  .pause-gfx-bar .gfx-tier-group {
+    margin: 0;
+    flex: 1 1 230px;
+    gap: 6px;
+  }
+  .pause-gfx-bar .gfx-tier-btn {
+    padding: 6px 8px;
+    font-size: 12.5px;
+  }
   .save-actions-row {
     display: flex;
     flex-wrap: wrap;
@@ -4666,6 +4745,14 @@
       <input type="range" id="pauseVfxSlider" class="gilded-slider" min="30" max="100" step="5" value="100" aria-label="Przezroczystość zaklęć">
       <span id="pauseVfxVal" class="vfx-pct-pill">100%</span>
     </div>
+    <div class="pause-gfx-bar">
+      <span class="pause-vfx-label">🎨 Jakość Grafiki:</span>
+      <div id="pauseGfxGroup" class="gfx-tier-group" role="radiogroup" aria-label="Jakość grafiki">
+        <button type="button" class="gfx-tier-btn" data-gfx-quality="low">⚡ Niski</button>
+        <button type="button" class="gfx-tier-btn" data-gfx-quality="medium">✨ Średni</button>
+        <button type="button" class="gfx-tier-btn active" data-gfx-quality="ultra">🌟 Ultra</button>
+      </div>
+    </div>
     <div class="modal-btn-row" style="margin-bottom:14px;">
       <button type="button" id="pauseSfxBtn" class="icon-toggle-btn">🔊 SFX: Wł.</button>
       <button type="button" id="pauseMusicBtn" class="icon-toggle-btn">🎵 Muzyka: Wł.</button>
@@ -4721,7 +4808,29 @@
   <div class="modal-panel">
     <div class="modal-header">
       <h2 class="modal-title">⚙️ Ustawienia i Zapis Kronik</h2>
-      <p class="modal-subtitle">Dostosuj czytelność zaklęć i chroń swój postęp kopią JSON</p>
+      <p class="modal-subtitle">Dostosuj grafikę WebGL2, czytelność zaklęć i chroń swój postęp kopią JSON</p>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-section-title">
+        <span>🎨 Jakość Grafiki (WebGL2)</span>
+        <span id="settingsGfxPill" class="vfx-pct-pill">🌟 Ultra</span>
+      </div>
+      <div id="settingsGfxGroup" class="gfx-tier-group" role="radiogroup" aria-label="Jakość grafiki">
+        <button type="button" class="gfx-tier-btn" data-gfx-quality="low">
+          <span>⚡ Niski</span>
+          <small>Maks. FPS i bateria</small>
+        </button>
+        <button type="button" class="gfx-tier-btn" data-gfx-quality="medium">
+          <span>✨ Średni</span>
+          <small>Wiatr, cienie, odbicia</small>
+        </button>
+        <button type="button" class="gfx-tier-btn active" data-gfx-quality="ultra">
+          <span>🌟 Ultra</span>
+          <small>Na wypasie • Full FX</small>
+        </button>
+      </div>
+      <div id="settingsGfxDesc" class="gfx-desc-box">Pełen pakiet kinowy: bloom Gaussa, soczewkowe fale uderzeniowe, grading Ghibli (świt–noc), zorza polarna, iskry na wodzie i śniegu, dwuwarstwowy bokeh i lodowa ramka Zatrzymania Czasu.</div>
     </div>
 
     <div class="settings-section">
@@ -4772,7 +4881,7 @@
     <div class="settings-section">
       <div class="settings-section-title">
         <span>📱 Aplikacja PWA i Aktualizacje</span>
-        <span id="pwaVersionBadge" class="vfx-pct-pill">v4.0.1</span>
+        <span id="pwaVersionBadge" class="vfx-pct-pill">v4.1.0</span>
       </div>
       <div class="pwa-version-row">
         <span id="pwaOfflineStatus" class="pwa-status-pill">✨ Tryb lokalny</span>
@@ -5042,6 +5151,7 @@
     pauseStatsGrid: document.getElementById('pauseStatsGrid'),
     pauseVfxSlider: document.getElementById('pauseVfxSlider'),
     pauseVfxVal: document.getElementById('pauseVfxVal'),
+    pauseGfxGroup: document.getElementById('pauseGfxGroup'),
     pauseSfxBtn: document.getElementById('pauseSfxBtn'),
     pauseMusicBtn: document.getElementById('pauseMusicBtn'),
     pauseResumeBtn: document.getElementById('pauseResumeBtn'),
@@ -5063,6 +5173,9 @@
     summaryShrineBtn: document.getElementById('summaryShrineBtn'),
 
     settingsModal: document.getElementById('settingsModal'),
+    settingsGfxGroup: document.getElementById('settingsGfxGroup'),
+    settingsGfxPill: document.getElementById('settingsGfxPill'),
+    settingsGfxDesc: document.getElementById('settingsGfxDesc'),
     settingsVfxSlider: document.getElementById('settingsVfxSlider'),
     settingsVfxVal: document.getElementById('settingsVfxVal'),
     settingsVfxPreviewSpells: document.getElementById('settingsVfxPreviewSpells'),
@@ -5171,6 +5284,50 @@
       } else if (Store && typeof Store.setVfxOpacity === 'function') {
         Store.setVfxOpacity(alpha);
       }
+    }
+  }
+
+  const GFX_QUALITY_META = {
+    low: {
+      pill: '⚡ Niski',
+      desc: 'Klasyczny silnik WebGL2 — płynna woda, cienie i oświetlenie przy minimalnym obciążeniu GPU i baterii.'
+    },
+    medium: {
+      pill: '✨ Średni',
+      desc: 'Fale wiatru na koronach drzew, kierunkowe cienie i kontury słońca (rim-light), plamy światła przez liście, odbicia zaklęć w wodzie, runiczne kręgi i shadery lodu/ognia na wrogach.'
+    },
+    ultra: {
+      pill: '🌟 Ultra',
+      desc: 'Pełen pakiet kinowy: wszystko ze Średniego + 2-przebiegowy bloom Gaussa, soczewkowe fale uderzeniowe, grading Ghibli (świt–noc), zorza polarna, iskry na wodzie i śniegu, dwuwarstwowy bokeh i lodowa ramka Zatrzymania Czasu.'
+    }
+  };
+
+  function applyGraphicsQuality(rawVal, persist) {
+    const s = String(rawVal || '').toLowerCase();
+    const q = (s === 'low' || s === 'medium' || s === 'ultra') ? s : (s === 'high' ? 'ultra' : 'ultra');
+    const meta = GFX_QUALITY_META[q] || GFX_QUALITY_META.ultra;
+
+    if (el.settingsGfxPill) el.settingsGfxPill.textContent = meta.pill;
+    if (el.settingsGfxDesc) el.settingsGfxDesc.textContent = meta.desc;
+
+    [el.settingsGfxGroup, el.pauseGfxGroup].forEach((grp) => {
+      if (!grp) return;
+      grp.querySelectorAll('[data-gfx-quality]').forEach((btn) => {
+        const isActive = btn.dataset.gfxQuality === q;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
+      });
+    });
+
+    if (window.LisekGame && typeof window.LisekGame.setGraphicsQuality === 'function') {
+      if (persist) {
+        window.LisekGame.setGraphicsQuality(q);
+      } else if (Store) {
+        // Apply live to renderer without rewriting localStorage unnecessarily
+        window.LisekGame.setGraphicsQuality(q);
+      }
+    } else if (persist && Store && typeof Store.setGraphicsQuality === 'function') {
+      Store.setGraphicsQuality(q);
     }
   }
 
@@ -6736,6 +6893,8 @@
     if (Store) {
       const savedAlpha = Store.getState().settings && Store.getState().settings.vfxOpacity;
       applyVfxOpacity(savedAlpha !== undefined ? savedAlpha : 1.0, false);
+      const savedGfx = Store.getState().settings && Store.getState().settings.graphicsQuality;
+      applyGraphicsQuality(savedGfx || 'ultra', false);
     }
 
     const bs = buildSummary || {};
@@ -7055,6 +7214,7 @@
       if (typeof st.settings.sfxMuted === 'boolean') Audio.setSfxMuted(st.settings.sfxMuted);
       if (typeof st.settings.musicMuted === 'boolean') Audio.setMusicMuted(st.settings.musicMuted);
       applyVfxOpacity(st.settings.vfxOpacity !== undefined ? st.settings.vfxOpacity : 1.0, true);
+      applyGraphicsQuality(st.settings.graphicsQuality || 'ultra', true);
     }
     syncAudioButtons();
     renderAllHub();
@@ -7123,15 +7283,16 @@
     [el.hubSfxBtn, el.hudSfxBtn, el.pauseSfxBtn].forEach((b) => b.addEventListener('click', handleToggleSfx));
     [el.hubMusicBtn, el.hudMusicBtn, el.pauseMusicBtn].forEach((b) => b.addEventListener('click', handleToggleMusic));
 
-    // Settings Modal open / close & live VFX slider
+    // Settings Modal open / close, Graphics Quality & live VFX slider
     el.hubSettingsBtn.addEventListener('click', () => {
       ensureAudioUnlocked();
       Audio.uiClick();
       setSaveStatus('', true);
       syncImportUndoBtn();
       if (Store) {
-        const alpha = Store.getState().settings && Store.getState().settings.vfxOpacity;
-        applyVfxOpacity(alpha !== undefined ? alpha : 1.0, false);
+        const stSettings = Store.getState().settings || {};
+        applyVfxOpacity(stSettings.vfxOpacity !== undefined ? stSettings.vfxOpacity : 1.0, false);
+        applyGraphicsQuality(stSettings.graphicsQuality || 'ultra', false);
       }
       el.settingsModal.classList.add('visible');
     });
@@ -7144,6 +7305,16 @@
     });
     el.pauseVfxSlider.addEventListener('input', (e) => {
       applyVfxOpacity(Number(e.target.value) / 100, true);
+    });
+    [el.settingsGfxGroup, el.pauseGfxGroup].forEach((grp) => {
+      if (!grp) return;
+      grp.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-gfx-quality]');
+        if (!btn) return;
+        ensureAudioUnlocked();
+        Audio.uiClick();
+        applyGraphicsQuality(btn.dataset.gfxQuality, true);
+      });
     });
 
     // Save Export / Import
@@ -7610,11 +7781,12 @@
     ui.selectedStageId = state.lastSelection.stageId || 'meadow';
     ui.selectedModeId = state.lastSelection.modeId || 'classic';
 
-    // Sync initial audio mute & VFX opacity preferences with MetaStore
+    // Sync initial audio mute, graphics quality & VFX opacity preferences with MetaStore
     if (state.settings) {
       if (typeof state.settings.sfxMuted === 'boolean') Audio.setSfxMuted(state.settings.sfxMuted);
       if (typeof state.settings.musicMuted === 'boolean') Audio.setMusicMuted(state.settings.musicMuted);
       applyVfxOpacity(state.settings.vfxOpacity !== undefined ? state.settings.vfxOpacity : 1.0, false);
+      applyGraphicsQuality(state.settings.graphicsQuality || 'ultra', false);
     }
     syncAudioButtons();
     spawnHubFireflies();
@@ -7679,16 +7851,19 @@
         onRunEnd,
         onToast: showToast
       });
-      // Sync saved VFX opacity into LisekGame / LisekVFX after init
+      // Sync saved VFX opacity & graphics quality into LisekGame / LisekVFX after init
       if (state.settings && state.settings.vfxOpacity !== undefined && typeof window.LisekGame.setVfxOpacity === 'function') {
         window.LisekGame.setVfxOpacity(state.settings.vfxOpacity);
+      }
+      if (state.settings && typeof window.LisekGame.setGraphicsQuality === 'function') {
+        applyGraphicsQuality(state.settings.graphicsQuality || 'ultra', false);
       }
       // Pokaż aktywny silnik graficzny w Ustawieniach (⚡ WebGL2 / Canvas 2D)
       if (typeof window.LisekGame.getRendererInfo === 'function') {
         const rInfo = window.LisekGame.getRendererInfo();
         const badge = document.getElementById('pwaVersionBadge');
         if (badge && rInfo && rInfo.backend === 'webgl2') {
-          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '4.0.1') + ' • ⚡ WebGL2';
+          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '4.1.0') + ' • ⚡ WebGL2';
         }
       }
       // Safety fallback in case assets were cached or loaded synchronously
@@ -7718,7 +7893,7 @@
 <script>
 (function(){
   'use strict';
-  var APP_VERSION = '4.0.1';
+  var APP_VERSION = '4.1.0';
   window.__LISEK_APP_VERSION__ = APP_VERSION;
 
   var versionBadge = document.getElementById('pwaVersionBadge');

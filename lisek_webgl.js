@@ -97,6 +97,11 @@ uniform int u_cellCount;
 uniform vec4 u_cells[24];   // ox, oy, r1, r2
 uniform int u_mergeCount;
 uniform vec4 u_merges[24];  // x1, y1, x2, y2
+uniform int u_quality;      // 0=low, 1=medium, 2=ultra
+uniform float u_dayProgress;
+uniform int u_wLightCount;
+uniform vec4 u_wLightPos[12]; // wx, wy, radius, intensity
+uniform vec3 u_wLightCol[12]; // r, g, b
 
 // Exact O(1) C1-continuous Warped Marching-Arc Truchet SDF matching LisekVFX.meadowFieldGrad / frostFieldGrad
 int truchetBit(int vx, int vy, vec4 f0, vec4 f1, float bias) {
@@ -266,6 +271,52 @@ void main() {
     ground = mix(ground, vec3(0.086, 0.165, 0.290), 0.18);
   }
 
+  // ---- MEDIUM & ULTRA: Animated Dappled Sunlight Canopy, Cloud Shadows & Biome Micro-Luster ----
+  if (u_quality >= 1) {
+    float sunVis = clamp(1.0 - smoothstep(0.56, 0.85, u_dayProgress), 0.14, 1.0);
+    if (u_biome == 0 || u_biome == 1) {
+      // Drifting Studio Ghibli cloud shadows & warm sunlit glades!
+      vec2 wp = world - vec2(u_time * 18.0, u_time * 7.5);
+      float c1 = sin(wp.x * 0.0029 + wp.y * 0.0017) * cos(wp.x * 0.0018 - wp.y * 0.0031 + 1.2);
+      float c2 = sin(wp.x * 0.0052 - wp.y * 0.0044 + 2.4) * 0.45;
+      float cloudF = c1 + c2;
+      float shadowAmt = smoothstep(-0.12, -0.88, cloudF) * sunVis;
+      float sunPool = smoothstep(0.28, 1.05, cloudF) * sunVis;
+      vec3 shCol = (u_biome == 1) ? vec3(0.11, 0.055, 0.035) : vec3(0.045, 0.125, 0.095);
+      vec3 hiCol = (u_biome == 1) ? vec3(1.0, 0.78, 0.38) : vec3(1.0, 0.96, 0.68);
+      ground = mix(ground, ground * (0.82 + shCol * 0.6), shadowAmt * 0.56);
+      ground += hiCol * sunPool * (u_quality >= 2 ? 0.115 : 0.075);
+
+      if (u_quality >= 2) {
+        // Ultra: fine breathing leaf-gap sun-dapples dancing gently across the meadow/forest floor!
+        vec2 dp = world - vec2(u_time * 11.0, u_time * 5.0);
+        float dapple = sin(dp.x * 0.017 + sin(dp.y * 0.014 + u_time * 0.7)) * cos(dp.y * 0.019 - u_time * 0.45);
+        float dapMask = smoothstep(0.62, 0.96, dapple) * (1.0 - shadowAmt * 0.75) * sunVis;
+        ground += hiCol * dapMask * 0.068;
+      }
+    } else if (u_biome == 3) {
+      // Frost: drifting snowcloud shade + sparkling diamond snow-dust glints!
+      vec2 wp = world - vec2(u_time * 14.0, u_time * 6.0);
+      float cf = sin(wp.x * 0.0026 + wp.y * 0.0021) * cos(wp.x * 0.0019 - wp.y * 0.0028);
+      ground = mix(ground, ground * vec3(0.84, 0.90, 1.02), smoothstep(-0.15, -0.85, cf) * 0.42);
+      // Diamond snow micro-glints reacting subtly to camera parallax
+      vec2 sc = floor(world / 34.0);
+      vec2 sf = fract(world / 34.0) - 0.5;
+      float sr = hash21(sc);
+      if (sr > 0.78) {
+        vec2 so = vec2(hash21(sc + 4.3) - 0.5, hash21(sc + 11.7) - 0.5) * 0.68;
+        float dd = length(sf - so);
+        float angPhase = dot(u_camPos, vec2(0.014, 0.011)) + u_time * 2.1 + sr * 40.0;
+        float tw = pow(max(0.0, sin(angPhase)), 6.0);
+        ground += vec3(0.75, 0.95, 1.0) * exp(-dd * dd * 110.0) * tw * (u_quality >= 2 ? 0.55 : 0.34);
+      }
+    } else if (u_biome == 2) {
+      // Crystal: subtle wet-mineral floor sheen
+      float sh = 0.5 + 0.5 * sin(world.x * 0.012 + world.y * 0.009 + u_time * 0.9);
+      ground += vec3(0.04, 0.16, 0.19) * sh * (u_quality >= 2 ? 0.10 : 0.05);
+    }
+  }
+
   // ---- MEADOW: Live GPU Studio Ghibli Winding River + Directional Sunlit Water Refraction ----
   if (u_biome == 0) {
     float sd; vec2 nrm;
@@ -315,7 +366,33 @@ void main() {
         float caust1 = sin(dot(world, tanDir) * 0.052 - u_time * 2.3 + sin(dot(world, nrm) * 0.082) * 1.8);
         float caust2 = cos(world.x * 0.046 - world.y * 0.051 + u_time * 1.80);
         float glint = smoothstep(0.64, 0.97, caust1 * caust2) * (1.0 - smoothstep(32.0, 56.0, dist));
-        waterCol += vec3(0.78, 0.98, 0.96) * glint * 0.24;
+        waterCol += vec3(0.78, 0.98, 0.96) * glint * (u_quality >= 2 ? 0.30 : 0.24);
+
+        // Ultra: crisp sunlit / moonlit sparkling specular pinpoints dancing down the stream!
+        if (u_quality >= 2) {
+          float sp1 = sin(dot(world, tanDir) * 0.11 - u_time * 3.4 + sin(dot(world, nrm) * 0.14) * 2.2);
+          float sp2 = cos(dot(world, tanDir) * 0.08 + u_time * 2.7 - dot(world, nrm) * 0.09);
+          float spark = pow(max(0.0, sp1 * sp2), 5.0) * (1.0 - smoothstep(26.0, 52.0, dist));
+          vec3 spCol = mix(vec3(1.0, 0.97, 0.82), vec3(0.76, 0.90, 1.0), smoothstep(0.62, 0.88, u_dayProgress));
+          waterCol += spCol * spark * 0.52;
+        }
+
+        // Medium & Ultra: Dynamic rippling reflections from nearby lanterns, fireflies & spells!
+        if (u_quality >= 1 && u_wLightCount > 0) {
+          float ripBand = 0.52 + 0.48 * sin(dot(world, nrm) * 0.17 + sin(dot(world, tanDir) * 0.09 - u_time * 3.1) * 2.1);
+          vec2 refP = world + refractOff * 3.4;
+          float refScale = (u_quality >= 2 ? 0.62 : 0.40);
+          for (int i = 0; i < 12; i++) {
+            if (i >= u_wLightCount) break;
+            vec4 lp = u_wLightPos[i];
+            float ld = length(refP - lp.xy);
+            float lr = lp.z * 1.45;
+            if (ld < lr) {
+              float fall = pow(1.0 - ld / lr, 1.65);
+              waterCol += u_wLightCol[i] * fall * lp.w * ripBand * refScale;
+            }
+          }
+        }
 
         // Directional top-left overhanging grassy bank shadow + warm translucent sunlit opposite shallows!
         float inFromBank = max(0.0, halfW - dist);
@@ -343,7 +420,7 @@ void main() {
     return;
   }
 
-  // ---- FROST: Live GPU Organic Glacial Crevasses + Aurora Abyss ----
+  // ---- FROST: Live GPU Organic Glacial Crevasses + Multi-Ribbon Aurora Borealis ----
   if (u_biome == 3) {
     float sd; vec2 nrm;
     frostField(world, sd, nrm);
@@ -365,10 +442,17 @@ void main() {
 
       if (dist < halfW + 2.5) {
         vec3 abyssCol = texture(u_subTex, world / 300.0).rgb;
-        // Drifting aurora shimmer deep inside crevasse
+        // Drifting aurora shimmer deep inside crevasse (Ultra: silk emerald-cyan-violet curtains!)
         float aur = 0.5 + 0.5 * sin(world.x * 0.012 + world.y * 0.015 + u_time * 1.4);
-        float centerA = 1.0 - smoothstep(0.0, 38.0, dist);
-        abyssCol += vec3(0.18, 0.86, 0.82) * centerA * (0.11 + 0.09 * aur);
+        float centerA = 1.0 - smoothstep(0.0, 42.0, dist);
+        if (u_quality >= 2) {
+          float ribbon1 = pow(0.5 + 0.5 * sin(world.x * 0.018 - world.y * 0.011 + u_time * 1.7 + sin(world.y * 0.024) * 1.5), 2.5);
+          float ribbon2 = pow(0.5 + 0.5 * cos(world.x * 0.014 + world.y * 0.021 - u_time * 1.3), 3.0);
+          vec3 aurCol = mix(vec3(0.16, 0.94, 0.78), vec3(0.62, 0.44, 1.0), ribbon2);
+          abyssCol += aurCol * centerA * (0.14 + 0.26 * ribbon1);
+        } else {
+          abyssCol += vec3(0.18, 0.86, 0.82) * centerA * (0.11 + 0.09 * aur);
+        }
         // Directional glacial cliff overhang shadow
         float inFromEdge = max(0.0, halfW - dist);
         float shDeep = 1.0 - smoothstep(0.0, 15.0, inFromEdge);
@@ -378,6 +462,12 @@ void main() {
         float mask = 1.0 - smoothstep(halfW - 2.2, halfW + 1.5, dist);
         col = mix(col, abyssCol, mask);
       }
+      // Medium & Ultra: delicate icy mist curling off crevasse rim
+      if (u_quality >= 1) {
+        float mistBand = exp(-pow((dist - halfW) * 0.09, 2.0));
+        float mistW = 0.5 + 0.5 * sin(world.x * 0.024 + world.y * 0.019 - u_time * 1.1);
+        col += vec3(0.56, 0.88, 1.0) * mistBand * mistW * (u_quality >= 2 ? 0.18 : 0.10);
+      }
       outColor = vec4(col, 1.0);
       return;
     }
@@ -385,7 +475,7 @@ void main() {
     return;
   }
 
-  // ---- CRYSTAL: Varied Octagonal Caverns + Merged Mega-Halls + Abyss ----
+  // ---- CRYSTAL: Varied Octagonal Caverns + Merged Mega-Halls + Luminous Chasm Mist ----
   if (u_biome == 2) {
     float minD = 1e6;
     for (int i = 0; i < 24; i++) {
@@ -406,27 +496,42 @@ void main() {
     if (minD <= 6.0) {
       // Walkable crystal cavern floor + sculpted cyan-slate cornice near cliff edge
       vec3 col = ground;
+      // Ultra: subtle wet-crystal spell light reflection across the cavern floor!
+      if (u_quality >= 2 && u_wLightCount > 0) {
+        for (int i = 0; i < 8; i++) {
+          if (i >= u_wLightCount) break;
+          vec4 lp = u_wLightPos[i];
+          float ld = length(world - lp.xy);
+          if (ld < lp.z * 1.2) {
+            float fl = pow(1.0 - ld / (lp.z * 1.2), 2.0);
+            col += u_wLightCol[i] * fl * lp.w * 0.16;
+          }
+        }
+      }
       float rimDark = smoothstep(-10.0, 0.0, minD);
       col = mix(col, vec3(0.04, 0.08, 0.13), rimDark * 0.85);
       float rimSlate = exp(-pow((minD + 3.2) * 0.36, 2.0));
       col = mix(col, vec3(0.22, 0.36, 0.42), rimSlate * 0.80);
       float rimGlow = exp(-pow((minD + 5.8) * 0.55, 2.0));
-      col += vec3(0.32, 0.88, 0.98) * rimGlow * 0.32;
+      col += vec3(0.32, 0.88, 0.98) * rimGlow * (u_quality >= 2 ? 0.46 : 0.32);
       if (minD > 0.0) {
-        // Soft transition into chasm
         vec3 chasmBase = vec3(0.035, 0.040, 0.130);
         col = mix(col, chasmBase, smoothstep(0.0, 4.0, minD));
       }
       outColor = vec4(col, 1.0);
       return;
     } else {
-      // Deep glowing underground chasm with cliff shadow & drifting crystal spores
+      // Deep glowing underground chasm with cliff shadow, curling mist & drifting crystal spores
       float depth = clamp(minD / 240.0, 0.0, 1.0);
       vec3 chasm = mix(vec3(0.095, 0.118, 0.280), vec3(0.030, 0.032, 0.115), depth);
-      // Cliff overhang shadow
       float cliffSh = 1.0 - smoothstep(0.0, 34.0, minD);
       chasm = mix(chasm, vec3(0.008, 0.010, 0.045), cliffSh * 0.72);
-      // Twinkling distant crystals / spores in parallax abyss
+      if (u_quality >= 1) {
+        float mWave = 0.5 + 0.5 * sin(world.x * 0.014 - u_time * 0.8 + sin(world.y * 0.016 + u_time * 0.5));
+        float mEdge = (1.0 - smoothstep(4.0, 88.0, minD)) * smoothstep(2.0, 18.0, minD);
+        vec3 mCol = mix(vec3(0.20, 0.86, 0.95), vec3(0.58, 0.38, 0.98), mWave);
+        chasm += mCol * mEdge * (u_quality >= 2 ? 0.24 : 0.13);
+      }
       vec2 sp = (world - u_camPos * 0.35) / 145.0;
       vec2 cellId = floor(sp);
       vec2 f = fract(sp) - 0.5;
@@ -436,14 +541,14 @@ void main() {
         float dd = length(f - offs);
         float tw = 0.45 + 0.55 * sin(u_time * 2.2 + rnd * 25.0);
         vec3 gemCol = rnd > 0.82 ? vec3(0.68, 0.52, 1.0) : vec3(0.42, 0.92, 1.0);
-        chasm += gemCol * exp(-dd * dd * 38.0) * tw * 0.55 * smoothstep(10.0, 40.0, minD);
+        chasm += gemCol * exp(-dd * dd * 38.0) * tw * (u_quality >= 2 ? 0.72 : 0.55) * smoothstep(10.0, 40.0, minD);
       }
       outColor = vec4(chasm, 1.0);
       return;
     }
   }
 
-  // ---- SKY CITADEL: 2-Pass Rendering (Pass 1 = Twilight Void+Stars, Pass 2 = Floating Marble Islands) ----
+  // ---- SKY CITADEL: 2-Pass Rendering (Pass 1 = Twilight Void+Nebula+Stars, Pass 2 = Floating Marble Islands) ----
   if (u_biome == 4) {
     float minD = 1e6;
     float minShadowD = 1e6;
@@ -455,25 +560,30 @@ void main() {
     }
 
     if (u_pass == 1) {
-      // Twilight indigo-violet abyss + soft underside shadows + parallax stars (clouds batch draws right after!)
       float glow = 1.0 - smoothstep(0.0, 260.0, max(0.0, minD));
       vec3 sky = mix(vec3(0.255, 0.224, 0.498), vec3(0.515, 0.435, 0.755), glow * 0.72);
+      // Medium & Ultra: flowing celestial twilight nebula wisps!
+      if (u_quality >= 1) {
+        vec2 np = (world - u_camPos * 0.28) * 0.0022;
+        float neb = sin(np.x * 2.1 + u_time * 0.14 + cos(np.y * 2.4 - u_time * 0.1)) * cos(np.y * 1.9 + sin(np.x * 1.7));
+        vec3 nebCol = mix(vec3(0.62, 0.44, 0.92), vec3(0.96, 0.74, 0.48), 0.5 + 0.5 * sin(np.x + np.y));
+        sky += nebCol * smoothstep(0.15, 0.95, neb) * (u_quality >= 2 ? 0.22 : 0.12);
+      }
       float sh = 1.0 - smoothstep(-10.0, 38.0, minShadowD);
       sky = mix(sky, vec3(0.11, 0.07, 0.26), sh * 0.38);
 
-      // Parallax twinkling stars
       vec2 sp = (world - u_camPos * 0.45) / 110.0;
       vec2 cid = floor(sp);
       vec2 f = fract(sp) - 0.5;
       float r = hash21(cid);
-      if (r > 0.56) {
+      if (r > (u_quality >= 2 ? 0.46 : 0.56)) {
         vec2 offs = vec2(hash21(cid + 3.7) - 0.5, hash21(cid + 11.9) - 0.5) * 0.65;
         vec2 dp = f - offs;
         float tw = 0.45 + 0.55 * sin(u_time * 2.6 + r * 31.0);
         float core = exp(-dot(dp, dp) * 90.0);
         float crossS = exp(-abs(dp.x) * 32.0 - abs(dp.y) * 9.0) + exp(-abs(dp.y) * 32.0 - abs(dp.x) * 9.0);
         vec3 stCol = r > 0.80 ? vec3(1.0, 0.91, 0.62) : vec3(0.89, 0.93, 1.0);
-        sky += stCol * (core * 0.85 + crossS * 0.35) * tw;
+        sky += stCol * (core * 0.85 + crossS * (u_quality >= 2 ? 0.48 : 0.35)) * tw;
       }
       outColor = vec4(sky, 1.0);
       return;
@@ -482,7 +592,10 @@ void main() {
     if (u_pass == 2) {
       if (minD > 9.5) discard;
       vec3 col = ground;
-      // Sculpted ivory marble + double gold filigree cornice around every floating island!
+      if (u_quality >= 1) {
+        float sheen = 0.5 + 0.5 * sin(world.x * 0.006 - world.y * 0.005 + u_time * 0.6);
+        col += vec3(1.0, 0.92, 0.72) * sheen * (u_quality >= 2 ? 0.08 : 0.045);
+      }
       float outerDrop = smoothstep(3.5, 9.5, minD);
       float rimMask = 1.0 - smoothstep(4.5, 8.8, minD);
       float marble = exp(-pow((minD - 0.0) * 0.26, 2.0));
@@ -492,6 +605,10 @@ void main() {
       col = mix(col, vec3(0.10, 0.08, 0.20), smoothstep(-6.0, 5.5, minD) * 0.55);
       col = mix(col, vec3(0.90, 0.86, 0.78), marble * 0.94);
       col = mix(col, vec3(0.88, 0.70, 0.36), clamp(goldOut * 0.92 + goldIn * 0.82, 0.0, 1.0));
+      if (u_quality >= 2) {
+        float halo = exp(-pow((minD - 1.5) * 0.24, 2.0));
+        col += vec3(1.0, 0.88, 0.52) * halo * (0.16 + 0.08 * sin(u_time * 2.4 + world.x * 0.01));
+      }
       float alpha = mix(1.0, rimMask * 0.65, outerDrop);
       outColor = vec4(col * alpha, alpha);
       return;
@@ -507,7 +624,7 @@ precision highp float;
 layout(location = 0) in vec2 a_pos;
 layout(location = 1) in vec2 a_uv;
 layout(location = 2) in vec4 a_color;
-layout(location = 3) in vec3 a_fx; // x=texSlot, y=fxParam(flash or innerR), z=mode
+layout(location = 3) in vec3 a_fx; // x=texSlot, y=fxParam(flash / innerR / elemental / speed), z=mode
 
 uniform vec2 u_invHalfSize; // (2/W, 2/H)
 uniform vec2 u_offset;      // world-to-screen offset in pixels
@@ -534,6 +651,10 @@ in vec3 v_fx;
 out vec4 outColor;
 
 uniform sampler2D u_tex[16];
+uniform float u_time;
+uniform int u_quality;
+uniform vec2 u_rimDir;   // screen-space unit vector pointing toward sun/moon
+uniform vec4 u_rimColor; // rgb = rim color, a = rim intensity
 
 vec4 sampleSlot(int s, vec2 uv) {
   if (s < 8) {
@@ -564,14 +685,11 @@ void main() {
     float innerR = v_fx.y;
     float a = 0.0;
     if (innerR < 0.0) {
-      // Soft radial glow/particle disc
       a = pow(clamp(1.0 - r, 0.0, 1.0), -innerR);
     } else if (innerR == 0.0) {
-      // Crisp anti-aliased solid circle
       float fw = max(0.018, fwidth(r) * 1.25);
       a = 1.0 - smoothstep(1.0 - fw, 1.0, r);
     } else {
-      // Crisp anti-aliased ring between innerR and 1.0
       float fw = max(0.015, fwidth(r) * 1.25);
       a = smoothstep(innerR - fw, innerR + fw, r) * (1.0 - smoothstep(1.0 - fw, 1.0, r));
     }
@@ -590,20 +708,244 @@ void main() {
     return;
   }
 
-  // mode == 0: Premultiplied texture sprite + GPU hit-flash!
+  if (mode == 5) {
+    // Living Swirling Fire Pool Shader (v_uv in [-1..1], v_fx.y = seed)
+    float r = length(v_uv);
+    if (r > 1.0) discard;
+    float ang = atan(v_uv.y, v_uv.x);
+    float seed = v_fx.y;
+    float swirl = sin(ang * 5.0 - u_time * 4.2 + r * 5.0 + seed) * 0.5
+                + cos(ang * 8.0 + u_time * 5.6 - r * 7.5 - seed) * 0.35
+                + sin(r * 11.0 - u_time * 6.4) * 0.25;
+    float edgeR = 0.86 + swirl * 0.13;
+    float mask = 1.0 - smoothstep(edgeR - 0.18, edgeR, r);
+    float ring = exp(-pow((r - (edgeR - 0.09)) * 7.5, 2.0)) * (0.65 + 0.35 * sin(ang * 6.0 + u_time * 7.0));
+    float core = pow(clamp(1.0 - r * 1.12, 0.0, 1.0), 1.6);
+    vec3 col = mix(v_color.rgb, vec3(1.0, 0.92, 0.52), clamp(core * 0.85 + ring * 0.72, 0.0, 1.0));
+    float finalA = clamp(mask * 0.62 + ring * 0.72, 0.0, 1.0) * v_color.a;
+    if (finalA <= 0.003) discard;
+    outColor = vec4(col * finalA, finalA);
+    return;
+  }
+
+  if (mode == 6) {
+    // Arcane Rotating Runic Circle Shader (Shrines & Ultimates; v_uv in [-1..1], v_fx.y = progress 0..1)
+    float r = length(v_uv);
+    if (r > 1.0) discard;
+    float ang = atan(v_uv.y, v_uv.x);
+    float prog = clamp(v_fx.y, 0.0, 1.0);
+    float outerRing = exp(-pow((r - 0.94) * 30.0, 2.0));
+    float innerRing = exp(-pow((r - 0.77) * 28.0, 2.0));
+    // Ticking rotating arcane rune dashes between r=0.79 and r=0.92
+    float runeBand = smoothstep(0.78, 0.81, r) * (1.0 - smoothstep(0.90, 0.93, r));
+    float runes = smoothstep(0.15, 0.55, sin(ang * 16.0 + u_time * 1.8)) * smoothstep(-0.3, 0.4, cos(ang * 8.0 - u_time * 1.1));
+    // Counter-rotating inner star filaments
+    float starR = 0.45 + 0.14 * cos(ang * 6.0 - u_time * 2.2);
+    float star = exp(-pow((r - starR) * 22.0, 2.0)) * 0.55;
+    // Harmonic pulse & progress fill
+    float fill = (1.0 - smoothstep(0.0, 0.25 + 0.72 * prog, r)) * 0.26;
+    float pulse = exp(-pow((r - fract(u_time * 0.55)) * 12.0, 2.0)) * 0.30;
+    float a = clamp(outerRing * 0.95 + innerRing * 0.62 + runeBand * runes * 0.78 + star + fill + pulse, 0.0, 1.0);
+    vec3 col = mix(v_color.rgb, vec3(1.0, 0.98, 0.86), clamp(outerRing * 0.55 + runes * runeBand * 0.45, 0.0, 1.0));
+    float finalA = a * v_color.a;
+    if (finalA <= 0.003) discard;
+    outColor = vec4(col * finalA, finalA);
+    return;
+  }
+
+  if (mode == 7) {
+    // Prismatic Spectral Beam Shader (v_uv.x along beam [0..1], v_uv.y across [-1..1])
+    float ay = abs(v_uv.y);
+    if (ay > 1.0) discard;
+    float core = exp(-ay * ay * 16.0);
+    float aura = pow(clamp(1.0 - ay, 0.0, 1.0), 1.8);
+    float wave = 0.82 + 0.18 * sin(v_uv.x * 26.0 - u_time * 18.0);
+    vec3 prism = 0.58 + 0.42 * cos(u_time * 5.2 + v_uv.x * 9.0 + ay * 3.8 + vec3(0.0, 2.094, 4.188));
+    vec3 col = mix(mix(v_color.rgb, prism, 0.55), vec3(1.0), core * 0.92);
+    float finalA = clamp(aura * 0.78 + core * 0.95, 0.0, 1.0) * wave * v_color.a;
+    if (finalA <= 0.003) discard;
+    outColor = vec4(col * finalA, finalA);
+    return;
+  }
+
+  // mode == 0 (unlit stamp/UI), mode == 1 (world sun-rim lit sprite), mode == 4 (elemental frozen/burning sprite)
   int slot = int(v_fx.x + 0.5);
   vec4 tex = sampleSlot(slot, v_uv);
   if (tex.a <= 0.003) discard;
 
   vec3 rgb = tex.rgb * v_color.rgb;
-  float flash = v_fx.y;
-  if (flash > 0.01) {
-    // Warm-white silhouette flash directly in GPU shader (zero offscreen tintCanvas!)
-    vec3 flashTint = vec3(1.0, 0.985, 0.91) * tex.a;
-    rgb = mix(rgb, flashTint * (1.0 + flash * 0.45), clamp(flash * 0.88, 0.0, 1.0));
+
+  // Medium & Ultra: 1-tap painterly Studio Ghibli directional sun/moon rim lighting on world sprites!
+  if ((mode == 1 || mode == 4) && u_quality >= 1 && u_rimColor.a > 0.01) {
+    float stepPx = (u_quality >= 2) ? 2.35 : 1.75;
+    // gl_FragCoord.y increases upward whereas u_rimDir.y is negative-up (canvas coords), so negate u_rimDir.y
+    vec2 uvOff = dFdx(v_uv) * (u_rimDir.x * stepPx) + dFdy(v_uv) * (-u_rimDir.y * stepPx);
+    if (length(uvOff) < 0.075) {
+      float nearA = sampleSlot(slot, clamp(v_uv + uvOff, 0.0, 1.0)).a;
+      float rimEdge = clamp((tex.a - nearA) * 1.45, 0.0, 1.0);
+      rgb += u_rimColor.rgb * (rimEdge * u_rimColor.a * tex.a);
+    }
   }
+
+  if (mode == 4 && u_quality >= 1) {
+    // Elemental enemy status: fxParam > 0 => Crystalline Frost, fxParam < 0 => Molten Burning Ember!
+    float elem = v_fx.y;
+    if (elem > 0.1) {
+      float frostGlint = pow(max(0.0, sin(v_uv.x * 38.0 + u_time * 3.5) * cos(v_uv.y * 38.0 - u_time * 2.8)), 4.0);
+      vec2 eOff = dFdx(v_uv) * 2.2 + dFdy(v_uv) * 2.2;
+      float iceRim = length(eOff) < 0.075 ? clamp(tex.a - sampleSlot(slot, clamp(v_uv + eOff, 0.0, 1.0)).a, 0.0, 1.0) : 0.0;
+      rgb = mix(rgb, vec3(0.62, 0.94, 1.0) * tex.a, 0.24) + vec3(0.82, 0.98, 1.0) * (frostGlint * 0.42 + iceRim * 0.55) * tex.a;
+    } else if (elem < -0.1) {
+      float flame = 0.5 + 0.5 * sin(v_uv.x * 26.0 + sin(v_uv.y * 22.0 + u_time * 9.5) * 2.0);
+      float ember = pow(flame, 3.0) * smoothstep(0.15, 0.95, v_uv.y);
+      vec2 fOff = dFdy(v_uv) * 2.6;
+      float fireRim = length(fOff) < 0.075 ? clamp(tex.a - sampleSlot(slot, clamp(v_uv + fOff, 0.0, 1.0)).a, 0.0, 1.0) : 0.0;
+      rgb += vec3(1.0, 0.48, 0.14) * (ember * 0.36 + fireRim * 0.65) * tex.a;
+    }
+  } else {
+    float flash = v_fx.y;
+    if (flash > 0.01) {
+      vec3 flashTint = vec3(1.0, 0.985, 0.91) * tex.a;
+      rgb = mix(rgb, flashTint * (1.0 + flash * 0.45), clamp(flash * 0.88, 0.0, 1.0));
+    }
+  }
+
   float outA = tex.a * v_color.a;
   outColor = vec4(rgb * v_color.a, outA);
+}`;
+
+  // ---- ULTRA POST-PROCESSING SHADERS (Separable Gaussian Threshold Bloom + Shockwave Refraction + Ghibli Grading) ----
+  const POST_BLOOM_FS = `#version 300 es
+precision highp float;
+
+in vec2 v_screen;
+out vec4 outColor;
+
+uniform sampler2D u_tex;
+uniform sampler2D u_auxTex;
+uniform vec2 u_texel;
+uniform int u_pass; // 0 = luma extract + horizontal blur, 1 = vertical blur
+
+vec3 extractBright(vec2 uv) {
+  vec3 c = texture(u_tex, uv).rgb;
+  float luma = dot(c, vec3(0.299, 0.587, 0.114));
+  float maxC = max(c.r, max(c.g, c.b));
+  float sat = maxC - min(c.r, min(c.g, c.b));
+  // Favor glowing spells, fireflies, runes & bright highlights without washing out flat grass or pale fox faces!
+  float w = smoothstep(0.72, 1.04, maxC + sat * 0.22) * smoothstep(0.46, 0.90, luma + sat * 0.34);
+  vec3 bLight = texture(u_auxTex, uv).rgb * 0.52;
+  return c * w + bLight;
+}
+
+void main() {
+  if (u_pass == 0) {
+    vec3 acc = extractBright(v_screen) * 0.227027;
+    acc += (extractBright(v_screen + vec2(u_texel.x * 1.5, 0.0)) + extractBright(v_screen - vec2(u_texel.x * 1.5, 0.0))) * 0.1945946;
+    acc += (extractBright(v_screen + vec2(u_texel.x * 3.2, 0.0)) + extractBright(v_screen - vec2(u_texel.x * 3.2, 0.0))) * 0.1216216;
+    acc += (extractBright(v_screen + vec2(u_texel.x * 5.2, 0.0)) + extractBright(v_screen - vec2(u_texel.x * 5.2, 0.0))) * 0.054054;
+    outColor = vec4(acc, 1.0);
+  } else {
+    vec3 acc = texture(u_tex, v_screen).rgb * 0.227027;
+    acc += (texture(u_tex, v_screen + vec2(0.0, u_texel.y * 1.5)).rgb + texture(u_tex, v_screen - vec2(0.0, u_texel.y * 1.5)).rgb) * 0.1945946;
+    acc += (texture(u_tex, v_screen + vec2(0.0, u_texel.y * 3.2)).rgb + texture(u_tex, v_screen - vec2(0.0, u_texel.y * 3.2)).rgb) * 0.1216216;
+    acc += (texture(u_tex, v_screen + vec2(0.0, u_texel.y * 5.2)).rgb + texture(u_tex, v_screen - vec2(0.0, u_texel.y * 5.2)).rgb) * 0.054054;
+    outColor = vec4(acc, 1.0);
+  }
+}`;
+
+  const POST_FINAL_FS = `#version 300 es
+precision highp float;
+
+in vec2 v_screen;
+out vec4 outColor;
+
+uniform sampler2D u_sceneTex;
+uniform sampler2D u_bloomTex;
+uniform float u_time;
+uniform float u_aspect;
+uniform float u_dayProgress;
+uniform float u_bossActive;
+uniform float u_frostFreeze; // 0..1 Frost Fox Time-Stop crystalline border
+uniform float u_lowHp;       // 0..1 Low-HP heartbeat pulse
+uniform int u_waveCount;
+uniform vec4 u_waves[6];     // screenUvX, screenUvY, radiusNormY, strength
+
+void main() {
+  vec2 uv = v_screen;
+  vec2 disp = vec2(0.0);
+  float caAmt = 0.0;
+
+  // 1. Live Shockwave & Ultimate UV Refraction Distortion!
+  for (int i = 0; i < 6; i++) {
+    if (i >= u_waveCount) break;
+    vec4 w = u_waves[i];
+    vec2 diff = uv - w.xy;
+    vec2 ad = vec2(diff.x * u_aspect, diff.y);
+    float dist = length(ad);
+    float ringW = max(0.032, w.z * 0.22);
+    float delta = dist - w.z;
+    float waveProfile = exp(-(delta * delta) / (ringW * ringW));
+    if (waveProfile > 0.005 && dist > 0.001) {
+      vec2 dir = ad / dist;
+      float push = sin(clamp(delta / ringW, -1.5, 1.5) * 2.1) * waveProfile * w.w;
+      disp += vec2(dir.x / u_aspect, dir.y) * push;
+      caAmt += waveProfile * abs(w.w) * 0.55;
+    }
+  }
+
+  vec2 sampleUv = clamp(uv + disp, 0.001, 0.999);
+  vec3 col;
+  if (caAmt > 0.0005) {
+    // Crisp prismatic chromatic edge dispersion ONLY on shockwave crest!
+    vec2 caOff = normalize(disp + vec2(0.0001)) * min(caAmt * 0.18, 0.0045);
+    col.r = texture(u_sceneTex, clamp(sampleUv + caOff, 0.001, 0.999)).r;
+    col.g = texture(u_sceneTex, sampleUv).g;
+    col.b = texture(u_sceneTex, clamp(sampleUv - caOff, 0.001, 0.999)).b;
+  } else {
+    col = texture(u_sceneTex, sampleUv).rgb;
+  }
+
+  // 2. Soft Velvety Studio Ghibli Bloom Composite (screen-style highlight protection keeps pale sprites crisp!)
+  vec3 bloom = texture(u_bloomTex, sampleUv).rgb;
+  col += bloom * 0.36 * (1.0 - col * 0.50);
+
+  // 3. Studio Ghibli Day-Cycle Split Toning & Gentle Filmic Highlight Roll-Off
+  float golden = smoothstep(0.32, 0.54, u_dayProgress) * (1.0 - smoothstep(0.62, 0.80, u_dayProgress));
+  float night = smoothstep(0.68, 0.92, u_dayProgress);
+  float luma = dot(col, vec3(0.299, 0.587, 0.114));
+  // Morning crispness + golden hour warm highlights/indigo shadows + velvet moonlight night
+  vec3 shadowTone = mix(vec3(0.98, 1.00, 1.02), vec3(0.95, 0.93, 1.06), max(golden * 0.7, night));
+  vec3 hiTone = mix(vec3(1.02, 1.01, 0.98), vec3(1.07, 0.99, 0.89), golden);
+  hiTone = mix(hiTone, vec3(0.94, 0.99, 1.07), night * 0.65);
+  col *= mix(shadowTone, hiTone, smoothstep(0.22, 0.82, luma));
+  // Subtle vibrant saturation lift (Ghibli watercolor richness)
+  float l2 = dot(col, vec3(0.299, 0.587, 0.114));
+  col = mix(vec3(l2), col, 1.06 + u_bossActive * 0.04);
+  // Soft filmic shoulder prevents stacked spells from clipping flat
+  col = col / (1.0 + max(vec3(0.0), col - 0.86) * 0.42);
+
+  // 4. Frost Fox Ultimate Time-Stop Crystalline Screen Border!
+  vec2 centered = (uv - 0.5) * 2.0;
+  float edgeDist = length(centered * vec2(0.88, 0.96));
+  if (u_frostFreeze > 0.01) {
+    float rim = smoothstep(0.55, 1.32, edgeDist);
+    float ang = atan(centered.y, centered.x);
+    float facet = 0.5 + 0.5 * sin(ang * 14.0 + u_time * 1.4) * cos(edgeDist * 18.0 - u_time * 2.0);
+    float fMask = rim * u_frostFreeze;
+    float gl = dot(col, vec3(0.299, 0.587, 0.114));
+    col = mix(col, vec3(gl) * vec3(0.76, 0.92, 1.08), fMask * 0.52);
+    col += vec3(0.68, 0.94, 1.0) * fMask * (0.28 + 0.28 * facet);
+  }
+
+  // 5. Gentle Low-HP Heartbeat Vignette + Soft Cinema Framing Vignette
+  float vig = smoothstep(0.82, 1.52, edgeDist);
+  col *= 1.0 - vig * (0.14 + u_bossActive * 0.05);
+  if (u_lowHp > 0.01) {
+    float hb = 0.55 + 0.45 * sin(u_time * 6.5);
+    col = mix(col, vec3(0.55, 0.06, 0.10), smoothstep(0.62, 1.38, edgeDist) * u_lowHp * hb * 0.34);
+  }
+
+  outColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }`;
 
   // ============================================================================
@@ -630,22 +972,47 @@ void main() {
       this.targetW = 1280;
       this.targetH = 720;
 
+      // Graphics quality mode: 'low' (0) | 'medium' (1) | 'ultra' (2)
+      this.quality = 'ultra';
+      this.qLevel = 2;
+
       // GPU resources
       this.terrainProg = null;
       this.spriteProg = null;
+      this.postBloomProg = null;
+      this.postFinalProg = null;
       this.fsVao = null;
       this.fsVbo = null;
       this.spriteVao = null;
       this.spriteVbo = null;
       this.spriteIbo = null;
 
-      // Offscreen 1/3-scale Lighting & Bloom FBOs
+      // Offscreen 1/3-scale Lighting & Bloom FBOs + Ultra Scene & Separable Post-Bloom FBOs
       this.lightW = 320;
       this.lightH = 180;
       this.lightFbo = null;
       this.lightTex = null;
       this.bloomFbo = null;
       this.bloomTex = null;
+
+      this.sceneW = 0;
+      this.sceneH = 0;
+      this.sceneFbo = null;
+      this.sceneTex = null;
+      this.postBloomW = 0;
+      this.postBloomH = 0;
+      this.postBloomAFbo = null;
+      this.postBloomATex = null;
+      this.postBloomBFbo = null;
+      this.postBloomBTex = null;
+      this._worldFbo = null;
+
+      // Per-frame lighting / sun-angle / rim-light state
+      this._frameTime = 0;
+      this._frameDayProgress = 0.15;
+      this._rimDir = [-0.62, -0.78];
+      this._rimColor = [1.0, 0.94, 0.72, 0.32];
+      this._sunShadow = { dx: 12, dy: 5, stretch: 1.25, alpha: 0.22 };
 
       // Texture caches
       this.imgTexMap = new WeakMap();
@@ -665,11 +1032,14 @@ void main() {
       // Uniform scratch buffers (reused every frame)
       this._cellsBuf = new Float32Array(24 * 4);
       this._mergesBuf = new Float32Array(24 * 4);
+      this._wLightPosBuf = new Float32Array(12 * 4);
+      this._wLightColBuf = new Float32Array(12 * 3);
+      this._wavesBuf = new Float32Array(6 * 4);
       this._groundItems = [];
       this._deferredGlows = []; // Flat stride-5: x, y, r, colorStr, alpha (eliminates blend switches in Y-sort!)
 
       // Frame telemetry
-      this.stats = { backend: 'webgl2', drawCalls: 0, quads: 0, texturesUploaded: 0 };
+      this.stats = { backend: 'webgl2', quality: this.quality, drawCalls: 0, quads: 0, texturesUploaded: 0 };
 
       this._onContextLost = (e) => {
         if (e && typeof e.preventDefault === 'function') e.preventDefault();
@@ -745,6 +1115,14 @@ void main() {
       this.textCursorY = 2;
       this.textRowH = 0;
 
+      // Reset FBO references cleanly on fresh init / context restore
+      this.lightFbo = null; this.lightTex = null;
+      this.bloomFbo = null; this.bloomTex = null;
+      this.sceneFbo = null; this.sceneTex = null; this.sceneW = 0; this.sceneH = 0;
+      this.postBloomAFbo = null; this.postBloomATex = null;
+      this.postBloomBFbo = null; this.postBloomBTex = null;
+      this.postBloomW = 0; this.postBloomH = 0;
+
       // 1. Programs & uniform locations
       this.terrainProg = this._linkProgram(TERRAIN_VS, TERRAIN_FS);
       this.tLoc = {
@@ -759,21 +1137,52 @@ void main() {
         cellCount: gl.getUniformLocation(this.terrainProg, 'u_cellCount'),
         cells: gl.getUniformLocation(this.terrainProg, 'u_cells[0]'),
         mergeCount: gl.getUniformLocation(this.terrainProg, 'u_mergeCount'),
-        merges: gl.getUniformLocation(this.terrainProg, 'u_merges[0]')
+        merges: gl.getUniformLocation(this.terrainProg, 'u_merges[0]'),
+        quality: gl.getUniformLocation(this.terrainProg, 'u_quality'),
+        dayProgress: gl.getUniformLocation(this.terrainProg, 'u_dayProgress'),
+        wLightCount: gl.getUniformLocation(this.terrainProg, 'u_wLightCount'),
+        wLightPos: gl.getUniformLocation(this.terrainProg, 'u_wLightPos[0]'),
+        wLightCol: gl.getUniformLocation(this.terrainProg, 'u_wLightCol[0]')
       };
 
       this.spriteProg = this._linkProgram(SPRITE_VS, SPRITE_FS);
       this.sLoc = {
         invHalfSize: gl.getUniformLocation(this.spriteProg, 'u_invHalfSize'),
         offset: gl.getUniformLocation(this.spriteProg, 'u_offset'),
-        tex: gl.getUniformLocation(this.spriteProg, 'u_tex[0]')
+        tex: gl.getUniformLocation(this.spriteProg, 'u_tex[0]'),
+        time: gl.getUniformLocation(this.spriteProg, 'u_time'),
+        quality: gl.getUniformLocation(this.spriteProg, 'u_quality'),
+        rimDir: gl.getUniformLocation(this.spriteProg, 'u_rimDir'),
+        rimColor: gl.getUniformLocation(this.spriteProg, 'u_rimColor')
       };
       gl.useProgram(this.spriteProg);
       const slots = new Int32Array(16);
       for (let i = 0; i < 16; i++) slots[i] = i;
       gl.uniform1iv(this.sLoc.tex, slots);
 
-      // 2. Fullscreen quad VAO for terrain pass
+      this.postBloomProg = this._linkProgram(TERRAIN_VS, POST_BLOOM_FS);
+      this.pbLoc = {
+        tex: gl.getUniformLocation(this.postBloomProg, 'u_tex'),
+        auxTex: gl.getUniformLocation(this.postBloomProg, 'u_auxTex'),
+        texel: gl.getUniformLocation(this.postBloomProg, 'u_texel'),
+        pass: gl.getUniformLocation(this.postBloomProg, 'u_pass')
+      };
+
+      this.postFinalProg = this._linkProgram(TERRAIN_VS, POST_FINAL_FS);
+      this.pfLoc = {
+        sceneTex: gl.getUniformLocation(this.postFinalProg, 'u_sceneTex'),
+        bloomTex: gl.getUniformLocation(this.postFinalProg, 'u_bloomTex'),
+        time: gl.getUniformLocation(this.postFinalProg, 'u_time'),
+        aspect: gl.getUniformLocation(this.postFinalProg, 'u_aspect'),
+        dayProgress: gl.getUniformLocation(this.postFinalProg, 'u_dayProgress'),
+        bossActive: gl.getUniformLocation(this.postFinalProg, 'u_bossActive'),
+        frostFreeze: gl.getUniformLocation(this.postFinalProg, 'u_frostFreeze'),
+        lowHp: gl.getUniformLocation(this.postFinalProg, 'u_lowHp'),
+        waveCount: gl.getUniformLocation(this.postFinalProg, 'u_waveCount'),
+        waves: gl.getUniformLocation(this.postFinalProg, 'u_waves[0]')
+      };
+
+      // 2. Fullscreen quad VAO for terrain & post-processing passes
       this.fsVao = gl.createVertexArray();
       gl.bindVertexArray(this.fsVao);
       this.fsVbo = gl.createBuffer();
@@ -816,6 +1225,7 @@ void main() {
       this._buildProceduralStamps();
       this._initTextAtlas();
       this._initLightFbos(this.viewW, this.viewH);
+      if (this.qLevel >= 2) this._initPostFbos(this.viewW, this.viewH);
     }
 
     _createTextureFromSource(src, repeat) {
@@ -1097,6 +1507,21 @@ void main() {
       return { fbo, tex };
     }
 
+    setQuality(q) {
+      const norm = (q === 'low' || q === 'medium' || q === 'ultra') ? q : 'ultra';
+      this.quality = norm;
+      this.qLevel = norm === 'ultra' ? 2 : norm === 'medium' ? 1 : 0;
+      this.stats.quality = norm;
+      if (this.qLevel >= 2 && !this.lost && this.gl) {
+        this._initPostFbos(this.viewW, this.viewH);
+      }
+      return this.quality;
+    }
+
+    getQuality() {
+      return this.quality;
+    }
+
     _initLightFbos(viewW, viewH) {
       const gl = this.gl;
       const lw = Math.max(64, Math.ceil((viewW || 1280) * LIGHT_SCALE));
@@ -1112,12 +1537,41 @@ void main() {
       this.bloomFbo = B.fbo; this.bloomTex = B.tex;
     }
 
+    _initPostFbos(viewW, viewH) {
+      const gl = this.gl;
+      const pw = Math.max(64, Math.round((viewW || 1280) * this.dpr));
+      const ph = Math.max(64, Math.round((viewH || 720) * this.dpr));
+      const bw = Math.max(64, Math.ceil((viewW || 1280) * 0.25));
+      const bh = Math.max(64, Math.ceil((viewH || 720) * 0.25));
+      if (!this.sceneFbo || pw !== this.sceneW || ph !== this.sceneH) {
+        if (this.sceneFbo) { gl.deleteFramebuffer(this.sceneFbo); gl.deleteTexture(this.sceneTex); }
+        this.sceneW = pw;
+        this.sceneH = ph;
+        const S = this._createFboPair(pw, ph);
+        this.sceneFbo = S.fbo;
+        this.sceneTex = S.tex;
+      }
+      if (!this.postBloomAFbo || bw !== this.postBloomW || bh !== this.postBloomH) {
+        if (this.postBloomAFbo) { gl.deleteFramebuffer(this.postBloomAFbo); gl.deleteTexture(this.postBloomATex); }
+        if (this.postBloomBFbo) { gl.deleteFramebuffer(this.postBloomBFbo); gl.deleteTexture(this.postBloomBTex); }
+        this.postBloomW = bw;
+        this.postBloomH = bh;
+        const A = this._createFboPair(bw, bh);
+        const B = this._createFboPair(bw, bh);
+        this.postBloomAFbo = A.fbo; this.postBloomATex = A.tex;
+        this.postBloomBFbo = B.fbo; this.postBloomBTex = B.tex;
+      }
+    }
+
     resize(viewW, viewH, dpr) {
       this.viewW = Math.max(320, Math.round(viewW || 1280));
       this.viewH = Math.max(240, Math.round(viewH || 720));
       this.dpr = clamp(dpr || 1, 1, 2);
       if (!this.lost && this.gl) {
         this._initLightFbos(this.viewW, this.viewH);
+        if (this.qLevel >= 2) {
+          this._initPostFbos(this.viewW, this.viewH);
+        }
       }
     }
 
@@ -1142,7 +1596,12 @@ void main() {
       this._flush();
       const gl = this.gl;
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-      gl.viewport(0, 0, fbo ? w : Math.round(this.viewW * this.dpr), fbo ? h : Math.round(this.viewH * this.dpr));
+      const isFullScreen = (!fbo || (this.sceneFbo && fbo === this.sceneFbo));
+      gl.viewport(
+        0, 0,
+        isFullScreen ? Math.round(this.viewW * this.dpr) : w,
+        isFullScreen ? Math.round(this.viewH * this.dpr) : h
+      );
       this.targetW = w;
       this.targetH = h;
       this.offsetX = offX;
@@ -1167,6 +1626,10 @@ void main() {
       gl.useProgram(this.spriteProg);
       gl.uniform2f(this.sLoc.invHalfSize, 2 / this.targetW, 2 / this.targetH);
       gl.uniform2f(this.sLoc.offset, this.offsetX, this.offsetY);
+      gl.uniform1f(this.sLoc.time, this._frameTime);
+      gl.uniform1i(this.sLoc.quality, this.qLevel);
+      gl.uniform2f(this.sLoc.rimDir, this._rimDir[0], this._rimDir[1]);
+      gl.uniform4f(this.sLoc.rimColor, this._rimColor[0], this._rimColor[1], this._rimColor[2], this._rimColor[3]);
 
       const fallback = this.stamps.white;
       for (let i = 0; i < this.maxTexUnits; i++) {
@@ -1201,7 +1664,7 @@ void main() {
       this.quadCount++;
     }
 
-    _drawTexRect(tex, cx, cy, w, h, anchorY, rot, flipX, r, g, b, a, flash, u0, v0, u1, v1) {
+    _drawTexRect(tex, cx, cy, w, h, anchorY, rot, flipX, r, g, b, a, flash, u0, v0, u1, v1, mode) {
       if (a <= 0.003 || !tex) return;
       const slot = this._assignSlot(tex);
       const lx0 = -w * 0.5;
@@ -1210,12 +1673,13 @@ void main() {
       const ly1 = h * (1 - anchorY);
       const su0 = flipX ? u1 : u0;
       const su1 = flipX ? u0 : u1;
+      const md = mode || 0;
 
       if (!rot) {
         this._pushQuadRaw(
           cx + lx0, cy + ly0, cx + lx1, cy + ly0,
           cx + lx0, cy + ly1, cx + lx1, cy + ly1,
-          su0, v0, su1, v1, r, g, b, a, slot, flash || 0, 0
+          su0, v0, su1, v1, r, g, b, a, slot, flash || 0, md
         );
       } else {
         const c = Math.cos(rot);
@@ -1225,9 +1689,28 @@ void main() {
           cx + lx1 * c - ly0 * s, cy + lx1 * s + ly0 * c,
           cx + lx0 * c - ly1 * s, cy + lx0 * s + ly1 * c,
           cx + lx1 * c - ly1 * s, cy + lx1 * s + ly1 * c,
-          su0, v0, su1, v1, r, g, b, a, slot, flash || 0, 0
+          su0, v0, su1, v1, r, g, b, a, slot, flash || 0, md
         );
       }
+    }
+
+    // Vertex Wind-Shear Quad: bottom pinned solidly to ground, top canopy sways smoothly with Ghibli wind wave!
+    _drawTexRectShear(tex, cx, cy, w, h, anchorY, shearX, topLiftY, flipX, r, g, b, a, flash, mode) {
+      if (a <= 0.003 || !tex) return;
+      const slot = this._assignSlot(tex);
+      const lx0 = -w * 0.5;
+      const lx1 = w * 0.5;
+      const ly0 = -h * anchorY;
+      const ly1 = h * (1 - anchorY);
+      const su0 = flipX ? 1 : 0;
+      const su1 = flipX ? 0 : 1;
+      this._pushQuadRaw(
+        cx + lx0 + shearX, cy + ly0 + topLiftY,
+        cx + lx1 + shearX, cy + ly0 + topLiftY,
+        cx + lx0, cy + ly1,
+        cx + lx1, cy + ly1,
+        su0, 0, su1, 1, r, g, b, a, slot, flash || 0, mode || 1
+      );
     }
 
     _drawGlow(cx, cy, radius, colorStr, alpha) {
@@ -1260,6 +1743,21 @@ void main() {
       this._drawTexRect(this.stamps.shadow, cx, cy, rx * 2, ry * 2, 0.5, 0, false, 1, 1, 1, alpha, 0, 0, 0, 1, 1);
     }
 
+    // Medium & Ultra: directional sun-angled soft ground cast shadow shifting across the day cycle!
+    _drawCastShadow(cx, cy, rx, ry, alpha, heightFactor) {
+      if (this.qLevel < 1 || alpha <= 0.004) return;
+      const ss = this._sunShadow;
+      const hf = heightFactor || 1.0;
+      const ox = ss.dx * hf;
+      const oy = ss.dy * hf;
+      const crx = rx * (0.85 + 0.35 * ss.stretch);
+      const cry = ry * 0.92;
+      const a = alpha * ss.alpha * (this.qLevel >= 2 ? 1.15 : 0.92);
+      if (a <= 0.004) return;
+      this._setBlend('normal');
+      this._drawTexRect(this.stamps.shadow, cx + ox, cy + oy, crx * 2, cry * 2, 0.5, ss.rot, false, 0.85, 0.90, 1.0, a, 0, 0, 0, 1, 1);
+    }
+
     _drawCircleSDF(cx, cy, rx, ry, r, g, b, a, innerR, additive) {
       if (a <= 0.003 || rx <= 0.5 || ry <= 0.5) return;
       this._setBlend(additive ? 'additive' : 'normal');
@@ -1267,6 +1765,31 @@ void main() {
         cx - rx, cy - ry, cx + rx, cy - ry,
         cx - rx, cy + ry, cx + rx, cy + ry,
         -1, -1, 1, 1, r, g, b, a, 0, innerR, 2
+      );
+    }
+
+    _drawShaderQuad(cx, cy, rx, ry, r, g, b, a, fxParam, mode, additive) {
+      if (a <= 0.003 || rx <= 0.5 || ry <= 0.5) return;
+      this._setBlend(additive ? 'additive' : 'normal');
+      this._pushQuadRaw(
+        cx - rx, cy - ry, cx + rx, cy - ry,
+        cx - rx, cy + ry, cx + rx, cy + ry,
+        -1, -1, 1, 1, r, g, b, a, 0, fxParam, mode
+      );
+    }
+
+    _drawPrismaticBeamQuad(x1, y1, x2, y2, width, r, g, b, a) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 0.5 || a <= 0.003) return;
+      this._setBlend('additive');
+      const nx = (-dy / len) * (width * 0.5);
+      const ny = (dx / len) * (width * 0.5);
+      this._pushQuadRaw(
+        x1 + nx, y1 + ny, x2 + nx, y2 + ny,
+        x1 - nx, y1 - ny, x2 - nx, y2 - ny,
+        0, -1, 1, 1, r, g, b, a, 0, 0, 7
       );
     }
 
@@ -1301,14 +1824,60 @@ void main() {
       }
     }
 
+    // Update per-frame sun rim light & cast shadow vector based on dayProgress & biome
+    _computeDayLighting(dayProgress, biome, bossActive) {
+      const dp = clamp(dayProgress || 0, 0, 1);
+      // Sun arcs smoothly from top-left (-0.75, -0.66) -> high noon (0, -1) -> golden sunset right (+0.78, -0.62) -> moonlit night
+      const sunAngle = -2.42 + dp * 1.85;
+      const sx = Math.cos(sunAngle);
+      const sy = Math.min(-0.35, Math.sin(sunAngle));
+      const sl = Math.hypot(sx, sy) || 1;
+      this._rimDir[0] = sx / sl;
+      this._rimDir[1] = sy / sl;
+
+      const golden = clamp((dp - 0.34) / 0.22, 0, 1) * clamp((0.78 - dp) / 0.20, 0, 1);
+      const night = clamp((dp - 0.66) / 0.26, 0, 1);
+
+      let rr = 1.0, rg = 0.96, rb = 0.78, ra = 0.30;
+      if (biome === 'crystal') {
+        rr = 0.48; rg = 0.96; rb = 1.0; ra = 0.34;
+      } else if (biome === 'frost') {
+        rr = 0.80; rg = 0.94; rb = 1.0; ra = 0.32;
+      } else if (biome === 'sky') {
+        rr = 1.0; rg = 0.90; rb = 0.62; ra = 0.36;
+      } else if (biome === 'autumn') {
+        rr = 1.0; rg = 0.80; rb = 0.46; ra = 0.34;
+      } else {
+        // Meadow: crisp warm morning -> rich golden sunset -> cool silvery moonlight
+        rr = 1.0 + golden * 0.04 - night * 0.30;
+        rg = 0.95 - golden * 0.14 - night * 0.08;
+        rb = 0.74 - golden * 0.28 + night * 0.26;
+        ra = 0.28 + golden * 0.10 - night * 0.04;
+      }
+      if (bossActive) ra += 0.05;
+      if (this.qLevel >= 2) ra *= 1.24;
+      this._rimColor[0] = clamp(rr, 0, 1.15);
+      this._rimColor[1] = clamp(rg, 0, 1.15);
+      this._rimColor[2] = clamp(rb, 0, 1.15);
+      this._rimColor[3] = clamp(ra, 0, 0.52);
+
+      // Cast shadow points opposite sun X, gently downward in 3/4 top-down view
+      const shLen = 14 + Math.abs(sx) * 18;
+      this._sunShadow.dx = -sx * shLen;
+      this._sunShadow.dy = 4 + (1 - Math.abs(sx)) * 6;
+      this._sunShadow.stretch = 0.85 + Math.abs(sx) * 0.65;
+      this._sunShadow.rot = Math.atan2(this._sunShadow.dy, this._sunShadow.dx) * 0.28;
+      this._sunShadow.alpha = (1 - night * 0.55) * (biome === 'crystal' ? 0.42 : 0.68);
+    }
+
     // ------------------------------------------------------------------------
     // TERRAIN / BIOME FULLSCREEN SHADER PASS (1 DRAW CALL!)
     // ------------------------------------------------------------------------
-    _drawTerrainPass(bgImg, subImg, biomeId, passMode, camX, camY, W, H, time, cellCount, mergeCount) {
+    _drawTerrainPass(bgImg, subImg, biomeId, passMode, camX, camY, W, H, time, cellCount, mergeCount, dayProgress, wLightCount) {
       this._flush();
       const gl = this.gl;
       gl.useProgram(this.terrainProg);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this._worldFbo);
       gl.viewport(0, 0, Math.round(W * this.dpr), Math.round(H * this.dpr));
       if (passMode === 2) {
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -1335,11 +1904,75 @@ void main() {
       if (cellCount > 0) gl.uniform4fv(this.tLoc.cells, this._cellsBuf);
       gl.uniform1i(this.tLoc.mergeCount, mergeCount);
       if (mergeCount > 0) gl.uniform4fv(this.tLoc.merges, this._mergesBuf);
+      gl.uniform1i(this.tLoc.quality, this.qLevel);
+      gl.uniform1f(this.tLoc.dayProgress, dayProgress || 0);
+      const wlc = wLightCount || 0;
+      gl.uniform1i(this.tLoc.wLightCount, wlc);
+      if (wlc > 0) {
+        gl.uniform4fv(this.tLoc.wLightPos, this._wLightPosBuf);
+        gl.uniform3fv(this.tLoc.wLightCol, this._wLightColBuf);
+      }
 
       gl.bindVertexArray(this.fsVao);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.bindVertexArray(null);
       if (passMode !== 2) gl.enable(gl.BLEND);
+      this.blendMode = 'normal';
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      this.stats.drawCalls++;
+    }
+
+    // ------------------------------------------------------------------------
+    // ULTRA CINEMATIC POST-PROCESSING PASS (2-pass Gaussian Bloom + Shockwaves + Color Grading)
+    // ------------------------------------------------------------------------
+    _renderPostProcess(W, H, time, dayProgress, bossActive, frostFreeze, lowHp, waveCount) {
+      this._flush();
+      const gl = this.gl;
+      const bw = this.postBloomW;
+      const bh = this.postBloomH;
+      gl.disable(gl.BLEND);
+
+      // 1. Extract bright spells/lights + Horizontal Gaussian Blur -> postBloomAFbo
+      gl.useProgram(this.postBloomProg);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.postBloomAFbo);
+      gl.viewport(0, 0, bw, bh);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.bloomTex || this.stamps.white);
+      gl.uniform1i(this.pbLoc.tex, 0);
+      gl.uniform1i(this.pbLoc.auxTex, 1);
+      gl.uniform2f(this.pbLoc.texel, 1 / bw, 1 / bh);
+      gl.uniform1i(this.pbLoc.pass, 0);
+      gl.bindVertexArray(this.fsVao);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      this.stats.drawCalls++;
+
+      // 2. Vertical Gaussian Blur -> postBloomBFbo
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.postBloomBFbo);
+      gl.viewport(0, 0, bw, bh);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.postBloomATex);
+      gl.uniform1i(this.pbLoc.pass, 1);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      this.stats.drawCalls++;
+
+      // 3. Final Composite to Main Screen (Shockwave UV Refraction + Bloom + Ghibli Color Grading + Vignette)
+      gl.useProgram(this.postFinalProg);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, Math.round(W * this.dpr), Math.round(H * this.dpr));
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.postBloomBTex);
+      gl.uniform1i(this.pfLoc.sceneTex, 0);
+      gl.uniform1i(this.pfLoc.bloomTex, 1);
+      gl.uniform1f(this.pfLoc.time, time);
+      gl.uniform1f(this.pfLoc.aspect, W / Math.max(1, H));
+      gl.uniform1f(this.pfLoc.dayProgress, dayProgress || 0);
+      gl.uniform1f(this.pfLoc.bossActive, bossActive ? 1.0 : 0.0);
+      gl.uniform1f(this.pfLoc.frostFreeze, frostFreeze || 0);
+      gl.uniform1f(this.pfLoc.lowHp, lowHp || 0);
+      gl.uniform1i(this.pfLoc.waveCount, waveCount || 0);
+      if (waveCount > 0) gl.uniform4fv(this.pfLoc.waves, this._wavesBuf);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.bindVertexArray(null);
+      gl.enable(gl.BLEND);
       this.blendMode = 'normal';
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       this.stats.drawCalls++;
@@ -1355,7 +1988,24 @@ void main() {
       }
       this.stats.drawCalls = 0;
       this.stats.quads = 0;
-      this._drawTerrainPass(assets.bg_meadow, assets.arch_water_meadow, 1, 0, time * 18, time * 8, W, H, time, 0, 0);
+      this._frameTime = time;
+      this._frameDayProgress = 0.16;
+      this._worldFbo = null;
+      const hubBiome = this.qLevel >= 1 ? 0 : 1; // Medium/Ultra: live meandering river & dappled sunlight behind HUB!
+      this._drawTerrainPass(assets.bg_meadow, assets.arch_water_meadow, hubBiome, 0, time * 18, time * 8, W, H, time, 0, 0, 0.16, 0);
+      if (this.qLevel >= 1) {
+        // Gentle floating fairytale fireflies in HUB preview
+        this._bindTarget(null, W, H, 0, 0);
+        const count = this.qLevel >= 2 ? 26 : 14;
+        for (let i = 0; i < count; i++) {
+          const px = mod(i * 197.3 + time * (10 + (i % 5) * 4) + Math.sin(time * 0.9 + i) * 28, W + 60) - 30;
+          const py = mod(i * 131.7 - time * (6 + (i % 4) * 3) + Math.cos(time * 1.1 + i * 1.7) * 20, H + 60) - 30;
+          const tw = 0.35 + 0.65 * Math.abs(Math.sin(time * 2.2 + i * 1.9));
+          const rad = (i % 3 === 0 ? 5.2 : 3.2) * (this.qLevel >= 2 ? 1.2 : 1.0);
+          this._drawCircleSDF(px, py, rad, rad, 1.0, 0.92, 0.56, 0.52 * tw, -1.8, true);
+        }
+        this._flush();
+      }
     }
 
     // ------------------------------------------------------------------------
@@ -1377,9 +2027,72 @@ void main() {
       const helpers = vfx.getInternalRenderHelpers ? vfx.getInternalRenderHelpers() : null;
       const PROP_SPECS = helpers ? helpers.PROP_SPECS : {};
       const spellAlpha = helpers ? helpers.getSpellOpacity() : 1.0;
+      const qL = this.qLevel;
+
+      this._frameTime = time;
+      this._frameDayProgress = dayProgress || 0;
+      this._computeDayLighting(dayProgress, biome, bossActive);
+
+      if (qL >= 2 && (!this.sceneFbo || !this.postBloomAFbo || !this.postBloomBFbo)) {
+        this._initPostFbos(W, H);
+      }
+      const usePost = qL >= 2 && !!(this.sceneFbo && this.postBloomAFbo && this.postBloomBFbo);
+      this._worldFbo = usePost ? this.sceneFbo : null;
 
       const biomeId = biome === 'meadow' ? 0 : biome === 'autumn' ? 1 : biome === 'crystal' ? 2 : biome === 'frost' ? 3 : 4;
       const subImg = biome === 'frost' ? A.arch_abyss_frost : A.arch_water_meadow;
+
+      // Collect ground architecture early so bridge lights can also reflect in Meadow water!
+      this._groundItems.length = 0;
+      if (layout) {
+        layout.collectBiomeGroundItems(biome, camX, camY, W, H, A, this._groundItems, lights, time);
+      }
+
+      // Pack up to 6 (Medium) or 12 (Ultra) brightest visible dynamic lights for GPU water & crystal floor reflections!
+      let wLightCount = 0;
+      if (qL >= 1 && (biomeId === 0 || (biomeId === 2 && qL >= 2))) {
+        const maxWL = qL >= 2 ? 12 : 6;
+        const pushWL = (lx, ly, lr, colStr, lint) => {
+          if (wLightCount >= maxWL) return;
+          if (lx + lr < worldLeft || lx - lr > worldRight || ly + lr < worldTop || ly - lr > worldBottom) return;
+          const rgb = getColorRGB(colStr || '#ffe494');
+          const po = wLightCount * 4;
+          const co = wLightCount * 3;
+          this._wLightPosBuf[po] = lx;
+          this._wLightPosBuf[po + 1] = ly;
+          this._wLightPosBuf[po + 2] = lr;
+          this._wLightPosBuf[po + 3] = lint;
+          this._wLightColBuf[co] = rgb[0];
+          this._wLightColBuf[co + 1] = rgb[1];
+          this._wLightColBuf[co + 2] = rgb[2];
+          wLightCount++;
+        };
+        // Prioritize player, active firepools, starfalls, fireflies, lanterns & scene lights
+        if (lights.length > 0) {
+          pushWL(lights[0].x, lights[0].y, lights[0].r || 185, lights[0].color, lights[0].intensity || 1.0);
+        }
+        for (let i = 0; i < r.firePools.length && wLightCount < maxWL; i++) {
+          const fp = r.firePools[i];
+          pushWL(fp.x, fp.y, fp.radius * 1.4, fp.evolved ? '#ff6452' : '#ff943d', 0.95);
+        }
+        if (r._currentFireflyOrbs && r.weapons.fireflies > 0) {
+          const fc = r.evolutions.fireflies ? '#ffb84d' : '#ffe066';
+          for (let i = 0; i < r._currentFireflyOrbs.length && wLightCount < maxWL; i++) {
+            const o = r._currentFireflyOrbs[i];
+            pushWL(o.x, o.y, 110, fc, 0.85);
+          }
+        }
+        for (let i = 0; i < r.playerProjectiles.length && wLightCount < maxWL; i++) {
+          const pr = r.playerProjectiles[i];
+          if (pr.kind === 'lantern' || pr.kind === 'comet') {
+            pushWL(pr.x, pr.y, 125, '#ff9848', 0.95);
+          }
+        }
+        for (let i = 1; i < lights.length && wLightCount < maxWL; i++) {
+          const l = lights[i];
+          pushWL(l.x, l.y, l.r || 130, l.color, l.intensity || 0.85);
+        }
+      }
 
       // Populate visible cells/merges uniforms for Crystal (2) & Sky (4)
       let cellCount = 0;
@@ -1426,10 +2139,10 @@ void main() {
 
       // ---- PASS 1: TERRAIN + BIOME SURFACE SHADER ----
       if (biomeId === 4) {
-        // Sky Pass 1a: Twilight void + stars
-        this._drawTerrainPass(bgImg, subImg, 4, 1, camX, camY, W, H, time, cellCount, 0);
+        // Sky Pass 1a: Twilight void + nebula + stars
+        this._drawTerrainPass(bgImg, subImg, 4, 1, camX, camY, W, H, time, cellCount, 0, dayProgress, 0);
         // Sky Pass 1b: Painted Studio Ghibli clouds drifting beneath floating islands!
-        this._bindTarget(null, W, H, W * 0.5 - camX, H * 0.5 - camY);
+        this._bindTarget(this._worldFbo, W, H, W * 0.5 - camX, H * 0.5 - camY);
         const cloudImg = A.arch_cloud_sky;
         if (isImageReady(cloudImg) && layout) {
           const cloudTex = this._getImgTex(cloudImg, false);
@@ -1448,26 +2161,22 @@ void main() {
                 const clx = ox + (k - 1) * 340 + drift + (camX - ox) * 0.28;
                 const cly = oy + ((k & 1) ? 310 : -310) + (camY - oy) * 0.28;
                 const cw = 290;
-                this._drawTexRect(cloudTex, clx, cly, cw, cw * aspect, 0.5, 0, ((cx + cy + k) & 1) === 1, 1, 0.96, 1, 0.54, 0, 0, 0, 1, 1);
+                this._drawTexRect(cloudTex, clx, cly, cw, cw * aspect, 0.5, 0, ((cx + cy + k) & 1) === 1, 1, 0.96, 1, 0.54, 0, 0, 0, 1, 1, 0);
               }
             }
           }
         }
         // Sky Pass 1c: Floating marble island tops & golden cornice rims
-        this._drawTerrainPass(bgImg, subImg, 4, 2, camX, camY, W, H, time, cellCount, 0);
+        this._drawTerrainPass(bgImg, subImg, 4, 2, camX, camY, W, H, time, cellCount, 0, dayProgress, 0);
       } else {
-        this._drawTerrainPass(bgImg, subImg, biomeId, 0, camX, camY, W, H, time, cellCount, mergeCount);
+        this._drawTerrainPass(bgImg, subImg, biomeId, 0, camX, camY, W, H, time, cellCount, mergeCount, dayProgress, wLightCount);
       }
 
       // ---- PASS 2: WORLD SPACE BATCHING ----
-      this._bindTarget(null, W, H, W * 0.5 - camX, H * 0.5 - camY);
+      this._bindTarget(this._worldFbo, W, H, W * 0.5 - camX, H * 0.5 - camY);
 
       // 2A. Shared Biome Ground Architecture (bridges, bank boulders, autumn plazas & stepping stones)
-      this._groundItems.length = 0;
-      if (layout) {
-        layout.collectBiomeGroundItems(biome, camX, camY, W, H, A, this._groundItems, lights, time);
-      }
-      // Draw shadows + opaque ground architecture sprites first (zero blend-mode thrashing!)
+      const litMode = qL >= 1 ? 1 : 0;
       this._setBlend('normal');
       for (let i = 0; i < this._groundItems.length; i++) {
         const it = this._groundItems[i];
@@ -1478,7 +2187,7 @@ void main() {
         }
         if (isImageReady(it.img)) {
           const tex = this._getImgTex(it.img, false);
-          this._drawTexRect(tex, it.x, it.y, it.w, it.h, 0.5, it.rot || 0, !!it.flipX, 1, 1, 1, it.alpha !== undefined ? it.alpha : 1, 0, 0, 0, 1, 1);
+          this._drawTexRect(tex, it.x, it.y, it.w, it.h, 0.5, it.rot || 0, !!it.flipX, 1, 1, 1, it.alpha !== undefined ? it.alpha : 1, 0, 0, 0, 1, 1, litMode);
         }
       }
       // Batched additive bridge lantern glows in one sweep
@@ -1511,12 +2220,16 @@ void main() {
         this._drawCircleSDF(pp.x, pp.y, 4.2, 3.0, 0.08, 0.14, 0.10, pa, 0, false);
       }
 
-      // 2C. Runic Shrine Circle
+      // 2C. Runic Shrine Circle (Medium & Ultra: rotating arcane runic shader!)
       if (r.shrine) {
         const sh = r.shrine;
         const col = sh.playerInside ? [1.0, 0.88, 0.42] : [0.48, 0.92, 1.0];
-        this._drawCircleSDF(sh.x, sh.y, sh.radius, sh.radius, col[0], col[1], col[2], 0.55, 0.94, true);
-        this._drawCircleSDF(sh.x, sh.y, sh.radius * (0.25 + 0.75 * sh.progress), sh.radius * (0.25 + 0.75 * sh.progress), col[0], col[1], col[2], 0.24, -1.6, true);
+        if (qL >= 1) {
+          this._drawShaderQuad(sh.x, sh.y, sh.radius, sh.radius, col[0], col[1], col[2], 0.82, sh.progress || 0, 6, true);
+        } else {
+          this._drawCircleSDF(sh.x, sh.y, sh.radius, sh.radius, col[0], col[1], col[2], 0.55, 0.94, true);
+          this._drawCircleSDF(sh.x, sh.y, sh.radius * (0.25 + 0.75 * sh.progress), sh.radius * (0.25 + 0.75 * sh.progress), col[0], col[1], col[2], 0.24, -1.6, true);
+        }
         lights.push({ x: sh.x, y: sh.y, r: 185, color: sh.playerInside ? '#ffe066' : '#7aeaff', intensity: 1.0 });
       }
 
@@ -1525,9 +2238,13 @@ void main() {
         const fp = r.firePools[i];
         const a = clamp(fp.life / Math.min(1.0, fp.maxLife), 0, 1) * spellAlpha;
         const pulse = 0.92 + 0.08 * Math.sin(time * 9 + fp.x);
-        const col = fp.evolved ? [1.0, 0.38, 0.26] : [1.0, 0.56, 0.20];
-        this._drawCircleSDF(fp.x, fp.y, fp.radius * pulse, fp.radius * 0.82 * pulse, col[0], col[1], col[2], a * 0.48, -1.4, true);
-        this._drawCircleSDF(fp.x, fp.y, fp.radius * 0.96, fp.radius * 0.78, 1.0, 0.86, 0.45, a * 0.55, 0.88, true);
+        const col = fp.evolved ? [1.0, 0.34, 0.20] : [1.0, 0.54, 0.16];
+        if (qL >= 1) {
+          this._drawShaderQuad(fp.x, fp.y, fp.radius * 1.06 * pulse, fp.radius * 0.86 * pulse, col[0], col[1], col[2], a * 0.88, (fp.x * 0.07 + fp.y * 0.05) % 6.28, 5, true);
+        } else {
+          this._drawCircleSDF(fp.x, fp.y, fp.radius * pulse, fp.radius * 0.82 * pulse, col[0], col[1], col[2], a * 0.48, -1.4, true);
+          this._drawCircleSDF(fp.x, fp.y, fp.radius * 0.96, fp.radius * 0.78, 1.0, 0.86, 0.45, a * 0.55, 0.88, true);
+        }
         lights.push({ x: fp.x, y: fp.y, r: fp.radius * 1.45, color: fp.evolved ? '#ff6452' : '#ff8c3b', intensity: 0.85 * a });
       }
 
@@ -1564,6 +2281,23 @@ void main() {
         this._drawCircleSDF(pl.x, pl.y, rad, rad * 0.52, 1.0, 0.86, 0.48, 0.26 * spellAlpha, 0.92, true);
       }
 
+      // Collect live screen-space distortion waves for Ultra Post-Processing!
+      let waveCount = 0;
+      const pushWave = (wx, wy, radWorld, strength) => {
+        if (!usePost || waveCount >= 6 || strength <= 0.001) return;
+        const sx = (wx - camX + W * 0.5) / W;
+        const sy = 1.0 - (wy - camY + H * 0.5) / H;
+        const rNorm = radWorld / Math.max(1, H);
+        if (sx < -rNorm - 0.2 || sx > 1 + rNorm + 0.2 || sy < -rNorm - 0.2 || sy > 1 + rNorm + 0.2) return;
+        const o = waveCount * 4;
+        this._wavesBuf[o] = sx;
+        this._wavesBuf[o + 1] = sy;
+        this._wavesBuf[o + 2] = rNorm;
+        this._wavesBuf[o + 3] = strength;
+        waveCount++;
+      };
+
+      let frostFreeze = 0;
       if (r.ult && r.ult.active) {
         const u = r.ult;
         const p = clamp(1 - u.activeTimeLeft / Math.max(0.1, u.activeDuration), 0, 1);
@@ -1571,9 +2305,19 @@ void main() {
         const uy = r.fox.id === 'star' ? u.originY : pl.y;
         const urad = r.fox.id === 'star' ? 460 : r.fox.id === 'frost' ? 440 : r.fox.id === 'autumn' ? (215 * r.stats.areaMult) : 340;
         const uRgb = getColorRGB(u.def.color || '#ffe484');
-        this._drawCircleSDF(ux, uy, urad, urad, uRgb[0], uRgb[1], uRgb[2], (0.34 + 0.16 * Math.sin(time * 9)) * spellAlpha, 0.94, true);
-        this._drawCircleSDF(ux, uy, urad * 0.85, urad * 0.85, uRgb[0], uRgb[1], uRgb[2], 0.18 * (1 - p * 0.5) * spellAlpha, -1.8, true);
+        if (qL >= 1) {
+          this._drawShaderQuad(ux, uy, urad, urad, uRgb[0], uRgb[1], uRgb[2], (0.56 + 0.14 * Math.sin(time * 7)) * spellAlpha, 1 - p, 6, true);
+        } else {
+          this._drawCircleSDF(ux, uy, urad, urad, uRgb[0], uRgb[1], uRgb[2], (0.34 + 0.16 * Math.sin(time * 9)) * spellAlpha, 0.94, true);
+          this._drawCircleSDF(ux, uy, urad * 0.85, urad * 0.85, uRgb[0], uRgb[1], uRgb[2], 0.18 * (1 - p * 0.5) * spellAlpha, -1.8, true);
+        }
         lights.push({ x: ux, y: uy, r: Math.min(420, urad), color: u.def.color || '#ffe484', intensity: 1.25 });
+        if (p < 0.22) {
+          pushWave(ux, uy, urad * (0.18 + (p / 0.22) * 1.15), 0.022 * (1 - p / 0.22));
+        }
+        if (r.fox.id === 'frost') {
+          frostFreeze = clamp(Math.min(p * 6, (1 - p) * 5), 0, 1);
+        }
       }
 
       for (let i = 0; i < r.shockwaves.length; i++) {
@@ -1590,6 +2334,9 @@ void main() {
         this._drawCircleSDF(sw.x, sw.y, rad * 0.92, rad * 0.92, col[0], col[1], col[2], inv * 0.18 * spellAlpha, -1.5, true);
         if (sw.kind === 'synergy_nova') {
           lights.push({ x: sw.x, y: sw.y, r: sw.radius * 1.3, color: sw.color || '#ffe28c', intensity: 0.9 * inv });
+          pushWave(sw.x, sw.y, rad, 0.018 * inv);
+        } else {
+          pushWave(sw.x, sw.y, rad, 0.011 * inv);
         }
       }
 
@@ -1728,6 +2475,7 @@ void main() {
           this._setBlend('additive');
           this._drawTexRect(this.stamps.sparkle, sf.x, sf.y, rad * 1.4, rad * 1.4, 0.5, p * 2.5, false, 1, 0.98, 0.86, inv * 0.9 * spellAlpha, 0, 0, 0, 1, 1);
           lights.push({ x: sf.x, y: sf.y, r: sf.radius * 1.5, color: '#ffe47a', intensity: 1.1 * inv });
+          pushWave(sf.x, sf.y, rad, 0.015 * inv);
         }
       }
 
@@ -1737,8 +2485,8 @@ void main() {
         if (!pts || pts.length < 2) continue;
         const a = clamp(b.alpha || 0, 0, 1) * spellAlpha;
         for (let k = 0; k < pts.length - 1; k++) {
-          this._drawLineQuad(pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y, 11, 0.44, 0.88, 1.0, a * 0.42, true);
-          this._drawLineQuad(pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y, 3.4, 0.94, 0.99, 1.0, a * 0.96, true);
+          this._drawLineQuad(pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y, qL >= 2 ? 14 : 11, 0.44, 0.88, 1.0, a * 0.46, true);
+          this._drawLineQuad(pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y, 3.6, 0.94, 0.99, 1.0, a * 0.96, true);
         }
       }
 
@@ -1748,8 +2496,12 @@ void main() {
           const a = clamp(pb.alpha || 0, 0, 1) * spellAlpha;
           const w = Math.max(6, pb.width || 22) * (0.65 + 0.35 * a);
           const col = pb.evolved ? [0.82, 0.62, 1.0] : [0.55, 0.96, 1.0];
-          this._drawLineQuad(pb.x1, pb.y1, pb.x2, pb.y2, w * 1.6, col[0], col[1], col[2], a * 0.42, true);
-          this._drawLineQuad(pb.x1, pb.y1, pb.x2, pb.y2, w * 0.45, 1, 1, 1, a * 0.94, true);
+          if (qL >= 1) {
+            this._drawPrismaticBeamQuad(pb.x1, pb.y1, pb.x2, pb.y2, w * 1.9, col[0], col[1], col[2], a * 0.95);
+          } else {
+            this._drawLineQuad(pb.x1, pb.y1, pb.x2, pb.y2, w * 1.6, col[0], col[1], col[2], a * 0.42, true);
+            this._drawLineQuad(pb.x1, pb.y1, pb.x2, pb.y2, w * 0.45, 1, 1, 1, a * 0.94, true);
+          }
           this._setBlend('additive');
           this._drawTexRect(this.stamps.sparkle, pb.x2, pb.y2, w * 2.1, w * 2.1, 0.5, -time * 4, false, 0.72, 0.98, 1, a * 0.85, 0, 0, 0, 1, 1);
         }
@@ -1777,6 +2529,7 @@ void main() {
         this._drawGlow(r.phoenixAnim.x, r.phoenixAnim.y, 120 + p * 220, '#ffaa44', inv * 0.9);
         this._drawCircleSDF(r.phoenixAnim.x, r.phoenixAnim.y, 60 + p * 240, 60 + p * 240, 1.0, 0.82, 0.36, inv * 0.85, 0.86, true);
         lights.push({ x: r.phoenixAnim.x, y: r.phoenixAnim.y, r: 340, color: '#ffaa44', intensity: 1.4 * inv });
+        pushWave(r.phoenixAnim.x, r.phoenixAnim.y, 60 + p * 260, 0.024 * inv);
       }
 
       // ALL particles in ONE additive WebGL2 batch!
@@ -1794,7 +2547,14 @@ void main() {
         this._renderLightingFBO(W, H, camX, camY, time, dayProgress, bossActive, biome, lights, helpers);
       }
 
-      // ---- PASS 6: FLOATING DAMAGE NUMBERS (Cached Dynamic GL Text Atlas — ZERO strokeText!) ----
+      // ---- PASS 5.5 (ULTRA ONLY): CINEMATIC GAUSSIAN BLOOM + SHOCKWAVE REFRACTION + GHIBLI GRADING ----
+      if (usePost) {
+        const hpRatio = pl.maxHp > 0 ? (pl.hp / pl.maxHp) : 1;
+        const lowHp = hpRatio < 0.28 ? clamp((0.28 - hpRatio) / 0.24, 0, 1) : 0;
+        this._renderPostProcess(W, H, time, dayProgress, bossActive, frostFreeze, lowHp, waveCount);
+      }
+
+      // ---- PASS 6: FLOATING DAMAGE NUMBERS (Razor-Sharp AFTER Post-FX!) ----
       this._bindTarget(null, W, H, W * 0.5 - camX, H * 0.5 - camY);
       this._setBlend('normal');
       for (let i = 0; i < r.floatTexts.length; i++) {
@@ -1823,23 +2583,27 @@ void main() {
 
     _drawBiomeYItemGL(item) {
       const { sub, img, x, y, w, h, flipX } = item;
+      const rimMode = this.qLevel >= 1 ? 1 : 0;
       if (sub === 'wall_h') {
         this._drawShadow(x, y - 14, w * 0.48, 28, 0.30);
+        this._drawCastShadow(x, y - 10, w * 0.44, 24, 0.28, 1.35);
         if (isImageReady(img)) {
           this._setBlend('normal');
-          this._drawTexRect(this._getImgTex(img, false), x, y, w, h, 1.0, 0, !!flipX, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+          this._drawTexRect(this._getImgTex(img, false), x, y, w, h, 1.0, 0, !!flipX, 1, 1, 1, 1, 0, 0, 0, 1, 1, rimMode);
         }
       } else if (sub === 'wall_v') {
         this._drawShadow(x + 4, y, w * 0.38, h * 0.47, 0.28);
+        this._drawCastShadow(x + 4, y + 6, w * 0.36, h * 0.42, 0.24, 1.25);
         if (isImageReady(img)) {
           this._setBlend('normal');
-          this._drawTexRect(this._getImgTex(img, false), x, y, w, h, 0.5, 0, !!flipX, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+          this._drawTexRect(this._getImgTex(img, false), x, y, w, h, 0.5, 0, !!flipX, 1, 1, 1, 1, 0, 0, 0, 1, 1, rimMode);
         }
       } else if (sub === 'pillar') {
         this._drawShadow(x, y - 8, w * 0.44, 18, 0.34);
+        this._drawCastShadow(x, y - 4, w * 0.42, 20, 0.32, 1.55);
         if (isImageReady(img)) {
           this._setBlend('normal');
-          this._drawTexRect(this._getImgTex(img, false), x, y, w, h, 1.0, 0, !!flipX, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+          this._drawTexRect(this._getImgTex(img, false), x, y, w, h, 1.0, 0, !!flipX, 1, 1, 1, 1, 0, 0, 0, 1, 1, rimMode);
           this._queueGlow(x, y - h * 0.84, 34, '#ffca68', 0.38);
         }
       }
@@ -1862,24 +2626,46 @@ void main() {
         drawH = img.naturalHeight * scFit * s;
       }
 
+      const isTall = type === 'tree' || type === 'autumn_tree' || type === 'frost_pine' || type === 'sky_tree';
+      const isFoliage = isTall || type === 'fern' || type === 'sky_blossoms' || type === 'mushrooms' || type === 'crystal_mushrooms';
+      const isFlatGround = type === 'pond' || type === 'puddle' || type === 'frost_pond' || type === 'pool' || type === 'water_pond';
+
       if (spec.shadowR > 0) {
-        const isTall = type === 'tree' || type === 'autumn_tree' || type === 'frost_pine' || type === 'sky_tree';
         const rx = spec.shadowR * s;
         this._drawShadow(x, y, rx, rx * (isTall ? 0.38 : 0.44), (isTall ? 0.38 : 0.30) * alpha);
-      }
-
-      // Subtle sway for trees & ferns
-      let rot = 0;
-      if (type === 'tree' || type === 'autumn_tree' || type === 'frost_pine' || type === 'sky_tree') {
-        rot = Math.sin(time * 1.45 + seed) * 0.022;
-      } else if (type === 'fern' || type === 'sky_blossoms') {
-        rot = Math.sin(time * 2.1 + seed) * 0.04;
+        if (this.qLevel >= 1 && !isFlatGround) {
+          if (isTall) {
+            this._drawCastShadow(x, y, rx * 1.08, rx * 0.45, 0.35 * alpha, 1.85);
+          } else if (drawH >= 52) {
+            this._drawCastShadow(x, y, rx * 0.92, rx * 0.44, 0.27 * alpha, clamp(drawH / 96, 0.72, 1.45));
+          }
+        }
       }
 
       if (isImageReady(img)) {
         this._setBlend('normal');
         const coverFlash = prop.coverFlash > 0 ? clamp(prop.coverFlash, 0, 1) : 0;
-        this._drawTexRect(this._getImgTex(img, false), x, y, drawW, drawH, spec.anchorY, rot, false, 1, 1, 1, alpha, coverFlash, 0, 0, 1, 1);
+        const tex = this._getImgTex(img, false);
+        if (this.qLevel >= 1 && isFoliage) {
+          // Travelling Studio Ghibli wind wave + rustle impulse: base pinned to ground, canopy sways organically!
+          const wave = Math.sin(time * (isTall ? 1.55 : 2.25) + x * 0.0042 + y * 0.0026 + seed)
+                     + 0.45 * Math.sin(time * (isTall ? 2.85 : 3.7) - x * 0.0075 + seed * 1.7);
+          const amp = isTall ? (drawH * 0.036) : ((type === 'fern' || type === 'sky_blossoms') ? drawH * 0.068 : drawH * 0.026);
+          const rustle = (prop.rustleAngle || 0) * drawH * 0.55;
+          const shearX = wave * amp * (this.qLevel >= 2 ? 1.18 : 0.95) + rustle;
+          const topLiftY = Math.abs(shearX) * 0.14;
+          this._drawTexRectShear(tex, x, y, drawW, drawH, spec.anchorY, shearX, topLiftY, false, 1, 1, 1, alpha, coverFlash, 1);
+        } else {
+          // Baseline Low quality or non-foliage rigid prop
+          let rot = 0;
+          if (isTall) {
+            rot = Math.sin(time * 1.45 + seed) * 0.022;
+          } else if (type === 'fern' || type === 'sky_blossoms') {
+            rot = Math.sin(time * 2.1 + seed) * 0.04;
+          }
+          const rimMode = (this.qLevel >= 1 && !isFlatGround) ? 1 : 0;
+          this._drawTexRect(tex, x, y, drawW, drawH, spec.anchorY, rot, false, 1, 1, 1, alpha, coverFlash, 0, 0, 1, 1, rimMode);
+        }
       }
 
       // Soft decorative lantern / crystal / mushroom glow (batched after Y-sort!)
@@ -1919,6 +2705,9 @@ void main() {
       if (shadowR > 0 && shadowA > 0) {
         const air = clamp(1 - Math.max(0, hopY) / 145, 0.42, 1);
         this._drawShadow(x, y + 2, shadowR * air * Math.abs(sx), shadowR * 0.42 * air, shadowA * air * alpha);
+        if (this.qLevel >= 1) {
+          this._drawCastShadow(x, y + 2, shadowR * air * Math.abs(sx) * 0.90, shadowR * 0.40 * air, shadowA * air * alpha * 0.72, clamp(drawH / 92, 0.75, 1.85));
+        }
       }
 
       if (o.glowColor && o.glowRadius > 0) {
@@ -1958,8 +2747,10 @@ void main() {
         tintR = tc[0]; tintG = tc[1]; tintB = tc[2];
       }
 
+      const mode = o.shaderMode !== undefined ? o.shaderMode : (this.qLevel >= 1 ? 1 : 0);
+      const fxParam = o.shaderParam !== undefined ? o.shaderParam : (o.flash || 0);
       this._setBlend('normal');
-      this._drawTexRect(tex, x, y - hopY - fLift, finalW, finalH, anchorY, tilt + fTilt, flipX, tintR, tintG, tintB, alpha, o.flash || 0, u0, v0, u1, v1);
+      this._drawTexRect(tex, x, y - hopY - fLift, finalW, finalH, anchorY, tilt + fTilt, flipX, tintR, tintG, tintB, alpha, fxParam, u0, v0, u1, v1, mode);
     }
 
     _drawPlayerGL(engine, time) {
@@ -2123,9 +2914,13 @@ void main() {
         this._drawCircleSDF(e.x, e.y + 4, e.radius * 1.26 * pulse, e.radius * 0.62 * pulse, 1.0, 0.81, 0.33, 0.92, 0.84, false);
       }
 
+      const hitFlashing = (e.hitFlash || 0) > 0.05;
+      const useElemShader = this.qLevel >= 1 && !hitFlashing && (e.freezeTimer > 0 || e.burnTimer > 0);
       this._drawSpriteEntityGL(img, e.x, e.y, sz.w, sz.h, {
         srcRect, anchorY, facing: e.facing, hopY, tilt,
         flash: e.hitFlash,
+        shaderMode: useElemShader ? 4 : (this.qLevel >= 1 ? 1 : 0),
+        shaderParam: useElemShader ? (e.freezeTimer > 0 ? 1.0 : -1.0) : (e.hitFlash || 0),
         tintColor: e.freezeTimer > 0 ? '#a8eeff' : e.burnTimer > 0 ? '#ffc49c' : null,
         shadowRadius: e.isBoss ? 50 : Math.max(17, e.radius * 1.12),
         shadowAlpha: 0.42,
@@ -2197,8 +2992,8 @@ void main() {
         this._drawTexRect(this.stamps.glow, sx * sxScale, sy * syScale, br * 2 * sxScale, br * 2 * syScale, 0.5, 0, false, rgb[0], rgb[1], rgb[2], ba, 0, 0, 0, 1, 1);
       }
 
-      // 5C. Composite Lightmap (multiply) + Bloom (additive) onto main framebuffer in 2 quads!
-      this._bindTarget(null, W, H, 0, 0);
+      // 5C. Composite Lightmap (multiply) + Bloom (additive) onto active world FBO (sceneFbo on Ultra, screen on Low/Med)!
+      this._bindTarget(this._worldFbo || null, W, H, 0, 0);
       this._setBlend('multiply');
       // Note: FBO textures are upside-down in GL UV -> flip v0=1, v1=0!
       this._drawTexRect(this.lightTex, W * 0.5, H * 0.5, W, H, 0.5, 0, false, 1, 1, 1, 0.92, 0, 0, 1, 1, 0);
@@ -2211,9 +3006,10 @@ void main() {
         const rayRgb = [day.ray[0] / 255, day.ray[1] / 255, day.ray[2] / 255];
         const rayParallax = -camX * (biome === 'crystal' ? 0.055 : 0.075);
         const diag = Math.hypot(W, H);
-        const rayCount = biome === 'frost' ? 3 : 5;
+        const rayCount = this.qLevel >= 2 ? (biome === 'frost' ? 4 : 7) : (biome === 'frost' ? 3 : 5);
+        const rayBoost = this.qLevel >= 2 ? 1.14 : 0.96;
         for (let i = 0; i < rayCount; i++) {
-          const baseFrac = biome === 'frost' ? (0.20 + i * 0.30) : (0.24 + i * 0.19);
+          const baseFrac = biome === 'frost' ? (0.16 + i * (0.90 / rayCount)) : (0.18 + i * (0.95 / rayCount));
           const drift = Math.sin(time * (0.26 + i * 0.065) + i * 1.9) * (biome === 'crystal' ? 22 : 38);
           const ox = mod(W * baseFrac + rayParallax + drift, W * 1.2) - W * 0.06;
           const oy = -95;
@@ -2222,7 +3018,7 @@ void main() {
           const angle = baseAngle + Math.sin(time * 0.20 + i) * 0.022;
           const len = diag * 1.02;
           const breathe = 0.58 + 0.42 * Math.sin(time * (0.52 + i * 0.12) + i * 2.1);
-          const rAlpha = clamp(day.rayAlpha * 0.96 * breathe, 0, 0.24);
+          const rAlpha = clamp(day.rayAlpha * rayBoost * breathe, 0, this.qLevel >= 2 ? 0.27 : 0.24);
           if (rAlpha <= 0.004) continue;
           const cx = ox + Math.cos(angle) * (len * 0.5);
           const cy = oy + Math.sin(angle) * (len * 0.5);
@@ -2258,6 +3054,33 @@ void main() {
           const tw = 0.42 + 0.58 * Math.abs(Math.sin(time * 2.6 + m.phase));
           const tc = getColorRGB(m.kind === 'firefly' ? '#ffe87c' : m.tint);
           this._drawCircleSDF(px, py, m.r * 2.1, m.r * 2.1, tc[0], tc[1], tc[2], (m.kind === 'firefly' ? 0.65 : 0.42) * tw, -1.8, true);
+        }
+      }
+
+      // Ultra: 2nd nearer depth-of-field bokeh weather layer (1.46x parallax) for true Ghibli atmosphere!
+      if (this.qLevel >= 2 && motes.length > 0) {
+        const bSpanW = W + 160;
+        const bSpanH = H + 160;
+        const step = Math.max(2, Math.floor(motes.length / 14));
+        for (let i = 0; i < motes.length; i += step) {
+          const m = motes[i];
+          const px = mod(m.x * 1.37 - camX * 1.46 + time * (m.vx * 1.25 + (biome === 'frost' ? 14 : 6)) + Math.sin(time * 0.8 + m.phase) * 32, bSpanW) - 80;
+          const py = mod(m.y * 1.29 - camY * 1.46 + time * (biome === 'frost' ? m.snowFall * 1.35 : biome === 'crystal' ? -18 : (m.vy + 10)), bSpanH) - 80;
+          const tw = 0.35 + 0.65 * Math.abs(Math.sin(time * 1.9 + m.phase * 1.3));
+          if (biome === 'frost') {
+            this._drawCircleSDF(px, py, m.snowSize * 3.1, m.snowSize * 3.1, 0.86, 0.96, 1.0, 0.24 * tw, -2.4, true);
+          } else if (biome === 'autumn') {
+            const lc = getColorRGB(m.leafColor || '#ffae3c');
+            this._drawCircleSDF(px, py, 9 + (i % 5) * 2.4, 9 + (i % 5) * 2.4, lc[0], lc[1], lc[2], 0.18 * tw, -2.5, true);
+          } else if (biome === 'crystal') {
+            const sc = getColorRGB(m.sporeColor || '#5cf8ff');
+            this._drawCircleSDF(px, py, 10 + (i % 4) * 3.0, 10 + (i % 4) * 3.0, sc[0], sc[1], sc[2], 0.22 * tw, -2.4, true);
+          } else if (biome === 'sky') {
+            this._drawCircleSDF(px, py, 9 + (i % 4) * 2.8, 9 + (i % 4) * 2.8, 1.0, 0.92, 0.64, 0.22 * tw, -2.4, true);
+          } else {
+            // Meadow: soft warm golden out-of-focus foreground fireflies & sunlit pollen
+            this._drawCircleSDF(px, py, 9 + (i % 4) * 3.2, 9 + (i % 4) * 3.2, 1.0, 0.93, 0.56, 0.23 * tw, -2.4, true);
+          }
         }
       }
     }
@@ -2328,6 +3151,7 @@ void main() {
     getStats() {
       return {
         backend: this.lost ? 'webgl2-lost' : 'webgl2',
+        quality: this.quality,
         drawCalls: this.stats.drawCalls,
         quads: this.stats.quads,
         texturesUploaded: this.stats.texturesUploaded

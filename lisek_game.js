@@ -292,12 +292,15 @@
         }
       }
 
-      // Synchronizuj zapisany suwak przezroczystości zaklęć
+      // Synchronizuj zapisany suwak przezroczystości zaklęć i tryb jakości grafiki
       const ms = this._getMetaStore();
-      if (ms && vfx && typeof vfx.setSpellOpacity === 'function') {
-        const savedOpacity = ms.getState().settings.vfxOpacity;
-        if (typeof savedOpacity === 'number') {
-          vfx.setSpellOpacity(savedOpacity);
+      if (ms) {
+        const savedSettings = ms.getState().settings || {};
+        if (vfx && typeof vfx.setSpellOpacity === 'function' && typeof savedSettings.vfxOpacity === 'number') {
+          vfx.setSpellOpacity(savedSettings.vfxOpacity);
+        }
+        if (this.glRenderer && typeof this.glRenderer.setQuality === 'function') {
+          this.glRenderer.setQuality(savedSettings.graphicsQuality || 'ultra');
         }
       }
 
@@ -369,6 +372,32 @@
         if (s && typeof s.vfxOpacity === 'number') return s.vfxOpacity;
       }
       return 1.0;
+    }
+
+    setGraphicsQuality(q) {
+      const val = (q === 'low' || q === 'medium' || q === 'ultra') ? q : 'ultra';
+      if (this.glRenderer && typeof this.glRenderer.setQuality === 'function') {
+        this.glRenderer.setQuality(val);
+      }
+      const ms = this._getMetaStore();
+      if (ms && typeof ms.setGraphicsQuality === 'function') {
+        return ms.setGraphicsQuality(val);
+      }
+      return val;
+    }
+
+    getGraphicsQuality() {
+      if (this.glRenderer && typeof this.glRenderer.getQuality === 'function') {
+        return this.glRenderer.getQuality();
+      }
+      const ms = this._getMetaStore();
+      if (ms) {
+        const s = ms.getState().settings;
+        if (s && (s.graphicsQuality === 'low' || s.graphicsQuality === 'medium' || s.graphicsQuality === 'ultra')) {
+          return s.graphicsQuality;
+        }
+      }
+      return 'ultra';
     }
 
     _loadAssets() {
@@ -951,6 +980,8 @@
         rareScarabTimer: randRange(48, 72) / scarabRate,
         waveEventTimer: randRange(78, 92),
         waveEventIdx: 0,
+        waveEliteTimer: randRange(44, 56),
+        waveEliteCount: 0,
         miniBoss1Spawned: false,
         miniBoss2Spawned: false,
         finalBossSpawned: false,
@@ -3108,9 +3139,35 @@
       return labels[idx];
     }
 
-    _triggerWaveEvent() {
+    _getViewportSpawnPoint(angle, padMin, padMax) {
       const r = this.run;
       const pl = r.player;
+      const halfW = Math.max(195, (this.viewW || 1280) * 0.5);
+      const halfH = Math.max(195, (this.viewH || 720) * 0.5);
+      const ca = Math.cos(angle);
+      const sa = Math.sin(angle);
+      const tx = Math.abs(ca) > 0.001 ? halfW / Math.abs(ca) : 1e9;
+      const ty = Math.abs(sa) > 0.001 ? halfH / Math.abs(sa) : 1e9;
+      const edgeDist = Math.min(tx, ty);
+      const pad = randRange(padMin !== undefined ? padMin : 42, padMax !== undefined ? padMax : 104);
+      const minSafe = (r.elapsed < 35) ? 340 : 255;
+      const dist = Math.max(minSafe, edgeDist + pad);
+      return { x: pl.x + ca * dist, y: pl.y + sa * dist };
+    }
+
+    _isInCombatView(x, y, margin) {
+      const r = this.run;
+      if (!r || !r.player) return true;
+      const cx = (r.camera && Number.isFinite(r.camera.x)) ? r.camera.x : r.player.x;
+      const cy = (r.camera && Number.isFinite(r.camera.y)) ? r.camera.y : r.player.y;
+      const m = margin !== undefined ? margin : 20;
+      const halfW = Math.max(195, (this.viewW || 1280) * 0.5) + m;
+      const halfH = Math.max(195, (this.viewH || 720) * 0.5) + m;
+      return Math.abs(x - cx) <= halfW && Math.abs(y - cy) <= halfH;
+    }
+
+    _triggerWaveEvent() {
+      const r = this.run;
       const eventType = r.waveEventIdx % 2 === 0 ? 'ring' : 'scarab_rush';
       r.waveEventIdx++;
 
@@ -3118,20 +3175,20 @@
         const count = randInt(16, 22);
         const pool = r.stage.enemyPool || ['moth'];
         const ringEnemy = pool.includes('moth') ? 'moth' : (pool.includes('bat') ? 'bat' : pool[0]);
-        const ringR = 420;
         const canSpawn = Math.max(4, Math.min(count, MAX_ENEMIES - r.enemies.length + 6));
         for (let i = 0; i < canSpawn; i++) {
           const a = (i / canSpawn) * TAU;
-          this._spawnEnemy(ringEnemy, pl.x + Math.cos(a) * ringR, pl.y + Math.sin(a) * ringR);
+          const pt = this._getViewportSpawnPoint(a, 34, 66);
+          this._spawnEnemy(ringEnemy, pt.x, pt.y);
         }
         r.bannerText = '🌀 KRĄG LEŚNYCH STWORÓW OTACZA LISKA!';
         r.bannerTimer = 3.6;
         this._emit('onToast', '🌀 Wydarzenie Falowe: Krąg Stworów otacza polanę!', 'danger');
       } else {
-        const dist = 380;
         for (let i = 0; i < 3; i++) {
           const a = (i / 3) * TAU + Math.random() * 0.5;
-          this._spawnEnemy(r.stage.rareEnemyId || 'scarab', pl.x + Math.cos(a) * dist, pl.y + Math.sin(a) * dist);
+          const pt = this._getViewportSpawnPoint(a, 24, 54);
+          this._spawnEnemy(r.stage.rareEnemyId || 'scarab', pt.x, pt.y);
         }
         r.bannerText = '🪲 ZŁOTA GORĄCZKA ŻUCZKÓW (3×)!';
         r.bannerTimer = 3.8;
@@ -3190,13 +3247,39 @@
         this._triggerWaveEvent();
       }
 
+      // Okresowi Elitarni Strażnicy Fal (od ~35% wyprawy: złota aura, wyraźny pasek HP, żywsza walka!)
+      if (!r.bossRush && (prog >= 0.35 || r.endless)) {
+        r.waveEliteTimer -= dt;
+        if (r.waveEliteTimer <= 0 && r.enemies.length < MAX_ENEMIES) {
+          r.waveEliteCount = (r.waveEliteCount || 0) + 1;
+          r.waveEliteTimer = r.endless ? randRange(30, 40) : randRange(46, 58);
+          const pool = stage.enemyPool || ['mushroom'];
+          const unlockedCount = Math.max(3, Math.min(pool.length, Math.floor(2 + prog * pool.length)));
+          const data = getData();
+          // Wybierz solidnego stwora z odblokowanej puli biomu
+          let eliteId = pool[Math.min(unlockedCount - 1, randInt(Math.floor(unlockedCount * 0.4), unlockedCount - 1))];
+          if (data && data.ENEMIES) {
+            const sturdy = pool.slice(0, unlockedCount).filter((id) => data.ENEMIES[id] && data.ENEMIES[id].hp >= 48);
+            if (sturdy.length > 0) eliteId = sturdy[randInt(0, sturdy.length - 1)];
+          }
+          const pt = this._getViewportSpawnPoint(Math.random() * TAU, 38, 78);
+          const hasEvo = r.evolutionIds && r.evolutionIds.length > 0;
+          this._spawnEnemy(eliteId, pt.x, pt.y, {
+            isElite: true,
+            hpMult: hasEvo ? 3.2 : 2.5,
+            sizeMult: 1.25,
+            speedMult: 1.03,
+            eliteDropsChest: false
+          });
+        }
+      }
+
       // Rzadki Złoty Żuczek (ucieka i upuszcza Skrzynię Skarbów!)
       r.rareScarabTimer -= dt;
       if (r.rareScarabTimer <= 0) {
         r.rareScarabTimer = randRange(65, 95) / scarabRate;
-        const a = Math.random() * TAU;
-        const dist = Math.max(this.viewW, this.viewH) * 0.56 + 60;
-        this._spawnEnemy(stage.rareEnemyId || 'scarab', r.player.x + Math.cos(a) * dist, r.player.y + Math.sin(a) * dist);
+        const pt = this._getViewportSpawnPoint(Math.random() * TAU, 28, 60);
+        this._spawnEnemy(stage.rareEnemyId || 'scarab', pt.x, pt.y);
         this._emit('onToast', '🪲 Pojawił się rzadki Złoty Żuczek! Złap go po Skrzynię!', 'gold');
       }
 
@@ -3205,16 +3288,19 @@
       if (r.spawnTimer <= 0) {
         const intensity = r.endless ? 1.55 + (r.elapsed - r.targetDuration) / 360 : 0.45 + prog * 1.15;
         const spawnMult = (mode.spawnRateMult || 1) * (dm.spawnRateMult || 1);
-        const interval = Math.max(0.22, (1.42 / (intensity * spawnMult)));
+        const targetCap = Math.min(MAX_ENEMIES, Math.floor((26 + intensity * 62) * Math.min(1.35, dm.spawnRateMult || 1)));
+        let interval = Math.max(0.22, (1.42 / (intensity * spawnMult)));
+        // Gdy mocny build błyskawicznie czyści ekran, dynamicznie uzupełniaj fale, by ekran nie był pusty!
+        if (prog >= 0.25 && r.enemies.length < Math.max(7, Math.floor(targetCap * 0.22))) {
+          interval = Math.max(0.20, interval * 0.72);
+        }
         r.spawnTimer = interval;
 
-        const targetCap = Math.min(MAX_ENEMIES, Math.floor((26 + intensity * 62) * Math.min(1.35, dm.spawnRateMult || 1)));
         if (r.enemies.length < targetCap) {
           const pool = stage.enemyPool || ['slime'];
           // Stopniowo odblokowujemy trudniejsze stworki z puli biomu
           const unlockedCount = Math.max(2, Math.min(pool.length, Math.floor(2 + prog * pool.length)));
           const packSize = Math.min(targetCap - r.enemies.length, randInt(1, Math.ceil((2.2 + intensity * 2.1) * Math.sqrt(dm.spawnRateMult || 1))));
-          const spawnDist = Math.max(this.viewW, this.viewH) * 0.56 + 75;
           const baseAngle = Math.random() * TAU;
 
           const chosenType = pool[randInt(0, unlockedCount - 1)];
@@ -3223,9 +3309,9 @@
 
           for (let i = 0; i < count; i++) {
             const ang = baseAngle + randRange(-0.42, 0.42);
-            const dist = spawnDist + randRange(0, 90);
+            const pt = this._getViewportSpawnPoint(ang, 42, 104);
             const typeId = (i === 0 || chosenType === 'bat') ? chosenType : pool[randInt(0, unlockedCount - 1)];
-            this._spawnEnemy(typeId, r.player.x + Math.cos(ang) * dist, r.player.y + Math.sin(ang) * dist);
+            this._spawnEnemy(typeId, pt.x, pt.y);
           }
         }
       }
@@ -3365,14 +3451,24 @@
       const timeScale = r.endless
         ? (3.2 + (r.elapsed - r.targetDuration) / 110)
         : (1 + prog * 1.95 + prog * prog * 1.45);
-      const hpScale = timeScale * (r.stage.difficultyMult || 1) * (o.hpMult || 1) * (dm.enemyHpMult || 1) * dmHpPressure;
+      // Łagodne skalowanie HP fal tylko dla mocno rozwiniętych buildów ponad poziom etapu (świeży gracz na Etapie I = 1.0x!)
+      const stgIdx = r.stage.index || 0;
+      const evoCount = (r.evolutionIds && r.evolutionIds.length) || 0;
+      const evoPer = stgIdx === 0 ? 0.26 : (stgIdx === 1 ? 0.14 : 0.05);
+      const evoMobScale = (o.isSplitShard || prog < 0.22) ? 1.0 : (1 + evoCount * evoPer);
+      const curDmgMult = (r.stats && r.stats.dmgMult) || 1.0;
+      const expectedDmg = 1.40 + stgIdx * 0.26;
+      const powerAdapt = (!o.isSplitShard && prog >= 0.22 && curDmgMult > expectedDmg)
+        ? (1 + Math.min(0.75, (curDmgMult - expectedDmg) * 0.42))
+        : 1.0;
+      const hpScale = timeScale * (r.stage.difficultyMult || 1) * (o.hpMult || 1) * (dm.enemyHpMult || 1) * dmHpPressure * evoMobScale * powerAdapt;
       const dmgScale = (1 + prog * 0.95 + prog * prog * 0.50) * Math.pow(r.stage.difficultyMult || 1, 0.72) * (dm.enemyDmgMult || 1) * dmDmgPressure * (rb.pactEnemyDmgMult || 1);
       const stageSpdRamp = 1 + Math.min(0.45, prog * 0.25) * (1 + (r.stage.index || 0) * 0.08);
       const spdScale = (o.speedMult || 1) * stageSpdRamp * (dm.enemySpeedMult || 1) * dmSpdPressure * (rb.pactEnemySpeedMult || 1);
 
-      // Bezpieczna strefa wokół Liska (min. 250 px; 360 px w pierwszych 20 s) — chyba że spawn jest celowo bliski
+      // Bezpieczna strefa wokół Liska (min. 255 px; 340 px w pierwszych 35 s) — chyba że spawn jest celowo bliski
       if (!o.allowNear && r.player) {
-        const minSafe = r.elapsed < 20 ? 360 : 250;
+        const minSafe = r.elapsed < 35 ? 340 : 255;
         const ddx = x - r.player.x;
         const ddy = y - r.player.y;
         const dd = Math.hypot(ddx, ddy);
@@ -3599,13 +3695,15 @@
        6. SYSTEM 10 BRONI + 8 LEGENDARNYCH EWOLUCJI
     ------------------------------------------------------------------------ */
 
-    _findNearestEnemies(x, y, maxRange, limit) {
+    _findNearestEnemies(x, y, maxRange, limit, opts) {
       const r = this.run;
       const maxR2 = maxRange * maxRange;
+      const checkView = !(opts && opts.allowOffscreen);
       const list = [];
       for (let i = 0; i < r.enemies.length; i++) {
         const e = r.enemies[i];
         if (e.hp <= 0) continue;
+        if (checkView && !this._isInCombatView(e.x, e.y, 20)) continue;
         const d2 = distSq(x, y, e.x, e.y);
         if (d2 <= maxR2) list.push({ e, d2 });
       }
@@ -3940,11 +4038,12 @@
               this._hitEnemy(cur, dmg, { sourceId: srcId, color: isEvo ? '#d6a8ff' : '#b89cff' });
               this._spawnBurst(cur.x, cur.y, '#c8a8ff', 5, 110);
 
-              // Szukaj kolejnego celu w zasięgu skoku
+              // Szukaj kolejnego celu w zasięgu skoku (widocznego na ekranie)
               let best = null;
               let bestD2 = jumpRange * jumpRange;
               for (const cand of r.enemies) {
                 if (cand.hp <= 0 || visited.has(cand)) continue;
+                if (!this._isInCombatView(cand.x, cand.y, 14)) continue;
                 const d2 = distSq(cur.x, cur.y, cand.x, cand.y);
                 if (d2 < bestD2) {
                   bestD2 = d2;
@@ -3970,7 +4069,11 @@
         const isEvo = evoId === 'ancient_oak';
         const srcId = isEvo ? 'ancient_oak' : 'acorns';
         const count = st.count || 2;
-        const targets = this._findNearestEnemies(pl.x, pl.y, 560, count);
+        const targets = this._findNearestEnemies(pl.x, pl.y, 520, count);
+        if (targets.length === 0) {
+          r.weaponTimers[wId] = 0.22;
+          return;
+        }
         for (let i = 0; i < count; i++) {
           const ang = (i / count) * TAU + Math.random() * 0.4;
           r.playerProjectiles.push({
@@ -3986,8 +4089,8 @@
             radius: (isEvo ? 18 : 13) * r.stats.areaMult,
             explosionRadius: (st.explosionRadius || 62) * r.stats.areaMult,
             damage: dmg,
-            target: targets[i % Math.max(1, targets.length)] || null,
-            life: 2.3,
+            target: targets[i % targets.length] || null,
+            life: 2.0,
             trail: []
           });
         }
@@ -4118,18 +4221,15 @@
         const isEvo = evoId === 'supernova_comet';
         const srcId = isEvo ? 'supernova_comet' : 'comet';
         const count = st.count || 1;
-        const targets = this._findNearestEnemies(pl.x, pl.y, 580, count * 2);
+        const targets = this._findNearestEnemies(pl.x, pl.y, 520, count * 2);
+        if (targets.length === 0) {
+          r.weaponTimers[wId] = 0.22;
+          return;
+        }
         for (let i = 0; i < count; i++) {
-          const pick = targets[i % Math.max(1, targets.length)];
-          let tx, ty;
-          if (pick) {
-            tx = pick.x + randRange(-24, 24);
-            ty = pick.y + randRange(-24, 24);
-          } else {
-            const a = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1) + (i - (count - 1) * 0.5) * 0.4;
-            tx = pl.x + Math.cos(a) * 320;
-            ty = pl.y + Math.sin(a) * 320;
-          }
+          const pick = targets[i % targets.length];
+          const tx = pick.x + randRange(-24, 24);
+          const ty = pick.y + randRange(-24, 24);
           const ang = Math.atan2(ty - pl.y, tx - pl.x);
           const spd = st.speed || 500;
           r.playerProjectiles.push({
@@ -4323,8 +4423,8 @@
           if (pr.life <= 0) r.playerProjectiles.splice(i, 1);
         } else if (pr.kind === 'acorn') {
           pr.life -= dt;
-          if (!pr.target || pr.target.hp <= 0) {
-            pr.target = this._findNearestEnemies(pr.x, pr.y, 440, 1)[0] || null;
+          if (!pr.target || pr.target.hp <= 0 || !this._isInCombatView(pr.target.x, pr.target.y, 32)) {
+            pr.target = this._findNearestEnemies(pr.x, pr.y, 420, 1)[0] || null;
           }
           if (pr.target) {
             const dx = pr.target.x - pr.x;
@@ -4339,6 +4439,11 @@
           if (!this.headless) {
             pr.trail.push({ x: pr.x, y: pr.y });
             if (pr.trail.length > 8) pr.trail.shift();
+          }
+
+          if (!this._isInCombatView(pr.x, pr.y, 46)) {
+            r.playerProjectiles.splice(i, 1);
+            continue;
           }
 
           let hit = false;
@@ -5066,10 +5171,10 @@
               if (e.stuckCount % 3 === 2) e.wallSide = -(e.wallSide || 1); // spróbuj drugiej strony przeszkody
               const offscreen = Math.abs(e.x - pl.x) > this.viewW * 0.55 || Math.abs(e.y - pl.y) > this.viewH * 0.55;
               if (e.stuckCount >= 4 && offscreen && !e.isBoss) {
-                // Poza ekranem: przenieś stworka na czysty grunt bliżej gracza (gracz tego nie widzi)
+                // Poza ekranem: przenieś stworka na czysty grunt bliżej krawędzi ekranu (gracz tego nie widzi)
                 const ang = Math.atan2(e.y - pl.y, e.x - pl.x) + randRange(-0.6, 0.6);
-                const dist = Math.max(this.viewW, this.viewH) * 0.56 + 60;
-                const pt = this._findClearGroundPoint(pl.x + Math.cos(ang) * dist, pl.y + Math.sin(ang) * dist, e.radius);
+                const sp = this._getViewportSpawnPoint(ang, 32, 74);
+                const pt = this._findClearGroundPoint(sp.x, sp.y, e.radius);
                 e.x = pt.x;
                 e.y = pt.y;
                 e.stuckCount = 0;
@@ -5082,12 +5187,13 @@
           }
         }
 
-        // Despawn bardzo dalekich zwykłych wrogów (utrzymuje gęstość wokół gracza)
+        // Przenoszenie dalekich zwykłych wrogów za krawędź ekranu (utrzymuje żywą gęstość fal bez zasadzki od frontu!)
         const d2Player = distSq(e.x, e.y, pl.x, pl.y);
-        if (!e.isBoss && !e.isElite && d2Player > 1450 * 1450) {
+        const wrapR = Math.max(760, Math.max(this.viewW || 1280, this.viewH || 720) * 0.86 + 160);
+        if (!e.isBoss && !e.isElite && e.id !== 'scarab' && d2Player > wrapR * wrapR) {
           const ang = Math.random() * TAU;
-          const dist = Math.max(this.viewW, this.viewH) * 0.58 + 70;
-          const pt = this._findClearGroundPoint(pl.x + Math.cos(ang) * dist, pl.y + Math.sin(ang) * dist, e.radius);
+          const sp = this._getViewportSpawnPoint(ang, 48, 108);
+          const pt = FLYING_ENEMY_IDS.has(e.id) ? sp : this._findClearGroundPoint(sp.x, sp.y, e.radius);
           e.x = pt.x;
           e.y = pt.y;
         }
@@ -7732,6 +7838,8 @@
     triggerUltimate: () => engine.triggerUltimate(),
     setVfxOpacity: (v) => engine.setVfxOpacity(v),
     getVfxOpacity: () => engine.getVfxOpacity(),
+    setGraphicsQuality: (q) => engine.setGraphicsQuality(q),
+    getGraphicsQuality: () => engine.getGraphicsQuality(),
     getAssets: () => engine.getAssets(),
     getRendererInfo: () => engine.getRendererInfo(),
     isRunning: () => engine.isRunning(),

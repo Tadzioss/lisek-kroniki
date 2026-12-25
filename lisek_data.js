@@ -3033,6 +3033,12 @@
     return Math.round(Math.max(0.3, Math.min(1.0, num)) * 100) / 100;
   }
 
+  function normalizeGraphicsQuality(v, fallback = 'ultra') {
+    if (v === 'low' || v === 'medium' || v === 'ultra') return v;
+    if (v === 'high') return 'ultra';
+    return fallback;
+  }
+
   function createDefaultState() {
     const metaUpgrades = {};
     for (const u of META_UPGRADES) {
@@ -3087,7 +3093,8 @@
         screenShake: true,
         damageNumbers: true,
         autoAim: true,
-        vfxOpacity: 1.0
+        vfxOpacity: 1.0,
+        graphicsQuality: 'ultra'
       }
     };
   }
@@ -3229,6 +3236,10 @@
         if (key === 'vfxOpacity') {
           if (raw.settings.vfxOpacity !== undefined) {
             state.settings.vfxOpacity = clampVfxOpacity(raw.settings.vfxOpacity, 1.0);
+          }
+        } else if (key === 'graphicsQuality') {
+          if (raw.settings.graphicsQuality !== undefined) {
+            state.settings.graphicsQuality = normalizeGraphicsQuality(raw.settings.graphicsQuality, 'ultra');
           }
         } else if (typeof raw.settings[key] === 'boolean') {
           state.settings[key] = raw.settings[key];
@@ -3695,6 +3706,8 @@
             if (Number.isFinite(Number(v))) {
               state.settings.vfxOpacity = clampVfxOpacity(v, state.settings.vfxOpacity);
             }
+          } else if (k === 'graphicsQuality') {
+            state.settings.graphicsQuality = normalizeGraphicsQuality(v, state.settings.graphicsQuality);
           } else if (k in state.settings && typeof v === 'boolean') {
             state.settings[k] = v;
           }
@@ -3708,6 +3721,12 @@
       state.settings.vfxOpacity = clampVfxOpacity(v, state.settings.vfxOpacity);
       save();
       return state.settings.vfxOpacity;
+    }
+
+    function setGraphicsQuality(q) {
+      state.settings.graphicsQuality = normalizeGraphicsQuality(q, state.settings.graphicsQuality || 'ultra');
+      save();
+      return state.settings.graphicsQuality;
     }
 
     function toggleDarkMoonMod(modId) {
@@ -3967,6 +3986,7 @@
       recordRunEnd,
       updateSettings,
       setVfxOpacity,
+      setGraphicsQuality,
       toggleDarkMoonMod,
       setDarkMoonMods,
       isDailyCompleted,
