@@ -4539,16 +4539,34 @@
     let lastImportBackup = null;
     let state = loadInitial();
 
+    function hasMeaningfulProgress(st) {
+      if (!st || typeof st !== 'object') return false;
+      if ((st.stardust || 0) > 0) return true;
+      if (st.stats && ((st.stats.totalRuns || 0) > 0 || (st.stats.totalKills || 0) > 0 || (st.stats.totalStardustSpent || 0) > 0)) return true;
+      if (Array.isArray(st.unlockedFoxes) && st.unlockedFoxes.length > 1) return true;
+      if (Array.isArray(st.unlockedStages) && st.unlockedStages.length > 1) return true;
+      if (Array.isArray(st.clearedStages) && st.clearedStages.length > 0) return true;
+      if (st.metaUpgrades && Object.values(st.metaUpgrades).some((v) => v > 0)) return true;
+      return false;
+    }
+
     function loadInitial() {
-      try {
-        if (storage) {
-          const rawStr = storage.getItem(STORAGE_KEY);
-          if (rawStr) {
-            return normalizeState(JSON.parse(rawStr));
+      const backupKey = STORAGE_KEY + '_auto_backup';
+      if (storage) {
+        for (const key of [STORAGE_KEY, backupKey]) {
+          try {
+            const rawStr = storage.getItem(key);
+            if (rawStr) {
+              const normalized = normalizeState(JSON.parse(rawStr));
+              if (key === backupKey && hasMeaningfulProgress(normalized)) {
+                try { storage.setItem(STORAGE_KEY, JSON.stringify(normalized)); } catch (_) {}
+              }
+              return normalized;
+            }
+          } catch (_) {
+            // Spróbuj kolejnego klucza (auto-backup) zanim wrócisz do stanu domyślnego
           }
         }
-      } catch (_) {
-        // Uszkodzony JSON lub błąd odczytu — startujemy od czystego stanu
       }
       return createDefaultState();
     }
@@ -4559,6 +4577,9 @@
       if (!storage) return false;
       try {
         storage.setItem(STORAGE_KEY, serialized);
+        if (hasMeaningfulProgress(state)) {
+          try { storage.setItem(STORAGE_KEY + '_auto_backup', serialized); } catch (_) {}
+        }
         return true;
       } catch (_) {
         return false;
@@ -5358,6 +5379,7 @@
       if (storage) {
         try {
           storage.removeItem(STORAGE_KEY);
+          storage.removeItem(STORAGE_KEY + '_auto_backup');
         } catch (_) {}
       }
       save();

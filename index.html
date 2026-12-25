@@ -5308,7 +5308,7 @@
     <div class="settings-section">
       <div class="settings-section-title">
         <span data-i18n="settings.pwaTitle">📱 Aplikacja PWA i Aktualizacje</span>
-        <span id="pwaVersionBadge" class="vfx-pct-pill">v5.3.0</span>
+        <span id="pwaVersionBadge" class="vfx-pct-pill">v5.3.1</span>
       </div>
       <div class="pwa-version-row">
         <span id="pwaOfflineStatus" class="pwa-status-pill">✨ Tryb lokalny</span>
@@ -5323,6 +5323,23 @@
 
     <div class="modal-btn-row">
       <button type="button" id="settingsCloseBtn" class="btn-secondary" data-i18n="settings.closeBtn">✨ Zamknij</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: 2-STEP CONFIRMATION ==================== -->
+<div id="confirmActionModal" class="modal-backdrop" style="z-index:130;" role="dialog" aria-modal="true" aria-labelledby="confirmActionTitle">
+  <div class="modal-panel" style="max-width:440px;">
+    <div class="modal-header">
+      <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:4px;">
+        <span id="confirmActionStepBadge" class="vfx-pct-pill">Krok 1 / 2</span>
+      </div>
+      <h2 id="confirmActionTitle" class="modal-title" style="font-size:20px;">⚠️ Potwierdzenie</h2>
+      <p id="confirmActionMessage" class="modal-subtitle" style="margin-top:8px;line-height:1.45;"></p>
+    </div>
+    <div class="modal-btn-row" style="margin-top:16px;">
+      <button type="button" id="confirmActionCancelBtn" class="btn-secondary">Anuluj</button>
+      <button type="button" id="confirmActionProceedBtn" class="btn-primary-gold">Tak, kontynuuj (1/2)</button>
     </div>
   </div>
 </div>
@@ -9030,14 +9047,106 @@
         resumeInterruptedExpedition();
       });
     }
+    // Reusable 2-step confirmation modal ("Are you sure?" -> "Final confirmation!")
+    const confirmModalEl = document.getElementById('confirmActionModal');
+    const confirmStepBadgeEl = document.getElementById('confirmActionStepBadge');
+    const confirmTitleEl = document.getElementById('confirmActionTitle');
+    const confirmMsgEl = document.getElementById('confirmActionMessage');
+    const confirmCancelBtn = document.getElementById('confirmActionCancelBtn');
+    const confirmProceedBtn = document.getElementById('confirmActionProceedBtn');
+    let confirmCfg = null;
+    let confirmStep = 1;
+
+    function closeDoubleConfirm() {
+      confirmCfg = null;
+      confirmStep = 1;
+      if (confirmModalEl) confirmModalEl.classList.remove('open');
+    }
+
+    function renderDoubleConfirmStep() {
+      if (!confirmCfg) return;
+      if (confirmStepBadgeEl) {
+        confirmStepBadgeEl.textContent = confirmStep === 1
+          ? tr('Krok 1 / 2', 'Step 1 / 2')
+          : tr('Krok 2 / 2 — Ostatnie potwierdzenie', 'Step 2 / 2 — Final check');
+      }
+      if (confirmTitleEl) confirmTitleEl.textContent = confirmCfg.title;
+      if (confirmMsgEl) confirmMsgEl.textContent = confirmStep === 1 ? confirmCfg.step1Msg : confirmCfg.step2Msg;
+      if (confirmCancelBtn) confirmCancelBtn.textContent = confirmCfg.cancelBtn || tr('Anuluj', 'Cancel');
+      if (confirmProceedBtn) {
+        confirmProceedBtn.textContent = confirmStep === 1
+          ? (confirmCfg.step1Btn || tr('Tak, kontynuuj (1/2)', 'Yes, continue (1/2)'))
+          : (confirmCfg.step2Btn || tr('Potwierdzam na 100% (2/2)', 'Confirm 100% (2/2)'));
+      }
+    }
+
+    function openDoubleConfirm(cfg) {
+      if (!confirmModalEl || !cfg || typeof cfg.onConfirm !== 'function') return;
+      confirmCfg = cfg;
+      confirmStep = 1;
+      renderDoubleConfirmStep();
+      confirmModalEl.classList.add('open');
+    }
+
+    window.__lisekConfirmDoubleStep = openDoubleConfirm;
+
+    if (confirmCancelBtn) {
+      confirmCancelBtn.addEventListener('click', () => {
+        Audio.uiClick();
+        closeDoubleConfirm();
+      });
+    }
+    if (confirmProceedBtn) {
+      confirmProceedBtn.addEventListener('click', () => {
+        Audio.uiClick();
+        if (!confirmCfg) return;
+        if (confirmStep === 1) {
+          confirmStep = 2;
+          renderDoubleConfirmStep();
+          return;
+        }
+        const cb = confirmCfg.onConfirm;
+        closeDoubleConfirm();
+        cb();
+      });
+    }
+    if (confirmModalEl) {
+      confirmModalEl.addEventListener('click', (e) => {
+        if (e.target === confirmModalEl) {
+          Audio.uiClick();
+          closeDoubleConfirm();
+        }
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && confirmModalEl && confirmModalEl.classList.contains('open')) {
+        closeDoubleConfirm();
+      }
+    });
+
     if (el.discardSessionBtn) {
       el.discardSessionBtn.addEventListener('click', () => {
         Audio.uiClick();
-        if (window.LisekGame && typeof window.LisekGame.clearSavedSession === 'function') {
-          window.LisekGame.clearSavedSession();
-        }
-        refreshResumeSessionBanner();
-        showToast(tr('🗑️ Porzucono zapisaną wyprawę.', '🗑️ Saved expedition discarded.'), 'info');
+        openDoubleConfirm({
+          title: tr('🗑️ Porzucić zapisaną wyprawę?', '🗑️ Discard saved expedition?'),
+          step1Msg: tr(
+            'Czy na pewno chcesz porzucić przerwaną wyprawę? Postęp tej jednej sesji przepadnie (Gwiezdny Pył i bohaterowie zostają bezpieczni).',
+            'Are you sure you want to discard your interrupted expedition? Progress from this run will be lost (Stardust and heroes remain safe).'
+          ),
+          step2Msg: tr(
+            'Ostatnie potwierdzenie: zapisanej wyprawy nie da się już przywrócić. Porzucić ją na pewno?',
+            'Final confirmation: this interrupted run cannot be recovered. Discard it for sure?'
+          ),
+          step1Btn: tr('Tak, chcę porzucić (1/2)', 'Yes, discard (1/2)'),
+          step2Btn: tr('🗑️ Porzuć na pewno (2/2)', '🗑️ Discard for sure (2/2)'),
+          onConfirm: () => {
+            if (window.LisekGame && typeof window.LisekGame.clearSavedSession === 'function') {
+              window.LisekGame.clearSavedSession();
+            }
+            refreshResumeSessionBanner();
+            showToast(tr('🗑️ Porzucono zapisaną wyprawę.', '🗑️ Saved expedition discarded.'), 'info');
+          }
+        });
       });
     }
 
@@ -9067,16 +9176,32 @@
       }
     });
 
-    // Meta Shrine Refund All
+    // Meta Shrine Refund All (2-step confirmation)
     el.refundMetaBtn.addEventListener('click', () => {
       ensureAudioUnlocked();
-      const res = Store.refundAllMetaUpgrades();
-      if (res.ok && res.refunded > 0) {
-        Audio.shopBuy();
-        showToast(trf('♻️ Zwrócono {n} ✨ Gwiezdnego Pyłu!', '♻️ Refunded {n} ✨ Stardust!', { n: formatNumber(res.refunded) }), 'gold');
-        popDustPill();
-        renderAllHub();
-      }
+      Audio.uiClick();
+      openDoubleConfirm({
+        title: tr('♻️ Zresetować ulepszenia Kapliczki?', '♻️ Reset Shrine upgrades?'),
+        step1Msg: tr(
+          'Czy na pewno chcesz wyzerować wszystkie ulepszenia w Kapliczce Pyłu? Odzyskasz 100% wydanego Gwiezdnego Pyłu.',
+          'Are you sure you want to reset all Dust Shrine upgrades? You will get 100% of your spent Stardust back.'
+        ),
+        step2Msg: tr(
+          'Ostatnie potwierdzenie: czy na pewno cofnąć wszystkie błogosławieństwa Kapliczki do poziomu 0?',
+          'Final confirmation: reset every Dust Shrine blessing back to level 0?'
+        ),
+        step1Btn: tr('Tak, zresetuj Kapliczkę (1/2)', 'Yes, reset Shrine (1/2)'),
+        step2Btn: tr('♻️ Potwierdzam zwrot Pyłu (2/2)', '♻️ Confirm full refund (2/2)'),
+        onConfirm: () => {
+          const res = Store.refundAllMetaUpgrades();
+          if (res.ok && res.refunded > 0) {
+            Audio.shopBuy();
+            showToast(trf('♻️ Zwrócono {n} ✨ Gwiezdnego Pyłu!', '♻️ Refunded {n} ✨ Stardust!', { n: formatNumber(res.refunded) }), 'gold');
+            popDustPill();
+            renderAllHub();
+          }
+        }
+      });
     });
 
     // Chronicle Sub-tabs
@@ -9447,7 +9572,7 @@
         const rInfo = window.LisekGame.getRendererInfo();
         const badge = document.getElementById('pwaVersionBadge');
         if (badge && rInfo && rInfo.backend === 'webgl2') {
-          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '5.3.0') + ' • ⚡ WebGL2';
+          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '5.3.1') + ' • ⚡ WebGL2';
         }
       }
       refreshResumeSessionBanner();
@@ -9478,7 +9603,7 @@
 <script>
 (function(){
   'use strict';
-  var APP_VERSION = '5.3.0';
+  var APP_VERSION = '5.3.1';
   window.__LISEK_APP_VERSION__ = APP_VERSION;
 
   function pwaPick(pl, en) {
@@ -9721,6 +9846,15 @@
     applyingUpdate = true;
     forceCleaning = true;
     safeSaveSnapshot();
+    // Extra safety: mirror main meta save to auto-backup before clearing PWA caches and reloading
+    try {
+      var metaKey = (window.LisekData && window.LisekData.STORAGE_KEY) || 'lisek_kroniki_meta_v2';
+      var rawMeta = window.localStorage && window.localStorage.getItem(metaKey);
+      if (rawMeta) {
+        window.localStorage.setItem(metaKey + '_auto_backup', rawMeta);
+      }
+    } catch (_e) {}
+
     if (forceRefreshBtn) {
       forceRefreshBtn.disabled = true;
       forceRefreshBtn.textContent = pwaPick('⏳ Czyszczenie…', '⏳ Clearing…');
@@ -9739,21 +9873,45 @@
         }).catch(function(){})
       );
     }
-    if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
-      jobs.push(
-        navigator.serviceWorker.getRegistrations().then(function(regs){
-          return Promise.all(regs.map(function(r){ return r.unregister().catch(function(){}); }));
-        }).catch(function(){})
-      );
+    // Keep the Service Worker registration intact (avoid unregistering WebAPK scope on Android);
+    // just trigger a fresh update check and reload inside the same PWA window.
+    if (swRegistration && typeof swRegistration.update === 'function') {
+      jobs.push(swRegistration.update().catch(function(){}));
     }
     Promise.all(jobs).finally(function(){
-      reloadPageOnce(true);
+      if (swRegistration && swRegistration.waiting) {
+        try { swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_e) {}
+      }
+      reloadPageOnce(false);
     });
-    setTimeout(function(){ reloadPageOnce(true); }, 3000);
+    setTimeout(function(){ reloadPageOnce(false); }, 3000);
+  }
+
+  function requestForceCleanRefresh() {
+    if (applyingUpdate) return;
+    if (typeof window.__lisekConfirmDoubleStep === 'function') {
+      window.__lisekConfirmDoubleStep({
+        title: pwaPick('🧹 Wymusić odświeżenie aplikacji?', '🧹 Force app refresh?'),
+        step1Msg: pwaPick(
+          'Czy na pewno chcesz wyczyścić pamięć podręczną PWA i przeładować grę? Zapis (Gwiezdny Pył, bohaterowie, Kapliczka) jest chroniony kopią bezpieczeństwa — dla pewności możesz najpierw pobrać plik .json powyżej.',
+          'Are you sure you want to clear the PWA cache and reload the app? Your save (Stardust, heroes, Shrine) is protected by an auto-backup — you can also download a .json backup above first.'
+        ),
+        step2Msg: pwaPick(
+          'Ostatnie potwierdzenie: gra zostanie teraz przeładowana z czystej pamięci podręcznej. Kontynuować na pewno?',
+          'Final confirmation: the app will now reload from a fresh cache. Continue for sure?'
+        ),
+        step1Btn: pwaPick('Tak, przejdź dalej (1/2)', 'Yes, continue (1/2)'),
+        step2Btn: pwaPick('🧹 Odśwież teraz (2/2)', '🧹 Refresh now (2/2)'),
+        cancelBtn: pwaPick('Anuluj', 'Cancel'),
+        onConfirm: forceCleanRefresh
+      });
+    } else {
+      forceCleanRefresh();
+    }
   }
 
   if (updateNowBtn) updateNowBtn.addEventListener('click', applyWaitingUpdate);
-  if (forceRefreshBtn) forceRefreshBtn.addEventListener('click', forceCleanRefresh);
+  if (forceRefreshBtn) forceRefreshBtn.addEventListener('click', requestForceCleanRefresh);
   if (updateLaterBtn) {
     updateLaterBtn.addEventListener('click', function(){
       if (banner) banner.classList.remove('visible');
