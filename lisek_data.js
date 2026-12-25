@@ -175,16 +175,16 @@
     {
       id: 'star',
       name: 'Lisek Gwiazdkowy',
-      title: 'Zwinny Obrońca Polany',
+      title: 'Czarodziej Spadających Gwiazd',
       asset: 'hero_star',
       imgSrc: ASSET_PATHS.hero_star,
-      startWeapon: 'claws',
-      startWeaponName: 'Lisie Pazurki',
+      startWeapon: 'starfall',
+      startWeaponName: 'Deszcz Gwiazdek',
       unlockedByDefault: true,
       cost: 0,
-      perkShort: '+10% obrażeń',
-      perkDesc: 'Zbalansowany obrońca polany. Wszystkie jego ataki pazurkami i zaklęcia zadają o 10% większe obrażenia.',
-      lore: 'Wychowany na skraju Zaczarowanej Polany, nosi kapelusz tkany z pyłu spadających gwiazd i broni lasu szybkimi pazurkami.',
+      perkShort: '+10% obrażeń zaklęć',
+      perkDesc: 'Zbalansowany czarodziej polany. Wszystkie jego zaklęcia zadają o 10% większe obrażenia.',
+      lore: 'Wychowany pod światłem letnich gwiazd, nosi kapelusz tkany z pyłu spadających komet i przywołuje ich deszcz.',
       bonuses: {
         maxHpBonus: 0,
         speedMult: 1.0,
@@ -214,16 +214,16 @@
     {
       id: 'autumn',
       name: 'Lisek Jesienny',
-      title: 'Wędrowiec Złotych Liści',
+      title: 'Drapieżny Zwiadowca Kniei',
       asset: 'hero_autumn',
       imgSrc: ASSET_PATHS.hero_autumn,
-      startWeapon: 'boomerang',
-      startWeaponName: 'Liściasty Bumerang',
+      startWeapon: 'claws',
+      startWeaponName: 'Lisie Pazurki',
       unlockedByDefault: true,
       cost: 0,
       perkShort: '+12% prędkości • -15% CD Susu',
-      perkDesc: 'Niezwykle zwinny zwiadowca. Porusza się o 12% szybciej, a Magiczny Sus odnawia się o 15% krócej.',
-      lore: 'Kiedy wiatr strąca klonowe liście w Bursztynowej Kniei, on już dawno przeskoczył na drugą stronę strumienia.',
+      perkDesc: 'Niezwykle zwinny wojownik pazurów. Porusza się o 12% szybciej, a Magiczny Sus odnawia się o 15% krócej.',
+      lore: 'Nie nosi różdżki — w skórzanych opaskach i z ostrymi pazurkami tnie wrogów szybciej, niż opadają jesienne liście.',
       bonuses: {
         maxHpBonus: 0,
         speedMult: 1.12,
@@ -723,11 +723,11 @@
         '4 rozbłyskujące supernowe zalewające polanę gwiezdnym ogniem!'
       ],
       stats: [
-        { count: 1, damage: 36, cooldown: 2.35, radius: 74 },
-        { count: 2, damage: 45, cooldown: 2.2, radius: 82 },
-        { count: 2, damage: 54, cooldown: 1.92, radius: 96 },
-        { count: 3, damage: 69, cooldown: 1.78, radius: 106 },
-        { count: 4, damage: 90, cooldown: 1.58, radius: 122 }
+        { count: 1, damage: 40, cooldown: 1.78, radius: 78 },
+        { count: 2, damage: 47, cooldown: 1.72, radius: 85 },
+        { count: 2, damage: 56, cooldown: 1.58, radius: 96 },
+        { count: 3, damage: 70, cooldown: 1.48, radius: 108 },
+        { count: 4, damage: 90, cooldown: 1.38, radius: 122 }
       ]
     },
 
@@ -984,20 +984,20 @@
       kind: 'weapon',
       pairPassiveId: 'clover',
       evolutionId: 'feral_claws',
-      shortDesc: 'Szybkie fizyczne cięcia ostrymi pazurkami wręcz z wysoką szansą na trafienie krytyczne i krwawienie.',
+      shortDesc: 'Bardzo silne fizyczne cięcia pazurkami w kierunku ruchu — na początku wąskie i celowane, a z awansem rosną w szeroki wir!',
       levelDescs: [
-        'Lisek tnie najbliższego wroga ostrym zamachem 3 pazurków (+15% szansy kryta).',
-        'Podwójne krzyżowe cięcie pazurkami (lewo + prawo) z większym zasięgiem.',
-        'Zwiększone obrażenia (+28%), szybsze cięcia i krótkie krwawienie ran.',
-        'Błyskawiczna seria 3 cięć wokół celu z +22% szansy na kryty!',
-        'Drapieżne 3-ciosowe rozszarpanie z ogromnymi obrażeniami fizycznymi i krwawieniem!'
+        'Celne, bardzo mocne cięcie pazurkami w przód (wąski kąt ~40°, +22% szansy kryta — wymaga trafienia!).',
+        'Szerszy łuk (~60°), dłuższy zasięg, +17% obrażeń i krwawienie ran.',
+        'Podwójne krzyżowe cięcie pazurkami (~80° każde) z głębszym krwawieniem.',
+        'Szeroka seria 3 cięć (~105°) obejmująca front i boki Liska!',
+        'Potężna nawałnica 3 szerokich cięć (~135°) tnąca wrogów niemal dookoła!'
       ],
       stats: [
-        { slashes: 1, damage: 32, cooldown: 1.05, range: 118, arcWidth: 1.55, critBonus: 0.15, bleedDps: 0 },
-        { slashes: 2, damage: 38, cooldown: 0.96, range: 132, arcWidth: 1.70, critBonus: 0.18, bleedDps: 6 },
-        { slashes: 2, damage: 48, cooldown: 0.88, range: 146, arcWidth: 1.85, critBonus: 0.20, bleedDps: 11 },
-        { slashes: 3, damage: 56, cooldown: 0.80, range: 160, arcWidth: 2.00, critBonus: 0.22, bleedDps: 16 },
-        { slashes: 3, damage: 72, cooldown: 0.72, range: 176, arcWidth: 2.15, critBonus: 0.26, bleedDps: 24 }
+        { slashes: 1, damage: 48, cooldown: 0.90, range: 86, arcWidth: 0.68, critBonus: 0.22, bleedDps: 0 },
+        { slashes: 1, damage: 56, cooldown: 0.85, range: 104, arcWidth: 1.05, critBonus: 0.24, bleedDps: 8 },
+        { slashes: 2, damage: 64, cooldown: 0.80, range: 122, arcWidth: 1.40, critBonus: 0.26, bleedDps: 14 },
+        { slashes: 3, damage: 72, cooldown: 0.74, range: 142, arcWidth: 1.85, critBonus: 0.28, bleedDps: 20 },
+        { slashes: 3, damage: 84, cooldown: 0.68, range: 162, arcWidth: 2.35, critBonus: 0.30, bleedDps: 28 }
       ]
     },
 
@@ -1011,20 +1011,20 @@
       kind: 'weapon',
       pairPassiveId: 'windcloak',
       evolutionId: 'nine_tails',
-      shortDesc: 'Szeroki fizyczny zamach puszystym ogonem, który mocno odrzuca wrogów i wzbija wir liści.',
+      shortDesc: 'Mocny fizyczny zamach puszystym ogonem w kierunku ruchu — zaczyna od wąskiego smagnięcia (60°), a na Poz. 5 wymiata prawie 360°!',
       levelDescs: [
-        'Szeroki zamach puszystym ogonem przed Liskiem, mocno odrzucający bliskich wrogów.',
-        'Szerszy łuk zamachu (230°), mocniejszy odrzut i +26% obrażeń.',
-        'Szybszy zamach 260° z tumanem kurzu i wirującymi liśćmi.',
-        'Pełny obrót 320° wymiatający całe grupy wrogów wokół Liska!',
-        'Potężny 360° piruet puszystego ogona z ogromnym odrzutem i obrażeniami!'
+        'Mocne, zwarte smagnięcie ogonem przed Liskiem (kąt 60°, silny odrzut — wymaga wycelowania!).',
+        'Szerszy łuk zamachu (100°), większy zasięg i +17% obrażeń.',
+        'Zamach półkolisty (155°) wzbijający tuman kurzu i wirujące liście.',
+        'Szeroki zamach 240° wymiatający całe grupy wrogów po bokach!',
+        'Potężny piruet 330° puszystego ogona — niemal pełne 360° z ogromnym odrzutem!'
       ],
       stats: [
-        { sweeps: 1, damage: 30, cooldown: 1.48, radius: 122, arcRad: 3.50, knockback: 230 },
-        { sweeps: 1, damage: 38, cooldown: 1.38, radius: 138, arcRad: 4.05, knockback: 265 },
-        { sweeps: 1, damage: 48, cooldown: 1.26, radius: 154, arcRad: 4.55, knockback: 300 },
-        { sweeps: 1, damage: 60, cooldown: 1.16, radius: 170, arcRad: 5.55, knockback: 340 },
-        { sweeps: 2, damage: 72, cooldown: 1.06, radius: 186, arcRad: 6.28, knockback: 385 }
+        { sweeps: 1, damage: 46, cooldown: 1.22, radius: 88, arcRad: 1.05, knockback: 265 },
+        { sweeps: 1, damage: 54, cooldown: 1.16, radius: 106, arcRad: 1.75, knockback: 295 },
+        { sweeps: 1, damage: 64, cooldown: 1.10, radius: 124, arcRad: 2.70, knockback: 325 },
+        { sweeps: 1, damage: 74, cooldown: 1.02, radius: 144, arcRad: 4.15, knockback: 360 },
+        { sweeps: 1, damage: 86, cooldown: 0.94, radius: 164, arcRad: 5.75, knockback: 400 }
       ]
     }
   };
@@ -1032,30 +1032,12 @@
   const WEAPONS_LIST = Object.values(WEAPONS);
 
   /* ==========================================================================
-     5B. SYSTEM ODBLOKOWYWANIA BRONI ZA OSIĄGNIĘCIA (6 STARTOWYCH + 8 DO ODKRYCIA)
+     5B. SYSTEM ODBLOKOWYWANIA BRONI ZA OSIĄGNIĘCIA (7 STARTOWYCH + 7 DO ODKRYCIA)
   ========================================================================== */
 
-  const DEFAULT_UNLOCKED_WEAPONS = ['fireflies', 'boomerang', 'dewnova', 'acorns', 'claws', 'tailwhip'];
+  const DEFAULT_UNLOCKED_WEAPONS = ['starfall', 'fireflies', 'boomerang', 'dewnova', 'acorns', 'claws', 'tailwhip'];
 
   const WEAPON_UNLOCK_RULES = {
-    starfall: {
-      weaponId: 'starfall',
-      requirementText: 'Osiągnij Poz. 8 w wyprawie lub pokonaj łącznie 100 wrogów',
-      shortReq: 'Poz. 8 lub 100 zabójstw',
-      progress: (s, live) => {
-        const bestLvl = Math.max(Number(s?.stats?.bestLevel) || 0, Number(live?.level) || 0);
-        const kills = (Number(s?.stats?.totalKills) || 0) + (Number(live?.kills) || 0);
-        if (bestLvl >= 8 || kills >= 100) return { current: 100, target: 100, label: 'Odblokowano!' };
-        const pctLvl = bestLvl / 8;
-        const pctKills = kills / 100;
-        return pctLvl >= pctKills
-          ? { current: bestLvl, target: 8, label: `Poz. ${bestLvl}/8` }
-          : { current: kills, target: 100, label: `${kills}/100 wrogów` };
-      },
-      check: (s, live) =>
-        Math.max(Number(s?.stats?.bestLevel) || 0, Number(live?.level) || 0) >= 8 ||
-        (Number(s?.stats?.totalKills) || 0) + (Number(live?.kills) || 0) >= 100
-    },
     lightning: {
       weaponId: 'lightning',
       requirementText: 'Osiągnij serię COMBO ×25 podczas wyprawy',

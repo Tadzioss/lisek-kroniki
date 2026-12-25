@@ -3610,6 +3610,11 @@
           anim.state = 'celebrate';
           anim.col = 3;
           anim.row = 3;
+        } else if (anim.lungeTimer > 0) {
+          anim.state = 'cast';
+          const lp = 1 - anim.lungeTimer / 0.18;
+          anim.col = lp < 0.30 ? 0 : 1;
+          anim.row = 2;
         } else if (anim.castTimer > 0) {
           anim.state = 'cast';
           const progress = 1 - anim.castTimer / Math.max(0.01, anim.castDuration);
@@ -4974,24 +4979,24 @@
         const isEvo = evoId === 'feral_claws';
         const srcId = isEvo ? 'feral_claws' : 'claws';
         const slashes = st.slashes || 1;
-        const range = (st.range || 124) * r.stats.areaMult;
-        const arcWidth = st.arcWidth || 1.65;
-        const nearest = this._findNearestEnemies(pl.x, pl.y, range + 140, 1)[0];
-        const baseAng = nearest
-          ? Math.atan2(nearest.y - pl.y, nearest.x - pl.x)
-          : Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
+        const range = (st.range || 86) * r.stats.areaMult;
+        const arcWidth = st.arcWidth || 0.68;
+        // Celowanie kierunkowe w stronę ruchu/spojrzenia Liska — Poz. 1 wymaga trafienia, a wyższe poziomy rosną na boki!
+        const baseAng = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
         for (let k = 0; k < slashes; k++) {
           let ang = baseAng;
           if (isEvo) {
             ang = baseAng + (k / slashes) * TAU;
           } else if (slashes === 2) {
-            ang = baseAng + (k === 0 ? -0.18 : 0.18);
+            ang = baseAng + (k === 0 ? -0.22 : 0.22);
           } else if (slashes >= 3) {
-            ang = baseAng + (k === 0 ? 0 : k === 1 ? 0.55 : -0.55);
+            const fan = lvl >= 5 ? 1.15 : 0.68;
+            ang = baseAng + (k === 0 ? 0 : k === 1 ? fan : -fan);
           }
           r.meleeSlashes.push({
             kind: 'claw',
             sourceId: srcId,
+            level: isEvo ? 6 : lvl,
             evolved: isEvo,
             x: pl.x,
             y: pl.y,
@@ -5000,7 +5005,7 @@
             range,
             arcWidth,
             damage: dmg,
-            critBonus: st.critBonus || 0.15,
+            critBonus: st.critBonus || 0.22,
             bleedDps: (st.bleedDps || 0) * r.stats.dmgMult,
             critHeal: st.critHeal || 0,
             t: -k * 0.085,
@@ -5014,18 +5019,17 @@
         const isEvo = evoId === 'nine_tails';
         const srcId = isEvo ? 'nine_tails' : 'tailwhip';
         const sweeps = st.sweeps || 1;
-        const radius = (st.radius || 128) * r.stats.areaMult;
-        const arcRad = Math.min(TAU, st.arcRad || 3.6);
-        const nearest = this._findNearestEnemies(pl.x, pl.y, radius + 120, 1)[0];
-        const baseAng = nearest
-          ? Math.atan2(nearest.y - pl.y, nearest.x - pl.x)
-          : Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
+        const radius = (st.radius || 88) * r.stats.areaMult;
+        const arcRad = Math.min(TAU, st.arcRad || 1.05);
+        // Celowanie kierunkowe: Poz. 1 to zwarte 60° smagnięcie przed Liskiem, a Poz. 5/Ewolucja wymiata prawie/pełne 360°!
+        const baseAng = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
         const hasSyn = Boolean(r.activeSynergyIds && r.activeSynergyIds.has('wild_instinct'));
-        const kb = (st.knockback || 240) * (hasSyn ? 1.30 : 1.0);
+        const kb = (st.knockback || 265) * (hasSyn ? 1.30 : 1.0);
         for (let k = 0; k < sweeps; k++) {
           r.meleeSlashes.push({
             kind: 'tail',
             sourceId: srcId,
+            level: isEvo ? 6 : lvl,
             evolved: isEvo,
             x: pl.x,
             y: pl.y,
@@ -5037,7 +5041,7 @@
             knockback: kb,
             synergyClaw: hasSyn,
             t: -k * 0.14,
-            dur: isEvo ? 0.32 : 0.28,
+            dur: isEvo ? 0.32 : 0.26,
             hitIds: new Set(),
             dustSpawned: false
           });
@@ -5632,8 +5636,8 @@
         if (ms.kind === 'claw') {
           if (!ms.hitDone && p >= 0.18) {
             ms.hitDone = true;
-            const halfArc = (ms.arcWidth || 1.65) * 0.5;
-            const reach = ms.range || 128;
+            const halfArc = (ms.arcWidth || 0.68) * 0.5;
+            const reach = ms.range || 86;
             for (const e of r.enemies) {
               if (e.hp <= 0) continue;
               const dx = e.x - ms.x;
@@ -5641,14 +5645,14 @@
               const dist = Math.hypot(dx, dy);
               if (dist > reach + e.radius) continue;
               const eAng = Math.atan2(dy, dx);
-              if (dist < e.radius + 26 || angleDiff(eAng, ms.angle) <= halfArc) {
+              if (dist < e.radius + 6 || angleDiff(eAng, ms.angle) <= halfArc) {
                 this._hitEnemy(e, ms.damage, {
                   sourceId: ms.sourceId || 'claws',
                   color: ms.evolved ? '#ff5872' : '#ffab80',
-                  critBonus: ms.critBonus || 0.15,
+                  critBonus: ms.critBonus || 0.22,
                   bleedDps: ms.bleedDps || 0,
                   critHeal: ms.critHeal || 0,
-                  knockback: ms.evolved ? 115 : 80,
+                  knockback: ms.evolved ? 115 : 85,
                   fromX: ms.x,
                   fromY: ms.y
                 });
@@ -5657,12 +5661,15 @@
             }
           }
         } else if (ms.kind === 'tail') {
-          const halfArc = (ms.arcRad || 3.6) * 0.5;
-          const reach = ms.radius || 132;
+          const arcVal = ms.arcRad || 1.05;
+          const halfArc = arcVal * 0.5;
+          const reach = ms.radius || 88;
           if (!ms.dustSpawned && p >= 0.22) {
             ms.dustSpawned = true;
-            for (let k = 0; k < (ms.evolved ? 7 : 4); k++) {
-              const a = ms.angle - halfArc + (k / Math.max(1, (ms.evolved ? 6 : 3))) * (ms.arcRad || 3.6);
+            const dCnt = ms.evolved ? 7 : Math.max(2, Math.min(6, Math.round(arcVal * 1.1)));
+            for (let k = 0; k < dCnt; k++) {
+              const frac = dCnt > 1 ? (k / (dCnt - 1)) : 0.5;
+              const a = ms.angle - halfArc + frac * arcVal;
               const px = ms.x + Math.cos(a) * reach * 0.72;
               const py = ms.y + Math.sin(a) * reach * 0.72;
               this._spawnPhysicalBurst(px, py, 'dust_puff', '#dfd2b8', 1, 55);
@@ -5677,7 +5684,7 @@
               const dist = Math.hypot(dx, dy);
               if (dist > reach + e.radius) continue;
               const eAng = Math.atan2(dy, dx);
-              if (ms.arcRad >= 6.1 || dist < e.radius + 28 || angleDiff(eAng, ms.angle) <= halfArc) {
+              if (arcVal >= 6.1 || dist < e.radius + 6 || angleDiff(eAng, ms.angle) <= halfArc) {
                 if (ms.hitIds) ms.hitIds.add(e);
                 this._hitEnemy(e, ms.damage, {
                   sourceId: ms.sourceId || 'tailwhip',

@@ -7641,10 +7641,13 @@
     ctx.lineJoin = 'round';
 
     if (ms.kind === 'claw') {
-      const range = ms.range || 112;
+      const range = ms.range || 86;
+      const halfArc = Math.max(0.30, (ms.arcWidth || 0.68) * 0.5);
       const alpha = frame <= 1 ? 0.92 : (frame <= 3 ? 1.0 : (frame === 4 ? 0.72 : 0.38));
-      const sweepStart = -1.08 + frame * 0.14;
-      const sweepEnd = Math.min(1.06, -0.35 + frame * 0.42);
+      const startNorm = [-1.00, -0.94, -0.88, -0.52, -0.08, 0.34];
+      const endNorm   = [-0.28,  0.32,  0.96,  1.00,  1.00, 1.00];
+      const sweepStart = startNorm[frame] * halfArc;
+      const sweepEnd = endNorm[frame] * halfArc;
       const inkCol = evo ? '#4f0c1e' : '#261410';
       const bladeCol = evo ? '#ffe28c' : '#fff8ea';
       const midCol = evo ? '#ff4a5e' : '#f2c17d';
@@ -7652,47 +7655,46 @@
       ctx.globalAlpha = alpha;
       for (let c = -1; c <= 1; c++) {
         const rad = range * (0.68 + c * 0.14);
-        const wInk = (c === 0 ? 11 : 8.5) * (frame <= 2 ? 1.05 : 1 - (frame - 2) * 0.22);
-        const a0 = sweepStart + c * 0.08;
-        const a1 = sweepEnd + c * 0.08;
-        if (a1 <= a0 + 0.05) continue;
+        const wInk = (c === 0 ? 10 : 7.5) * (frame <= 2 ? 1.05 : 1 - (frame - 2) * 0.22);
+        const a0 = sweepStart + c * Math.min(0.06, halfArc * 0.08);
+        const a1 = sweepEnd + c * Math.min(0.06, halfArc * 0.08);
+        if (a1 <= a0 + 0.04) continue;
 
-        // Bold dark comic ink outline
         ctx.strokeStyle = inkCol;
-        ctx.lineWidth = Math.max(2, wInk + 4.5);
+        ctx.lineWidth = Math.max(2, wInk + 4);
         ctx.beginPath();
         ctx.arc(range * 0.16, 0, rad, a0, a1);
         ctx.stroke();
 
-        // Warm ochre / crimson claw body
         ctx.strokeStyle = midCol;
         ctx.lineWidth = Math.max(1.5, wInk);
         ctx.beginPath();
-        ctx.arc(range * 0.16, 0, rad, a0 + 0.03, a1);
+        ctx.arc(range * 0.16, 0, rad, a0 + 0.02, a1);
         ctx.stroke();
 
-        // Razor ivory/gold cutting highlight
         ctx.strokeStyle = bladeCol;
-        ctx.lineWidth = Math.max(1, wInk * 0.46);
+        ctx.lineWidth = Math.max(1, wInk * 0.45);
         ctx.beginPath();
-        ctx.arc(range * 0.16, 0, rad + 1.5, a0 + 0.12, a1);
+        ctx.arc(range * 0.16, 0, rad + 1.5, a0 + 0.08, a1);
         ctx.stroke();
       }
-      // Physical motion speed-lines in peak frames
       if (frame >= 1 && frame <= 3) {
         ctx.strokeStyle = inkCol;
-        ctx.lineWidth = 2.0;
+        ctx.lineWidth = 1.8;
         ctx.globalAlpha = alpha * 0.55;
         ctx.beginPath();
-        ctx.arc(range * 0.16, 0, range * 0.94, sweepStart + 0.15, sweepEnd - 0.1);
+        ctx.arc(range * 0.16, 0, range * 0.94, sweepStart + 0.06, sweepEnd - 0.04);
         ctx.stroke();
       }
     } else if (ms.kind === 'tail') {
-      const radius = ms.radius || 132;
+      const radius = ms.radius || 88;
+      const totalArc = clamp(ms.arcRad || 1.05, 0.85, 6.0);
+      const halfA = totalArc * 0.5;
+      const headFrac = [0.35, 0.74, 0.96, 1.00, 1.02, 1.04];
+      const tailFrac = [0.00, 0.00, 0.04, 0.24, 0.58, 0.78];
       const alpha = frame <= 1 ? 0.92 : (frame <= 3 ? 0.98 : (frame === 4 ? 0.68 : 0.34));
-      const sweepSpan = 1.65 + (frame >= 1 && frame <= 3 ? 0.55 : 0.15);
-      const headAng = -1.65 + (frame / 5) * 3.35;
-      const tailAng = headAng - sweepSpan;
+      const headAng = -halfA + headFrac[frame] * totalArc;
+      const tailAng = Math.max(-halfA + tailFrac[frame] * totalArc, headAng - Math.min(totalArc, 3.65));
       const rMid = radius * 0.72;
       const inkCol = evo ? '#3c160c' : '#2d1910';
       const furOuter = evo ? '#ff7a28' : '#de6a24';
@@ -7700,22 +7702,20 @@
       const tipCol = '#fff4de';
 
       ctx.globalAlpha = alpha;
-      // Swirling physical wind-ink lines
       ctx.strokeStyle = 'rgba(46, 32, 22, 0.45)';
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.arc(0, 0, rMid + 18, tailAng + 0.2, headAng + 0.18);
+      ctx.arc(0, 0, rMid + 16, tailAng + 0.08, headAng + 0.06);
       ctx.stroke();
       ctx.strokeStyle = 'rgba(248, 240, 224, 0.55)';
-      ctx.lineWidth = 3.2;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
-      ctx.arc(0, 0, rMid - 16, tailAng + 0.1, headAng - 0.1);
+      ctx.arc(0, 0, rMid - 14, tailAng + 0.05, headAng - 0.04);
       ctx.stroke();
 
-      // Painted fluffy fox-tail brush smear: thick ink outline -> russet fur -> amber tuft -> cream tip
-      const baseW = (evo ? 32 : 26) * (frame <= 3 ? 1 : 0.78);
+      const baseW = (evo ? 28 : 22) * (frame <= 3 ? 1 : 0.78);
       ctx.strokeStyle = inkCol;
-      ctx.lineWidth = baseW + 6;
+      ctx.lineWidth = baseW + 5;
       ctx.beginPath();
       ctx.arc(0, 0, rMid, tailAng, headAng);
       ctx.stroke();
@@ -7723,20 +7723,19 @@
       ctx.strokeStyle = furOuter;
       ctx.lineWidth = baseW;
       ctx.beginPath();
-      ctx.arc(0, 0, rMid, tailAng + 0.04, headAng);
+      ctx.arc(0, 0, rMid, tailAng + 0.02, headAng);
       ctx.stroke();
 
       ctx.strokeStyle = furMid;
-      ctx.lineWidth = baseW * 0.58;
+      ctx.lineWidth = baseW * 0.56;
       ctx.beginPath();
-      ctx.arc(0, 0, rMid + 2, tailAng + 0.18, headAng - 0.05);
+      ctx.arc(0, 0, rMid + 2, tailAng + 0.08, headAng - 0.03);
       ctx.stroke();
 
-      // Creamy fluffy foxtail tip leading the sweep!
       ctx.strokeStyle = tipCol;
-      ctx.lineWidth = baseW * 0.72;
+      ctx.lineWidth = baseW * 0.70;
       ctx.beginPath();
-      ctx.arc(0, 0, rMid, Math.max(tailAng, headAng - 0.46), headAng + 0.04);
+      ctx.arc(0, 0, rMid, Math.max(tailAng, headAng - Math.min(0.45, (headAng - tailAng) * 0.36)), headAng + 0.03);
       ctx.stroke();
     }
 

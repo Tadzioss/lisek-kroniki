@@ -1797,13 +1797,18 @@ void main() {
         g.stroke();
       };
 
-      // 6-Frame HD Animated Physical Claw Slash Strip (1536x256 = 6 frames of 256x256, crisp dark-ink painterly art!)
-      const bakeClawStrip = (evo) => this._bakeStamp(1536, 256, (g) => {
+      // 6-Frame HD Animated Physical Claw Slash Strip (1536x256 = 6 frames of 256x256, parametric arcSpan!)
+      const bakeClawStrip = (evo, arcSpan) => this._bakeStamp(1536, 256, (g) => {
         g.scale(2, 2);
         const inkCol = evo ? '#420916' : '#26140e';
         const bodyCol = evo ? '#e8344e' : '#e4b36c';
         const edgeCol = evo ? '#ffe686' : '#fffaf0';
         const claws = evo ? [-1.5, -0.5, 0.5, 1.5] : [-1, 0, 1];
+        const halfSpan = Math.max(0.32, (arcSpan || 1.6) * 0.5);
+        // Normalized 6-frame swipe progress within [-halfSpan, +halfSpan]
+        const startNorm = [-1.00, -0.94, -0.88, -0.52, -0.08,  0.34];
+        const endNorm   = [-0.28,  0.32,  0.96,  1.00,  1.00,  1.00];
+        const thickSc   = [ 0.72,  0.94,  1.08,  0.80,  0.50,  0.28];
         for (let f = 0; f < 6; f++) {
           g.save();
           g.translate(f * 128, 0);
@@ -1811,51 +1816,52 @@ void main() {
           const cx = 22, cy = 64;
           const alpha = f === 0 ? 0.88 : (f <= 2 ? 1.0 : (f === 3 ? 0.92 : (f === 4 ? 0.64 : 0.34)));
           g.globalAlpha = alpha;
-          // Frame choreography: 0=bite entry, 1=carving down, 2=full peak rake, 3=follow-through, 4-5=fading claw scars
-          const aStarts = [-1.18, -1.10, -1.02, -0.70, -0.25, 0.20];
-          const aEnds   = [-0.42,  0.22,  0.96,  1.12,  1.16, 1.18];
-          const thickSc = [0.68,   0.92,  1.08,  0.80,  0.50, 0.28];
           for (let ci = 0; ci < claws.length; ci++) {
             const c = claws[ci];
             const rad = (evo ? 74 : 72) + c * (evo ? 13.5 : 17.5);
-            const thick = (Math.abs(c) < 0.6 ? 12.5 : 9.6) * thickSc[f];
-            const a0 = aStarts[f] + c * 0.06;
-            const a1 = aEnds[f] + c * 0.06;
-            if (a1 > a0 + 0.12) {
+            const thick = (Math.abs(c) < 0.6 ? 12.2 : 9.4) * thickSc[f];
+            const stagger = c * Math.min(0.06, halfSpan * 0.08);
+            const a0 = startNorm[f] * halfSpan + stagger;
+            const a1 = endNorm[f] * halfSpan + stagger;
+            if (a1 > a0 + 0.08) {
               drawTaperedClawArc(g, cx, cy, rad, a0, a1, thick, inkCol, bodyCol, edgeCol);
             }
           }
           // Hand-drawn comic ink speed-lines & bone-scratch flecks in peak frames (1..3)
           if (f >= 1 && f <= 3) {
+            const s0 = startNorm[f] * halfSpan;
+            const s1 = endNorm[f] * halfSpan;
             g.strokeStyle = inkCol;
             g.lineWidth = 1.6;
             g.lineCap = 'round';
-            g.globalAlpha = alpha * 0.58;
+            g.globalAlpha = alpha * 0.56;
             g.beginPath();
-            g.arc(cx, cy, 100, aStarts[f] + 0.18, aEnds[f] - 0.08);
+            g.arc(cx, cy, 100, s0 + 0.06, s1 - 0.04);
             g.stroke();
             g.beginPath();
-            g.arc(cx, cy, 46, aStarts[f] + 0.25, aEnds[f] - 0.15);
+            g.arc(cx, cy, 46, s0 + 0.08, s1 - 0.06);
             g.stroke();
-            // Crisp impact cross-tick near leading tips
-            const tipAng = aEnds[f] - 0.06;
+            const tipAng = s1 - 0.04;
             const tx = cx + Math.cos(tipAng) * 76;
             const ty = cy + Math.sin(tipAng) * 76;
             g.fillStyle = edgeCol;
             g.strokeStyle = inkCol;
             g.lineWidth = 1.5;
             g.beginPath();
-            g.moveTo(tx - 7, ty); g.lineTo(tx, ty - 4); g.lineTo(tx + 8, ty); g.lineTo(tx, ty + 4); g.closePath();
+            g.moveTo(tx - 6.5, ty); g.lineTo(tx, ty - 3.8); g.lineTo(tx + 7.5, ty); g.lineTo(tx, ty + 3.8); g.closePath();
             g.fill(); g.stroke();
           }
           g.restore();
         }
       });
-      this.stamps.claw_strip = bakeClawStrip(false);
-      this.stamps.claw_evo_strip = bakeClawStrip(true);
+      this.stamps.claw_strip_s = bakeClawStrip(false, 0.88);
+      this.stamps.claw_strip_m = bakeClawStrip(false, 1.56);
+      this.stamps.claw_strip_l = bakeClawStrip(false, 2.38);
+      this.stamps.claw_strip = this.stamps.claw_strip_m;
+      this.stamps.claw_evo_strip = bakeClawStrip(true, 2.48);
 
-      // 6-Frame HD Animated Painted Fluffy Foxtail Sweep Strip (1536x256 = 6 frames of 256x256, silky Ghibli brushwork!)
-      const bakeTailStrip = (evo) => this._bakeStamp(1536, 256, (g) => {
+      // 6-Frame HD Animated Painted Fluffy Foxtail Sweep Strip (1536x256 = 6 frames of 256x256, centered strictly on angle 0!)
+      const bakeTailStrip = (evo, sweepArc) => this._bakeStamp(1536, 256, (g) => {
         g.scale(2, 2);
         const inkCol = evo ? '#3b150b' : '#2e180e';
         const furDark = evo ? '#c83b18' : '#c24d18';
@@ -1865,17 +1871,16 @@ void main() {
         const tipShade = '#ecd8b8';
 
         const drawSilkyFoxtailArc = (rad, aTail, aHead, widthPx, drawTip) => {
-          const steps = 32;
+          const span = Math.max(0.18, aHead - aTail);
+          const steps = Math.max(18, Math.min(40, Math.round(span * 14)));
           const outPts = [];
           const inPts = [];
           for (let s = 0; s <= steps; s++) {
             const t = s / steps;
-            const ang = aTail + (aHead - aTail) * t;
-            // Silky organic plush foxtail profile: slender wispy motion tail -> lush billowing mid-plume -> soft tapered brush tip!
+            const ang = aTail + span * t;
             const plume = Math.sin(Math.pow(t, 0.65) * Math.PI);
-            // Gentle smooth fur-wave contour (NO saw-teeth!)
-            const smoothWave = Math.sin(t * Math.PI * 3.0) * 0.06 * plume;
-            const halfW = widthPx * 0.5 * (0.10 + 0.96 * plume + smoothWave);
+            const smoothWave = Math.sin(t * Math.PI * 3.0) * 0.05 * plume;
+            const halfW = widthPx * 0.5 * (0.12 + 0.94 * plume + smoothWave);
             const ca = Math.cos(ang), sa = Math.sin(ang);
             outPts.push([64 + ca * (rad + halfW), 64 + sa * (rad + halfW)]);
             inPts.push([64 + ca * (rad - halfW * 0.78), 64 + sa * (rad - halfW * 0.78)]);
@@ -1888,19 +1893,17 @@ void main() {
             g.closePath();
           };
 
-          // 1. Lush painted russet foxtail silhouette with crisp thin Studio Ghibli ink outline
           tracePoly(outPts, inPts);
           g.fillStyle = furMain;
           g.fill();
 
-          // 2. Layered brushstroke shading inside the tail (dark belly -> bright sunlit fur ridge)
           g.save();
           g.clip();
           g.strokeStyle = furDark;
           g.lineWidth = Math.max(2.0, widthPx * 0.30);
           g.lineCap = 'round';
           g.beginPath();
-          for (let s = 1; s < steps - 2; s++) {
+          for (let s = 1; s < steps - 1; s++) {
             const mx = inPts[s][0] * 0.78 + outPts[s][0] * 0.22;
             const my = inPts[s][1] * 0.78 + outPts[s][1] * 0.22;
             if (s === 1) g.moveTo(mx, my); else g.lineTo(mx, my);
@@ -1910,21 +1913,21 @@ void main() {
           g.strokeStyle = furHi;
           g.lineWidth = Math.max(1.8, widthPx * 0.26);
           g.beginPath();
-          for (let s = 3; s < steps - 4; s++) {
+          for (let s = 2; s < steps - 2; s++) {
             const mx = outPts[s][0] * 0.72 + inPts[s][0] * 0.28;
             const my = outPts[s][1] * 0.72 + inPts[s][1] * 0.28;
-            if (s === 3) g.moveTo(mx, my); else g.lineTo(mx, my);
+            if (s === 2) g.moveTo(mx, my); else g.lineTo(mx, my);
           }
           g.stroke();
 
-          // 3. Signature creamy-white fluffy foxtail tip with soft diagonal fur-zig seam!
-          if (drawTip) {
+          if (drawTip && steps >= 10) {
             const tipStart = Math.floor(steps * 0.62);
             const tipOut = outPts.slice(tipStart);
             const tipIn = inPts.slice(tipStart);
+            const seamIdx = Math.max(0, tipStart - 2);
             const seamMid = [
-              (outPts[tipStart - 2][0] + inPts[tipStart - 2][0]) * 0.5,
-              (outPts[tipStart - 2][1] + inPts[tipStart - 2][1]) * 0.5
+              (outPts[seamIdx][0] + inPts[seamIdx][0]) * 0.5,
+              (outPts[seamIdx][1] + inPts[seamIdx][1]) * 0.5
             ];
             g.beginPath();
             g.moveTo(tipOut[0][0], tipOut[0][1]);
@@ -1934,9 +1937,8 @@ void main() {
             g.closePath();
             g.fillStyle = tipCream;
             g.fill();
-            // Subtle warm cream shadow at inner edge of tip
             g.strokeStyle = tipShade;
-            g.lineWidth = 2.0;
+            g.lineWidth = 1.8;
             g.beginPath();
             for (let s = 0; s < tipIn.length; s++) {
               if (s === 0) g.moveTo(tipIn[s][0], tipIn[s][1]); else g.lineTo(tipIn[s][0], tipIn[s][1]);
@@ -1945,35 +1947,42 @@ void main() {
           }
           g.restore();
 
-          // 4. Crisp thin Studio Ghibli ink border around the entire foxtail!
           tracePoly(outPts, inPts);
           g.lineWidth = 1.9;
           g.strokeStyle = inkCol;
           g.lineJoin = 'round';
           g.stroke();
 
-          // 5. Two delicate swept-back painterly fur-wisps streaming off the outer arc in motion direction!
-          for (const wIdx of [Math.floor(steps * 0.42), Math.floor(steps * 0.66)]) {
-            const base = outPts[wIdx];
-            const prev = outPts[Math.max(0, wIdx - 3)];
-            const dx = prev[0] - base[0];
-            const dy = prev[1] - base[1];
-            const dl = Math.hypot(dx, dy) || 1;
-            const nx = -dy / dl, ny = dx / dl;
-            const wx = base[0] + (dx / dl) * 9 + nx * 2.5;
-            const wy = base[1] + (dy / dl) * 9 + ny * 2.5;
-            g.fillStyle = wIdx > steps * 0.6 ? tipCream : furHi;
-            g.strokeStyle = inkCol;
-            g.lineWidth = 1.4;
-            g.beginPath();
-            g.moveTo(base[0], base[1]);
-            g.quadraticCurveTo(base[0] + (dx / dl) * 4 + nx * 2.8, base[1] + (dy / dl) * 4 + ny * 2.8, wx, wy);
-            g.quadraticCurveTo(base[0] + (dx / dl) * 5 - nx * 0.8, base[1] + (dy / dl) * 5 - ny * 0.8, prev[0], prev[1]);
-            g.closePath();
-            g.fill();
-            g.stroke();
+          if (span >= 0.75) {
+            for (const wIdx of [Math.floor(steps * 0.42), Math.floor(steps * 0.66)]) {
+              const base = outPts[wIdx];
+              const prev = outPts[Math.max(0, wIdx - 3)];
+              const dx = prev[0] - base[0];
+              const dy = prev[1] - base[1];
+              const dl = Math.hypot(dx, dy) || 1;
+              const nx = -dy / dl, ny = dx / dl;
+              const wx = base[0] + (dx / dl) * 8 + nx * 2.2;
+              const wy = base[1] + (dy / dl) * 8 + ny * 2.2;
+              g.fillStyle = wIdx > steps * 0.6 ? tipCream : furHi;
+              g.strokeStyle = inkCol;
+              g.lineWidth = 1.4;
+              g.beginPath();
+              g.moveTo(base[0], base[1]);
+              g.quadraticCurveTo(base[0] + (dx / dl) * 3.5 + nx * 2.4, base[1] + (dy / dl) * 3.5 + ny * 2.4, wx, wy);
+              g.quadraticCurveTo(base[0] + (dx / dl) * 4.5 - nx * 0.8, base[1] + (dy / dl) * 4.5 - ny * 0.8, prev[0], prev[1]);
+              g.closePath();
+              g.fill();
+              g.stroke();
+            }
           }
         };
+
+        const totalArc = clamp(sweepArc || 2.8, 0.9, 6.0);
+        const halfA = totalArc * 0.5;
+        // Sweep cleanly from -halfA to +halfA (centered right along ms.angle!)
+        const headFrac = [0.35, 0.74, 0.96, 1.00, 1.02, 1.04];
+        const tailFrac = [0.00, 0.00, 0.04, 0.24, 0.58, 0.78];
+        const widths   = [16,   21,   23,   19,   13,   9];
 
         for (let f = 0; f < 6; f++) {
           g.save();
@@ -1981,46 +1990,45 @@ void main() {
           g.beginPath(); g.rect(0, 0, 128, 128); g.clip();
           const alpha = f === 0 ? 0.90 : (f <= 3 ? 0.98 : (f === 4 ? 0.68 : 0.34));
           g.globalAlpha = alpha;
-          // 6-frame sweeping choreography around center (64, 64)
-          const headAngles = [-1.45, -0.30,  0.95,  2.15,  2.85,  3.15];
-          const spans      = [ 1.15,  2.20,  2.80,  2.55,  1.65,  0.95];
-          const widths     = [ 16,    21,    23,    19,    13,     9];
-          const headA = headAngles[f];
-          const tailA = headA - spans[f];
+          const tailA = -halfA + tailFrac[f] * totalArc;
+          const headA = -halfA + headFrac[f] * totalArc;
+          // Cap visual ribbon span so very wide Lv 5 arcs sweep smoothly as a dramatic ~250° comet-tail instead of overlapping itself
+          const clampedTailA = Math.max(tailA, headA - Math.min(totalArc, 3.65));
 
-          // Sweeping parchment-white & ink wind-gust ribbons around the tail whip!
-          g.strokeStyle = 'rgba(255, 248, 232, 0.78)';
-          g.lineWidth = f <= 3 ? 3.2 : 2.0;
+          // Sweeping parchment-white & ink wind-gust ribbons strictly inside [-halfA, +halfA]!
+          g.strokeStyle = 'rgba(255, 248, 232, 0.76)';
+          g.lineWidth = f <= 3 ? 3.0 : 1.8;
           g.lineCap = 'round';
           g.beginPath();
-          g.arc(64, 64, 54, tailA + 0.14, headA + 0.14);
+          g.arc(64, 64, 54, clampedTailA + 0.05, headA + 0.04);
           g.stroke();
 
-          g.strokeStyle = 'rgba(255, 244, 220, 0.50)';
-          g.lineWidth = 2.0;
+          g.strokeStyle = 'rgba(255, 244, 220, 0.48)';
+          g.lineWidth = 1.9;
           g.beginPath();
-          g.arc(64, 64, 30, tailA + 0.08, headA - 0.16);
+          g.arc(64, 64, 30, clampedTailA + 0.04, headA - 0.04);
           g.stroke();
 
           g.strokeStyle = 'rgba(54, 28, 16, 0.46)';
           g.lineWidth = 1.4;
           g.beginPath();
-          g.arc(64, 64, 57.5, tailA + 0.22, headA + 0.08);
+          g.arc(64, 64, 57.5, clampedTailA + 0.08, headA + 0.02);
           g.stroke();
 
-          // Main painted silky foxtail sweep
           if (f <= 4) {
-            drawSilkyFoxtailArc(43, tailA, headA, widths[f], f <= 3);
+            drawSilkyFoxtailArc(43, clampedTailA, headA, widths[f], f <= 3);
             if (evo && f >= 1 && f <= 4) {
-              // Nine-Tails evolved twin-tail whirlwind opposite ribbon!
-              drawSilkyFoxtailArc(43, tailA + Math.PI, headA + Math.PI, widths[f] * 0.88, f <= 3);
+              drawSilkyFoxtailArc(43, clampedTailA + Math.PI, headA + Math.PI, widths[f] * 0.88, f <= 3);
             }
           }
           g.restore();
         }
       });
-      this.stamps.tail_strip = bakeTailStrip(false);
-      this.stamps.tail_evo_strip = bakeTailStrip(true);
+      this.stamps.tail_strip_s = bakeTailStrip(false, 1.15);
+      this.stamps.tail_strip_m = bakeTailStrip(false, 2.85);
+      this.stamps.tail_strip_l = bakeTailStrip(false, 5.55);
+      this.stamps.tail_strip = this.stamps.tail_strip_m;
+      this.stamps.tail_evo_strip = bakeTailStrip(true, 5.95);
 
       // Soft Painterly Physical Dust Puff (normal blend, warm cartoon cloud — NOT glowing neon!)
       this.stamps.dust_puff = this._bakeStamp(64, 64, (g) => {
@@ -3543,17 +3551,22 @@ void main() {
           const v0 = ms.flip ? 1 : 0;
           const v1 = ms.flip ? 0 : 1;
           if (ms.kind === 'claw') {
-            const tex = ms.evolved ? this.stamps.claw_evo_strip : this.stamps.claw_strip;
-            const range = ms.range || 112;
+            const aw = ms.arcWidth || 0.68;
+            const tex = ms.evolved
+              ? this.stamps.claw_evo_strip
+              : (aw <= 1.15 ? this.stamps.claw_strip_s : (aw <= 1.95 ? this.stamps.claw_strip_m : this.stamps.claw_strip_l));
+            const range = ms.range || 86;
             const sz = range * 1.24;
             const ang = ms.angle || 0;
-            // Offset forward along attack angle so claw arc cleanly sweeps across hit cone in front of the fox!
             const ox = ms.x + Math.cos(ang) * (range * 0.42);
             const oy = ms.y + Math.sin(ang) * (range * 0.42);
             this._drawTexRect(tex, ox, oy, sz, sz, 0.5, ang, false, 1, 1, 1, 1.0, 0, u0, v0, u1, v1);
           } else if (ms.kind === 'tail') {
-            const tex = ms.evolved ? this.stamps.tail_evo_strip : this.stamps.tail_strip;
-            const rad = ms.radius || 132;
+            const ar = ms.arcRad || 1.05;
+            const tex = ms.evolved
+              ? this.stamps.tail_evo_strip
+              : (ar <= 1.90 ? this.stamps.tail_strip_s : (ar <= 4.30 ? this.stamps.tail_strip_m : this.stamps.tail_strip_l));
+            const rad = ms.radius || 88;
             const sz = rad * 2.18;
             this._drawTexRect(tex, ms.x, ms.y, sz, sz, 0.5, ms.angle || 0, false, 1, 1, 1, 1.0, 0, u0, v0, u1, v1);
           }
