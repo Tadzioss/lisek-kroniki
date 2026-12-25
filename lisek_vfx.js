@@ -89,6 +89,37 @@
     return !!(img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0);
   }
 
+  let _assets = null;
+
+  function setAssets(a) {
+    _assets = a || null;
+  }
+
+  function getWeaponSprite(key, optsAssets) {
+    const src = optsAssets || _assets;
+    if (!src || !key) return null;
+    const img = src[key];
+    return isImageReady(img) ? img : null;
+  }
+
+  function drawSoftGroundShadow(ctx, x, y, rx, ry, alpha) {
+    const a = clamp(alpha !== undefined ? alpha : 0.30, 0, 1);
+    if (a <= 0.005 || rx <= 0.5 || ry <= 0.5) return;
+    if (state.shadowStamp) {
+      const prevA = ctx.globalAlpha;
+      ctx.globalAlpha = clamp(prevA * a, 0, 1);
+      ctx.drawImage(state.shadowStamp, x - rx, y - ry, rx * 2, ry * 2);
+      ctx.globalAlpha = prevA;
+    } else {
+      ctx.save();
+      ctx.fillStyle = `rgba(18, 22, 16, ${a.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Day / Time-of-Day Color Palette Interpolation
   // 0.00 Morning -> 0.33 Golden Sunset -> 0.66 Moonlit Night -> 1.00 Boss/Eclipse
@@ -2150,54 +2181,64 @@
     ctx.translate(x, y);
     ctx.rotate(angle || 0);
 
-    // Twin spinning wind vortex arcs
-    ctx.strokeStyle = isGolden ? 'rgba(255, 238, 152, 0.72)' : 'rgba(168, 255, 210, 0.68)';
-    ctx.lineWidth = 2.4 * scale;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(0, 0, 17.5 * scale, -0.5, 1.35);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, 0, 17.5 * scale, Math.PI - 0.5, Math.PI + 1.35);
-    ctx.stroke();
-
-    // Painted golden-emerald curved leaf blade
-    ctx.globalCompositeOperation = 'source-over';
-    const r = 16 * scale;
-    const leafGrad = ctx.createLinearGradient(-r, -r * 0.3, r, r * 0.3);
-    if (isGolden) {
-      leafGrad.addColorStop(0, '#4be08d');
-      leafGrad.addColorStop(0.45, '#ffd75e');
-      leafGrad.addColorStop(1, '#fff6c2');
+    const isEvo = lvl >= 6;
+    const spr = getWeaponSprite(isEvo ? 'wpn_boomerang_evo' : 'wpn_boomerang');
+    if (spr) {
+      ctx.globalCompositeOperation = 'source-over';
+      const drawSz = isEvo ? 56 : Math.round(42 * scale);
+      ctx.drawImage(spr, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
+      ctx.globalCompositeOperation = 'lighter';
+      drawSparkle4(ctx, drawSz * 0.14, -drawSz * 0.04, 5.5 * scale, -angle + t * 3, '#ffffff', 0.78);
     } else {
-      leafGrad.addColorStop(0, '#2bb873');
-      leafGrad.addColorStop(0.55, '#6ff29d');
-      leafGrad.addColorStop(1, '#ffe47c');
+      // Twin spinning wind vortex arcs
+      ctx.strokeStyle = isGolden ? 'rgba(255, 238, 152, 0.72)' : 'rgba(168, 255, 210, 0.68)';
+      ctx.lineWidth = 2.4 * scale;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, 17.5 * scale, -0.5, 1.35);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 17.5 * scale, Math.PI - 0.5, Math.PI + 1.35);
+      ctx.stroke();
+
+      // Painted golden-emerald curved leaf blade
+      ctx.globalCompositeOperation = 'source-over';
+      const r = 16 * scale;
+      const leafGrad = ctx.createLinearGradient(-r, -r * 0.3, r, r * 0.3);
+      if (isGolden) {
+        leafGrad.addColorStop(0, '#4be08d');
+        leafGrad.addColorStop(0.45, '#ffd75e');
+        leafGrad.addColorStop(1, '#fff6c2');
+      } else {
+        leafGrad.addColorStop(0, '#2bb873');
+        leafGrad.addColorStop(0.55, '#6ff29d');
+        leafGrad.addColorStop(1, '#ffe47c');
+      }
+
+      ctx.fillStyle = leafGrad;
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.05, 0);
+      ctx.bezierCurveTo(-r * 0.45, -r * 0.68, r * 0.48, -r * 0.58, r * 1.12, -r * 0.08);
+      ctx.bezierCurveTo(r * 0.52, r * 0.56, -r * 0.42, r * 0.62, -r * 1.05, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crisp sunlit gold rim & delicate leaf vein
+      ctx.strokeStyle = '#fff9d6';
+      ctx.lineWidth = 1.6 * scale;
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 252, 224, 0.85)';
+      ctx.lineWidth = 1.4 * scale;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.82, 0);
+      ctx.quadraticCurveTo(0, -r * 0.08, r * 0.86, -r * 0.05);
+      ctx.stroke();
+
+      // Core glint
+      ctx.globalCompositeOperation = 'lighter';
+      drawSparkle4(ctx, r * 0.25, -r * 0.06, 6.2 * scale, -angle + t * 3, '#ffffff', 0.9);
     }
-
-    ctx.fillStyle = leafGrad;
-    ctx.beginPath();
-    ctx.moveTo(-r * 1.05, 0);
-    ctx.bezierCurveTo(-r * 0.45, -r * 0.68, r * 0.48, -r * 0.58, r * 1.12, -r * 0.08);
-    ctx.bezierCurveTo(r * 0.52, r * 0.56, -r * 0.42, r * 0.62, -r * 1.05, 0);
-    ctx.closePath();
-    ctx.fill();
-
-    // Crisp sunlit gold rim & delicate leaf vein
-    ctx.strokeStyle = '#fff9d6';
-    ctx.lineWidth = 1.6 * scale;
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(255, 252, 224, 0.85)';
-    ctx.lineWidth = 1.4 * scale;
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.82, 0);
-    ctx.quadraticCurveTo(0, -r * 0.08, r * 0.86, -r * 0.05);
-    ctx.stroke();
-
-    // Core glint
-    ctx.globalCompositeOperation = 'lighter';
-    drawSparkle4(ctx, r * 0.25, -r * 0.06, 6.2 * scale, -angle + t * 3, '#ffffff', 0.9);
 
     endSpellOpacity(ctx, _prevSA);
   }
@@ -2619,9 +2660,10 @@
   }
 
   // 5.7 Emerald-Gold Acorn Wisp Spirit
-  function drawSpellAcorn(ctx, x, y, angle, trail, time) {
+  function drawSpellAcorn(ctx, x, y, angle, trail, time, evolved) {
     ensureInit();
     const t = Number.isFinite(time) ? time : 0;
+    const isEvo = Boolean(evolved);
 
     const _prevSA = beginSpellOpacity(ctx);
     ctx.globalCompositeOperation = 'lighter';
@@ -2637,10 +2679,12 @@
         const frac = i / (n - 1);
         const wave0 = Math.sin(t * 14 + i * 0.8) * (1 - frac) * 3.2;
         const wave1 = Math.sin(t * 14 + (i + 1) * 0.8) * (1 - frac) * 3.2;
-        const rgb = lerpRGB([74, 240, 158], [255, 224, 110], frac);
+        const rgb = isEvo
+          ? lerpRGB([74, 248, 128], [240, 255, 168], frac)
+          : lerpRGB([74, 240, 158], [255, 224, 110], frac);
 
         ctx.strokeStyle = rgbStr(rgb, frac * 0.55);
-        ctx.lineWidth = 2 + frac * 8;
+        ctx.lineWidth = (isEvo ? 3 : 2) + frac * (isEvo ? 9 : 8);
         ctx.beginPath();
         ctx.moveTo(p0.x, p0.y + wave0);
         ctx.lineTo(p1.x, p1.y + wave1);
@@ -2657,54 +2701,65 @@
 
     // Soft emerald-gold spirit halo
     const pulse = 0.9 + 0.1 * Math.sin(t * 9);
-    drawSoftGlow(ctx, x, y, 24 * pulse, '#5cf2a8', 0.45, 'lighter');
-    drawSoftGlow(ctx, x, y, 14 * pulse, '#ffe480', 0.65, 'lighter');
+    drawSoftGlow(ctx, x, y, (isEvo ? 28 : 22) * pulse, isEvo ? '#7ef566' : '#5cf2a8', isEvo ? 0.52 : 0.40, 'lighter');
+    drawSoftGlow(ctx, x, y, (isEvo ? 16 : 13) * pulse, '#ffe480', 0.55, 'lighter');
 
     // Painted magical acorn body
     ctx.globalCompositeOperation = 'source-over';
     ctx.translate(x, y);
-    ctx.rotate((angle || 0) * 0.25 + Math.sin(t * 8) * 0.14);
 
-    // Golden-amber nut
-    const nutGrad = ctx.createRadialGradient(-2.5, 1, 1, 0, 3, 9);
-    nutGrad.addColorStop(0, '#fff7cf');
-    nutGrad.addColorStop(0.55, '#ffd466');
-    nutGrad.addColorStop(1, '#c8802a');
-    ctx.fillStyle = nutGrad;
-    ctx.beginPath();
-    ctx.moveTo(-6.2, -1);
-    ctx.quadraticCurveTo(-6.8, 7.5, 0, 10.2);
-    ctx.quadraticCurveTo(6.8, 7.5, 6.2, -1);
-    ctx.closePath();
-    ctx.fill();
+    const spr = getWeaponSprite(isEvo ? 'wpn_acorn_evo' : 'wpn_acorn');
+    if (spr) {
+      // Both wpn_acorn and wpn_acorn_evo have pointed tip oriented strictly along +X!
+      ctx.rotate(angle || 0);
+      const drawSz = isEvo ? 44 : 34;
+      ctx.drawImage(spr, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
+      ctx.globalCompositeOperation = 'lighter';
+      drawSparkle4(ctx, Math.cos(t * 7) * 11, Math.sin(t * 7) * 9, 3.8, -t * 5, '#9effcc', 0.82);
+    } else {
+      ctx.rotate((angle || 0) * 0.25 + Math.sin(t * 8) * 0.14);
 
-    // Emerald-bronze enchanted cap
-    const capGrad = ctx.createLinearGradient(-8, -6, 8, 1);
-    capGrad.addColorStop(0, '#36b877');
-    capGrad.addColorStop(0.55, '#7c532d');
-    capGrad.addColorStop(1, '#4b3119');
-    ctx.fillStyle = capGrad;
-    ctx.beginPath();
-    ctx.ellipse(0, -2.2, 7.8, 4.4, 0, Math.PI, TAU);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#a8ffcf';
-    ctx.lineWidth = 1.1;
-    ctx.stroke();
+      // Golden-amber nut
+      const nutGrad = ctx.createRadialGradient(-2.5, 1, 1, 0, 3, 9);
+      nutGrad.addColorStop(0, '#fff7cf');
+      nutGrad.addColorStop(0.55, '#ffd466');
+      nutGrad.addColorStop(1, '#c8802a');
+      ctx.fillStyle = nutGrad;
+      ctx.beginPath();
+      ctx.moveTo(-6.2, -1);
+      ctx.quadraticCurveTo(-6.8, 7.5, 0, 10.2);
+      ctx.quadraticCurveTo(6.8, 7.5, 6.2, -1);
+      ctx.closePath();
+      ctx.fill();
 
-    // Cute curved stem
-    ctx.strokeStyle = '#d4ffba';
-    ctx.lineWidth = 1.8;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(0, -6.2);
-    ctx.quadraticCurveTo(1.5, -9.8, 3.8, -9.4);
-    ctx.stroke();
+      // Emerald-bronze enchanted cap
+      const capGrad = ctx.createLinearGradient(-8, -6, 8, 1);
+      capGrad.addColorStop(0, '#36b877');
+      capGrad.addColorStop(0.55, '#7c532d');
+      capGrad.addColorStop(1, '#4b3119');
+      ctx.fillStyle = capGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, -2.2, 7.8, 4.4, 0, Math.PI, TAU);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#a8ffcf';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
 
-    // Specular glint + orbiting fairy spark
-    ctx.globalCompositeOperation = 'lighter';
-    drawSparkle4(ctx, -2.5, 2.2, 4.5, t * 4, '#ffffff', 0.9);
-    drawSparkle4(ctx, Math.cos(t * 7) * 11, Math.sin(t * 7) * 9, 3.8, -t * 5, '#9effcc', 0.85);
+      // Cute curved stem
+      ctx.strokeStyle = '#d4ffba';
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, -6.2);
+      ctx.quadraticCurveTo(1.5, -9.8, 3.8, -9.4);
+      ctx.stroke();
+
+      // Specular glint + orbiting fairy spark
+      ctx.globalCompositeOperation = 'lighter';
+      drawSparkle4(ctx, -2.5, 2.2, 4.5, t * 4, '#ffffff', 0.9);
+      drawSparkle4(ctx, Math.cos(t * 7) * 11, Math.sin(t * 7) * 9, 3.8, -t * 5, '#9effcc', 0.85);
+    }
 
     endSpellOpacity(ctx, _prevSA);
   }
@@ -3250,86 +3305,96 @@
     ctx.translate(x, y);
     const lean = Math.cos(ang) * 0.24 + Math.sin(t * 7) * 0.06;
     ctx.rotate(lean);
-    ctx.scale(scale, scale);
 
-    // Evolved Phoenix Lantern: twin radiant golden-flame feather wings!
-    if (isEvo) {
-      const wingBeat = Math.sin(t * 18) * 0.28;
+    const spr = getWeaponSprite(isEvo ? 'wpn_lantern_evo' : 'wpn_lantern');
+    if (spr) {
+      ctx.globalCompositeOperation = 'source-over';
+      const drawSz = isEvo ? 54 : 46;
+      ctx.drawImage(spr, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
       ctx.globalCompositeOperation = 'lighter';
-      for (let side = -1; side <= 1; side += 2) {
-        ctx.save();
-        ctx.scale(side, 1);
-        ctx.rotate(-0.2 + wingBeat);
-        const wg = ctx.createLinearGradient(6, 0, 26, -12);
-        wg.addColorStop(0, 'rgba(255, 244, 178, 0.92)');
-        wg.addColorStop(0.55, 'rgba(255, 140, 62, 0.72)');
-        wg.addColorStop(1, 'rgba(255, 68, 124, 0)');
-        ctx.fillStyle = wg;
-        ctx.beginPath();
-        ctx.moveTo(6, 2);
-        ctx.quadraticCurveTo(18, -12, 27, -7);
-        ctx.quadraticCurveTo(21, 0, 23, 5);
-        ctx.quadraticCurveTo(14, 7, 6, 4);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
-    }
-
-    // Hanging golden silk tassel beneath lantern
-    ctx.globalCompositeOperation = 'source-over';
-    const tasselSway = Math.sin(t * 9 - lean * 2) * 3.5;
-    ctx.strokeStyle = isEvo ? '#ff9eb8' : '#ffd262';
-    ctx.lineWidth = 1.8;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(0, 10.5);
-    ctx.quadraticCurveTo(tasselSway * 0.5, 15, tasselSway, 19.5);
-    ctx.stroke();
-
-    // Glowing paper/glass lantern belly
-    const bodyGrad = ctx.createRadialGradient(-1.5, -1, 1.2, 0, 0, 11.5);
-    if (isEvo) {
-      bodyGrad.addColorStop(0, '#ffffff');
-      bodyGrad.addColorStop(0.42, '#ffea86');
-      bodyGrad.addColorStop(0.78, '#ff7346');
-      bodyGrad.addColorStop(1, '#c42458');
+      drawSparkle4(ctx, 0, -2, (isEvo ? 7.5 : 5.5) * flicker, t * 3, '#fffdf0', 0.85);
     } else {
-      bodyGrad.addColorStop(0, '#fffce2');
-      bodyGrad.addColorStop(0.46, '#ffcf5c');
-      bodyGrad.addColorStop(0.82, '#f07224');
-      bodyGrad.addColorStop(1, '#a83614');
+      ctx.scale(scale, scale);
+
+      // Evolved Phoenix Lantern: twin radiant golden-flame feather wings!
+      if (isEvo) {
+        const wingBeat = Math.sin(t * 18) * 0.28;
+        ctx.globalCompositeOperation = 'lighter';
+        for (let side = -1; side <= 1; side += 2) {
+          ctx.save();
+          ctx.scale(side, 1);
+          ctx.rotate(-0.2 + wingBeat);
+          const wg = ctx.createLinearGradient(6, 0, 26, -12);
+          wg.addColorStop(0, 'rgba(255, 244, 178, 0.92)');
+          wg.addColorStop(0.55, 'rgba(255, 140, 62, 0.72)');
+          wg.addColorStop(1, 'rgba(255, 68, 124, 0)');
+          ctx.fillStyle = wg;
+          ctx.beginPath();
+          ctx.moveTo(6, 2);
+          ctx.quadraticCurveTo(18, -12, 27, -7);
+          ctx.quadraticCurveTo(21, 0, 23, 5);
+          ctx.quadraticCurveTo(14, 7, 6, 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // Hanging golden silk tassel beneath lantern
+      ctx.globalCompositeOperation = 'source-over';
+      const tasselSway = Math.sin(t * 9 - lean * 2) * 3.5;
+      ctx.strokeStyle = isEvo ? '#ff9eb8' : '#ffd262';
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 10.5);
+      ctx.quadraticCurveTo(tasselSway * 0.5, 15, tasselSway, 19.5);
+      ctx.stroke();
+
+      // Glowing paper/glass lantern belly
+      const bodyGrad = ctx.createRadialGradient(-1.5, -1, 1.2, 0, 0, 11.5);
+      if (isEvo) {
+        bodyGrad.addColorStop(0, '#ffffff');
+        bodyGrad.addColorStop(0.42, '#ffea86');
+        bodyGrad.addColorStop(0.78, '#ff7346');
+        bodyGrad.addColorStop(1, '#c42458');
+      } else {
+        bodyGrad.addColorStop(0, '#fffce2');
+        bodyGrad.addColorStop(0.46, '#ffcf5c');
+        bodyGrad.addColorStop(0.82, '#f07224');
+        bodyGrad.addColorStop(1, '#a83614');
+      }
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 8.8, 10.4, 0, 0, TAU);
+      ctx.fill();
+
+      // Delicate lantern ribs & warm gold rim
+      ctx.strokeStyle = isEvo ? 'rgba(255, 238, 175, 0.85)' : 'rgba(138, 56, 20, 0.55)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 4.3, 10.1, 0, 0, TAU);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffe9a6';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 8.8, 10.4, 0, 0, TAU);
+      ctx.stroke();
+
+      // Ornate bronze-gold top and bottom caps + bail ring
+      ctx.fillStyle = isEvo ? '#ffcb52' : '#5e341c';
+      ctx.fillRect(-5.6, -11.4, 11.2, 2.8);
+      ctx.fillRect(-4.6, 8.8, 9.2, 2.4);
+      ctx.strokeStyle = '#ffdf84';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(0, -13.2, 2.5, Math.PI, TAU);
+      ctx.stroke();
+
+      // Bright inner dancing flame core
+      ctx.globalCompositeOperation = 'lighter';
+      drawSparkle4(ctx, 0, -1, (isEvo ? 7.8 : 5.8) * flicker, t * 3, '#fffdf0', 0.95);
     }
-    ctx.fillStyle = bodyGrad;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 8.8, 10.4, 0, 0, TAU);
-    ctx.fill();
-
-    // Delicate lantern ribs & warm gold rim
-    ctx.strokeStyle = isEvo ? 'rgba(255, 238, 175, 0.85)' : 'rgba(138, 56, 20, 0.55)';
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 4.3, 10.1, 0, 0, TAU);
-    ctx.stroke();
-    ctx.strokeStyle = '#ffe9a6';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 8.8, 10.4, 0, 0, TAU);
-    ctx.stroke();
-
-    // Ornate bronze-gold top and bottom caps + bail ring
-    ctx.fillStyle = isEvo ? '#ffcb52' : '#5e341c';
-    ctx.fillRect(-5.6, -11.4, 11.2, 2.8);
-    ctx.fillRect(-4.6, 8.8, 9.2, 2.4);
-    ctx.strokeStyle = '#ffdf84';
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.arc(0, -13.2, 2.5, Math.PI, TAU);
-    ctx.stroke();
-
-    // Bright inner dancing flame core
-    ctx.globalCompositeOperation = 'lighter';
-    drawSparkle4(ctx, 0, -1, (isEvo ? 7.8 : 5.8) * flicker, t * 3, '#fffdf0', 0.95);
 
     endSpellOpacity(ctx, _prevSA);
   }
@@ -3642,10 +3707,11 @@
   }
 
   // 5.14 Adorable Glowing Golden Spirit Bee with Fluttering Wings & Honey Trail
-  function drawSpellBee(ctx, x, y, angle, trail, time) {
+  function drawSpellBee(ctx, x, y, angle, trail, time, evolved) {
     ensureInit();
     const t = Number.isFinite(time) ? time : 0;
     const ang = Number.isFinite(angle) ? angle : 0;
+    const isEvo = Boolean(evolved);
 
     const _prevSA = beginSpellOpacity(ctx);
 
@@ -3654,8 +3720,8 @@
     drawTaperedRibbon(
       ctx,
       trail,
-      6.5,
-      'rgba(255, 194, 52, 0.58)',
+      isEvo ? 8.0 : 6.5,
+      isEvo ? 'rgba(255, 184, 42, 0.64)' : 'rgba(255, 194, 52, 0.58)',
       'rgba(255, 250, 200, 0.88)',
       x,
       y
@@ -3675,84 +3741,98 @@
 
     // 2. Soft golden spirit aura
     const pulse = 0.9 + 0.1 * Math.sin(t * 14 + x * 0.08);
-    drawSoftGlow(ctx, x, y, 22 * pulse, '#ffd654', 0.52, 'lighter');
+    drawSoftGlow(ctx, x, y, (isEvo ? 24 : 20) * pulse, isEvo ? '#ffc438' : '#ffd654', isEvo ? 0.44 : 0.36, 'lighter');
 
-    // 3. Cute glowing fairy bee body
-    ctx.translate(x, y);
-    ctx.rotate(ang);
-    const bob = Math.sin(t * 22 + x * 0.05) * 1.4;
-    ctx.translate(0, bob);
+    const bob = Math.sin(t * 22 + x * 0.05) * 1.5;
+    const spr = getWeaponSprite(isEvo ? 'wpn_bee_evo' : 'wpn_bee');
+    if (spr) {
+      // Upright chibi Studio Ghibli bee: flipX when flying left so it never turns upside-down!
+      const flipX = Math.cos(ang) < 0;
+      const tilt = Math.sin(ang) * 0.28 * (flipX ? -1 : 1);
+      const buzz = 1 + Math.sin(t * 48 + x * 0.12) * 0.06;
+      const drawSz = isEvo ? 40 : 35;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.translate(x, y + bob);
+      ctx.rotate(tilt);
+      if (flipX) ctx.scale(-1, 1);
+      ctx.drawImage(spr, -drawSz * 0.5 * buzz, -drawSz * 0.5, drawSz * buzz, drawSz);
+    } else {
+      // 3. Cute glowing fairy bee body (procedural fallback)
+      ctx.translate(x, y);
+      ctx.rotate(ang);
+      ctx.translate(0, bob);
 
-    // Rapidly fluttering translucent iridescent wings
-    const flap = Math.sin(t * 52 + x * 0.15) * 0.45;
-    ctx.globalCompositeOperation = 'lighter';
-    for (let side = -1; side <= 1; side += 2) {
-      ctx.save();
-      ctx.scale(1, side);
-      ctx.rotate(-0.42 + flap);
-      ctx.fillStyle = 'rgba(226, 252, 255, 0.68)';
+      // Rapidly fluttering translucent iridescent wings
+      const flap = Math.sin(t * 52 + x * 0.15) * 0.45;
+      ctx.globalCompositeOperation = 'lighter';
+      for (let side = -1; side <= 1; side += 2) {
+        ctx.save();
+        ctx.scale(1, side);
+        ctx.rotate(-0.42 + flap);
+        ctx.fillStyle = 'rgba(226, 252, 255, 0.68)';
+        ctx.beginPath();
+        ctx.ellipse(-1.2, -7.2, 5.8, 3.3, -0.3, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+        ctx.lineWidth = 0.85;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Plump honey-gold oval abdomen
+      ctx.globalCompositeOperation = 'source-over';
+      const bodyGrad = ctx.createRadialGradient(2.2, -1.5, 1, 0, 0, 8.5);
+      bodyGrad.addColorStop(0, '#fffbe0');
+      bodyGrad.addColorStop(0.48, '#ffd94e');
+      bodyGrad.addColorStop(1, '#dc8618');
+      ctx.fillStyle = bodyGrad;
       ctx.beginPath();
-      ctx.ellipse(-1.2, -7.2, 5.8, 3.3, -0.3, 0, TAU);
+      ctx.ellipse(0, 0, 7.6, 5.4, 0, 0, TAU);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
-      ctx.lineWidth = 0.85;
+
+      // Cute warm-amber stripes
+      ctx.strokeStyle = '#5c3110';
+      ctx.lineWidth = 1.9;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-2.4, -4.4);
+      ctx.lineTo(-2.4, 4.4);
+      ctx.moveTo(1.2, -4.6);
+      ctx.lineTo(1.2, 4.6);
       ctx.stroke();
-      ctx.restore();
+
+      // Tiny glowing stinger & sweet antennae
+      ctx.fillStyle = '#fff5b8';
+      ctx.beginPath();
+      ctx.moveTo(-7.2, -1.2);
+      ctx.lineTo(-10.4, 0);
+      ctx.lineTo(-7.2, 1.2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#ffe994';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(6.6, -1.6);
+      ctx.quadraticCurveTo(9.8, -4.2, 10.8, -3.4);
+      ctx.moveTo(6.6, 1.6);
+      ctx.quadraticCurveTo(9.8, 4.2, 10.8, 3.4);
+      ctx.stroke();
+
+      // Cute sparkling eye dot
+      ctx.fillStyle = '#2d1a0b';
+      ctx.beginPath();
+      ctx.arc(4.6, -1.5, 1.25, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(4.9, -1.9, 0.45, 0, TAU);
+      ctx.fill();
+
+      // Bright spirit highlight sparkle
+      ctx.globalCompositeOperation = 'lighter';
+      drawSparkle4(ctx, 1, -2.2, 4.2, t * 6, '#ffffff', 0.85);
     }
-
-    // Plump honey-gold oval abdomen
-    ctx.globalCompositeOperation = 'source-over';
-    const bodyGrad = ctx.createRadialGradient(2.2, -1.5, 1, 0, 0, 8.5);
-    bodyGrad.addColorStop(0, '#fffbe0');
-    bodyGrad.addColorStop(0.48, '#ffd94e');
-    bodyGrad.addColorStop(1, '#dc8618');
-    ctx.fillStyle = bodyGrad;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 7.6, 5.4, 0, 0, TAU);
-    ctx.fill();
-
-    // Cute warm-amber stripes
-    ctx.strokeStyle = '#5c3110';
-    ctx.lineWidth = 1.9;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-2.4, -4.4);
-    ctx.lineTo(-2.4, 4.4);
-    ctx.moveTo(1.2, -4.6);
-    ctx.lineTo(1.2, 4.6);
-    ctx.stroke();
-
-    // Tiny glowing stinger & sweet antennae
-    ctx.fillStyle = '#fff5b8';
-    ctx.beginPath();
-    ctx.moveTo(-7.2, -1.2);
-    ctx.lineTo(-10.4, 0);
-    ctx.lineTo(-7.2, 1.2);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = '#ffe994';
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.moveTo(6.6, -1.6);
-    ctx.quadraticCurveTo(9.8, -4.2, 10.8, -3.4);
-    ctx.moveTo(6.6, 1.6);
-    ctx.quadraticCurveTo(9.8, 4.2, 10.8, 3.4);
-    ctx.stroke();
-
-    // Cute sparkling eye dot
-    ctx.fillStyle = '#2d1a0b';
-    ctx.beginPath();
-    ctx.arc(4.6, -1.5, 1.25, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(4.9, -1.9, 0.45, 0, TAU);
-    ctx.fill();
-
-    // Bright spirit highlight sparkle
-    ctx.globalCompositeOperation = 'lighter';
-    drawSparkle4(ctx, 1, -2.2, 4.2, t * 6, '#ffffff', 0.85);
 
     endSpellOpacity(ctx, _prevSA);
   }
@@ -7654,231 +7734,392 @@
 
     if (ms.kind === 'claw') {
       const range = ms.range || 86;
-      const halfArc = Math.max(0.30, (ms.arcWidth || 0.68) * 0.5);
-      const alpha = frame <= 1 ? 0.92 : (frame <= 3 ? 1.0 : (frame === 4 ? 0.72 : 0.38));
-      const startNorm = [-1.00, -0.94, -0.88, -0.52, -0.08, 0.34];
-      const endNorm   = [-0.28,  0.32,  0.96,  1.00,  1.00, 1.00];
-      const sweepStart = startNorm[frame] * halfArc;
-      const sweepEnd = endNorm[frame] * halfArc;
-      const inkCol = evo ? '#4f0c1e' : '#261410';
-      const bladeCol = evo ? '#ffe28c' : '#fff8ea';
-      const midCol = evo ? '#ff4a5e' : '#f2c17d';
+      const arcWidth = ms.arcWidth || 0.68;
+      const clawSpr = getWeaponSprite(evo ? 'wpn_claw_slash_evo' : 'wpn_claw_slash');
+      if (clawSpr) {
+        const ease = 1 - Math.pow(1 - clamp(p * 2.2, 0, 1), 2.5);
+        const alpha = p < 0.14 ? (0.65 + 0.35 * (p / 0.14)) : (p < 0.56 ? 1.0 : Math.pow(clamp((1 - p) / 0.44, 0, 1), 1.25));
+        const reachOff = range * (0.34 + 0.24 * ease);
+        const lungeW = p < 0.25 ? (0.72 + 0.28 * (p / 0.25)) : 1.0;
+        const drawW = range * (0.96 + 0.20 * ease) * lungeW;
+        const arcScaleY = clamp(arcWidth / 1.15, 0.50, 1.46);
+        const drawH = drawW * arcScaleY;
 
-      ctx.globalAlpha = alpha;
-      for (let c = -1; c <= 1; c++) {
-        const rad = range * (0.68 + c * 0.14);
-        const wInk = (c === 0 ? 10 : 7.5) * (frame <= 2 ? 1.05 : 1 - (frame - 2) * 0.22);
-        const a0 = sweepStart + c * Math.min(0.06, halfArc * 0.08);
-        const a1 = sweepEnd + c * Math.min(0.06, halfArc * 0.08);
-        if (a1 <= a0 + 0.04) continue;
+        if (evo) {
+          drawSoftGlow(ctx, reachOff, 0, range * 0.72, '#ff5c68', alpha * 0.34, 'lighter');
+        }
+        ctx.globalCompositeOperation = 'source-over';
 
-        ctx.strokeStyle = inkCol;
-        ctx.lineWidth = Math.max(2, wInk + 4);
-        ctx.beginPath();
-        ctx.arc(range * 0.16, 0, rad, a0, a1);
-        ctx.stroke();
+        const drawClawLayer = (angOff, aMult, szMult) => {
+          ctx.save();
+          ctx.rotate(angOff);
+          ctx.translate(reachOff * szMult, 0);
+          // Flip X so the 3 sharp claw tips lead forward (+X) while watercolor slash trails taper behind!
+          ctx.scale(-1, 1);
+          ctx.globalAlpha = clamp(alpha * aMult, 0, 1);
+          const w = drawW * szMult;
+          const h = drawH * szMult;
+          ctx.drawImage(clawSpr, -w * 0.5, -h * 0.5, w, h);
+          ctx.restore();
+        };
 
-        ctx.strokeStyle = midCol;
-        ctx.lineWidth = Math.max(1.5, wInk);
-        ctx.beginPath();
-        ctx.arc(range * 0.16, 0, rad, a0 + 0.02, a1);
-        ctx.stroke();
+        if (arcWidth >= 1.55 || evo) {
+          const fan = Math.min(0.52, arcWidth * 0.22);
+          drawClawLayer(-fan, 0.76, 0.93);
+          drawClawLayer(fan, 0.76, 0.93);
+        }
+        drawClawLayer(0, 1.0, 1.0);
+      } else {
+        const halfArc = Math.max(0.30, arcWidth * 0.5);
+        const alpha = frame <= 1 ? 0.92 : (frame <= 3 ? 1.0 : (frame === 4 ? 0.72 : 0.38));
+        const startNorm = [-1.00, -0.94, -0.88, -0.52, -0.08, 0.34];
+        const endNorm   = [-0.28,  0.32,  0.96,  1.00,  1.00, 1.00];
+        const sweepStart = startNorm[frame] * halfArc;
+        const sweepEnd = endNorm[frame] * halfArc;
+        const inkCol = evo ? '#4f0c1e' : '#261410';
+        const bladeCol = evo ? '#ffe28c' : '#fff8ea';
+        const midCol = evo ? '#ff4a5e' : '#f2c17d';
 
-        ctx.strokeStyle = bladeCol;
-        ctx.lineWidth = Math.max(1, wInk * 0.45);
-        ctx.beginPath();
-        ctx.arc(range * 0.16, 0, rad + 1.5, a0 + 0.08, a1);
-        ctx.stroke();
-      }
-      if (frame >= 1 && frame <= 3) {
-        ctx.strokeStyle = inkCol;
-        ctx.lineWidth = 1.8;
-        ctx.globalAlpha = alpha * 0.55;
-        ctx.beginPath();
-        ctx.arc(range * 0.16, 0, range * 0.94, sweepStart + 0.06, sweepEnd - 0.04);
-        ctx.stroke();
+        ctx.globalAlpha = alpha;
+        for (let c = -1; c <= 1; c++) {
+          const rad = range * (0.68 + c * 0.14);
+          const wInk = (c === 0 ? 10 : 7.5) * (frame <= 2 ? 1.05 : 1 - (frame - 2) * 0.22);
+          const a0 = sweepStart + c * Math.min(0.06, halfArc * 0.08);
+          const a1 = sweepEnd + c * Math.min(0.06, halfArc * 0.08);
+          if (a1 <= a0 + 0.04) continue;
+
+          ctx.strokeStyle = inkCol;
+          ctx.lineWidth = Math.max(2, wInk + 4);
+          ctx.beginPath();
+          ctx.arc(range * 0.16, 0, rad, a0, a1);
+          ctx.stroke();
+
+          ctx.strokeStyle = midCol;
+          ctx.lineWidth = Math.max(1.5, wInk);
+          ctx.beginPath();
+          ctx.arc(range * 0.16, 0, rad, a0 + 0.02, a1);
+          ctx.stroke();
+
+          ctx.strokeStyle = bladeCol;
+          ctx.lineWidth = Math.max(1, wInk * 0.45);
+          ctx.beginPath();
+          ctx.arc(range * 0.16, 0, rad + 1.5, a0 + 0.08, a1);
+          ctx.stroke();
+        }
+        if (frame >= 1 && frame <= 3) {
+          ctx.strokeStyle = inkCol;
+          ctx.lineWidth = 1.8;
+          ctx.globalAlpha = alpha * 0.55;
+          ctx.beginPath();
+          ctx.arc(range * 0.16, 0, range * 0.94, sweepStart + 0.06, sweepEnd - 0.04);
+          ctx.stroke();
+        }
       }
     } else if (ms.kind === 'tail') {
       const radius = ms.radius || 88;
-      const totalArc = clamp(ms.arcRad || 1.05, 0.85, 6.0);
+      const totalArc = clamp(ms.arcRad || ms.arcWidth || 1.05, 0.85, TAU);
       const halfA = totalArc * 0.5;
-      const headFrac = [0.35, 0.74, 0.96, 1.00, 1.02, 1.04];
-      const tailFrac = [0.00, 0.00, 0.04, 0.24, 0.58, 0.78];
-      const alpha = frame <= 1 ? 0.92 : (frame <= 3 ? 0.98 : (frame === 4 ? 0.68 : 0.34));
-      const headAng = -halfA + headFrac[frame] * totalArc;
-      const tailAng = Math.max(-halfA + tailFrac[frame] * totalArc, headAng - Math.min(totalArc, 3.65));
-      const rMid = radius * 0.72;
-      const inkCol = evo ? '#3c160c' : '#2d1910';
-      const furOuter = evo ? '#ff7a28' : '#de6a24';
-      const furMid = evo ? '#ffbe48' : '#f4983a';
-      const tipCol = '#fff4de';
+      const tailSpr = getWeaponSprite(evo ? 'wpn_tail_sweep_evo' : 'wpn_tail_sweep');
+      if (tailSpr) {
+        const ease = 1 - Math.pow(1 - p, 2.2);
+        const alpha = p < 0.14 ? (0.55 + 0.45 * (p / 0.14)) : (p < 0.62 ? 1.0 : Math.pow(clamp((1 - p) / 0.38, 0, 1), 1.3));
+        if (evo) {
+          drawSoftGlow(ctx, 0, 0, radius * 1.12, '#ffb84d', alpha * 0.34, 'lighter');
+          ctx.globalCompositeOperation = 'source-over';
+          const sz = radius * 2.15 * (0.76 + 0.28 * ease);
+          const spinAng = p * 2.9;
+          // Motion-echo layer
+          ctx.save();
+          ctx.rotate(spinAng - 0.36);
+          ctx.globalAlpha = clamp(alpha * 0.34, 0, 1);
+          ctx.drawImage(tailSpr, -sz * 0.5, -sz * 0.5, sz, sz);
+          ctx.restore();
+          // Main Nine-Tails vortex
+          ctx.save();
+          ctx.rotate(spinAng);
+          ctx.globalAlpha = clamp(alpha, 0, 1);
+          ctx.drawImage(tailSpr, -sz * 0.5, -sz * 0.5, sz, sz);
+          ctx.restore();
+        } else {
+          const headAng = -halfA + ease * totalArc;
+          const tailStart = Math.max(-halfA, headAng - Math.min(totalArc, 2.5));
+          const rMid = radius * 0.72;
+          // Soft painterly cream wind ribbon showing exact sweep arc (60° Lv1 -> 330° Lv5)
+          const swSpan = headAng - tailStart;
+          if (swSpan > 0.06) {
+            ctx.save();
+            ctx.globalAlpha = clamp(alpha * 0.42, 0, 1);
+            ctx.strokeStyle = 'rgba(255, 245, 224, 0.78)';
+            ctx.lineWidth = Math.max(8, radius * 0.14) * (1 - p * 0.35);
+            ctx.beginPath();
+            ctx.arc(0, 0, rMid, tailStart, headAng);
+            ctx.stroke();
+            ctx.strokeStyle = 'rgba(246, 178, 96, 0.48)';
+            ctx.lineWidth = Math.max(4, radius * 0.06);
+            ctx.beginPath();
+            ctx.arc(0, 0, rMid + radius * 0.10, tailStart + swSpan * 0.15, headAng);
+            ctx.stroke();
+            ctx.restore();
+          }
 
-      ctx.globalAlpha = alpha;
-      ctx.strokeStyle = 'rgba(46, 32, 22, 0.45)';
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.arc(0, 0, rMid + 16, tailAng + 0.08, headAng + 0.06);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(248, 240, 224, 0.55)';
-      ctx.lineWidth = 2.8;
-      ctx.beginPath();
-      ctx.arc(0, 0, rMid - 14, tailAng + 0.05, headAng - 0.04);
-      ctx.stroke();
-
-      const baseW = (evo ? 28 : 22) * (frame <= 3 ? 1 : 0.78);
-      ctx.strokeStyle = inkCol;
-      ctx.lineWidth = baseW + 5;
-      ctx.beginPath();
-      ctx.arc(0, 0, rMid, tailAng, headAng);
-      ctx.stroke();
-
-      ctx.strokeStyle = furOuter;
-      ctx.lineWidth = baseW;
-      ctx.beginPath();
-      ctx.arc(0, 0, rMid, tailAng + 0.02, headAng);
-      ctx.stroke();
-
-      ctx.strokeStyle = furMid;
-      ctx.lineWidth = baseW * 0.56;
-      ctx.beginPath();
-      ctx.arc(0, 0, rMid + 2, tailAng + 0.08, headAng - 0.03);
-      ctx.stroke();
-
-      ctx.strokeStyle = tipCol;
-      ctx.lineWidth = baseW * 0.70;
-      ctx.beginPath();
-      ctx.arc(0, 0, rMid, Math.max(tailAng, headAng - Math.min(0.45, (headAng - tailAng) * 0.36)), headAng + 0.03);
-      ctx.stroke();
-    } else if (ms.kind === 'skillet') {
-      const range = ms.range || 102;
-      const arcVal = clamp(ms.arcWidth || 1.45, 0.9, 6.0);
-      const halfArc = arcVal * 0.5;
-      const headFrac = [0.22, 0.62, 0.94, 1.00, 1.02, 1.03];
-      const tailFrac = [0.00, 0.00, 0.14, 0.40, 0.66, 0.82];
-      const alpha = frame <= 1 ? 0.95 : (frame <= 3 ? 1.0 : (frame === 4 ? 0.74 : 0.36));
-      const panAng = -halfArc + headFrac[frame] * arcVal;
-      const trailStart = Math.max(-halfArc + tailFrac[frame] * arcVal, panAng - Math.min(arcVal, 2.35));
-      const rMid = range * 0.72;
-
-      ctx.globalAlpha = alpha;
-      // Sleek tapered comic motion swoosh (razor-thin tail -> bold behind the swinging pan!)
-      const swSteps = 16;
-      const swSpan = panAng - trailStart;
-      if (swSpan > 0.08) {
-        const outP = [];
-        const inP = [];
-        const maxSw = evo ? 15 : 11.5;
-        for (let s = 0; s <= swSteps; s++) {
-          const f = s / swSteps;
-          const a = trailStart + swSpan * f;
-          const halfW = maxSw * 0.5 * Math.pow(f, 0.85) * (1 - 0.15 * f);
-          outP.push([Math.cos(a) * (rMid + halfW), Math.sin(a) * (rMid + halfW)]);
-          inP.push([Math.cos(a) * (rMid - halfW), Math.sin(a) * (rMid - halfW)]);
+          const drawTailLayer = (ang, aMult) => {
+            ctx.save();
+            ctx.rotate(ang - 0.35);
+            ctx.translate(radius * 0.42, 0);
+            ctx.scale(1, -1); // Fluffy cream tip leads clockwise sweep direction!
+            ctx.globalAlpha = clamp(alpha * aMult, 0, 1);
+            const sz = radius * 1.18;
+            ctx.drawImage(tailSpr, -sz * 0.5, -sz * 0.5, sz, sz);
+            ctx.restore();
+          };
+          if (totalArc >= 2.2 && p > 0.12 && p < 0.78) {
+            drawTailLayer(headAng - 0.42, 0.34);
+          }
+          drawTailLayer(headAng, 1.0);
         }
-        ctx.fillStyle = evo ? 'rgba(255, 232, 128, 0.72)' : 'rgba(246, 240, 228, 0.66)';
-        ctx.beginPath();
-        ctx.moveTo(outP[0][0], outP[0][1]);
-        for (let s = 1; s < outP.length; s++) ctx.lineTo(outP[s][0], outP[s][1]);
-        for (let s = inP.length - 1; s >= 0; s--) ctx.lineTo(inP[s][0], inP[s][1]);
-        ctx.closePath();
-        ctx.fill();
+      } else {
+        const headFrac = [0.35, 0.74, 0.96, 1.00, 1.02, 1.04];
+        const tailFrac = [0.00, 0.00, 0.04, 0.24, 0.58, 0.78];
+        const alpha = frame <= 1 ? 0.92 : (frame <= 3 ? 0.98 : (frame === 4 ? 0.68 : 0.34));
+        const headAng = -halfA + headFrac[frame] * totalArc;
+        const tailAng = Math.max(-halfA + tailFrac[frame] * totalArc, headAng - Math.min(totalArc, 3.65));
+        const rMid = radius * 0.72;
+        const inkCol = evo ? '#3c160c' : '#2d1910';
+        const furOuter = evo ? '#ff7a28' : '#de6a24';
+        const furMid = evo ? '#ffbe48' : '#f4983a';
+        const tipCol = '#fff4de';
 
-        // Crisp comic ink speed-lines framing the swoosh
-        ctx.strokeStyle = evo ? 'rgba(130, 68, 12, 0.56)' : 'rgba(34, 30, 36, 0.48)';
-        ctx.lineWidth = 1.9;
-        ctx.beginPath();
-        ctx.arc(0, 0, rMid + maxSw * 0.68, trailStart + swSpan * 0.15, panAng - 0.04);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(0, 0, rMid - maxSw * 0.68, trailStart + swSpan * 0.25, panAng - 0.08);
-        ctx.stroke();
-      }
-
-      // Physical Cast-Iron Frying Pan / Golden Master Wok at leading angle!
-      ctx.save();
-      ctx.rotate(panAng);
-      const panR = evo ? 19.5 : 17.5;
-      const panX = rMid + 3;
-      const ink = '#1e1614';
-
-      // Wooden handle extending from fox grip toward pan with hanging eyelet
-      ctx.fillStyle = evo ? '#a85220' : '#7a4522';
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 2.8;
-      ctx.beginPath();
-      ctx.roundRect ? ctx.roundRect(panX - panR - 25, -4.4, 28, 8.8, 3.5) : ctx.rect(panX - panR - 25, -4.4, 28, 8.8);
-      ctx.fill();
-      ctx.stroke();
-      // Hanging hole + rivets
-      ctx.fillStyle = '#241812';
-      ctx.beginPath();
-      ctx.arc(panX - panR - 20.5, 0, 1.9, 0, TAU);
-      ctx.fill();
-      ctx.fillStyle = evo ? '#ffe278' : '#a8b2be';
-      ctx.beginPath();
-      ctx.arc(panX - panR - 4.5, -1.6, 1.4, 0, TAU);
-      ctx.arc(panX - panR - 4.5, 1.6, 1.4, 0, TAU);
-      ctx.fill();
-
-      // Opposite helper loop handle on Golden Wok!
-      if (evo) {
-        ctx.strokeStyle = ink;
-        ctx.lineWidth = 4.2;
-        ctx.beginPath();
-        ctx.arc(panX + panR + 2, 0, 5.2, -Math.PI * 0.45, Math.PI * 0.45);
-        ctx.stroke();
-        ctx.strokeStyle = '#ffd95a';
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = 'rgba(46, 32, 22, 0.45)';
         ctx.lineWidth = 2.0;
         ctx.beginPath();
-        ctx.arc(panX + panR + 2, 0, 5.2, -Math.PI * 0.45, Math.PI * 0.45);
+        ctx.arc(0, 0, rMid + 16, tailAng + 0.08, headAng + 0.06);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(248, 240, 224, 0.55)';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, rMid - 14, tailAng + 0.05, headAng - 0.04);
+        ctx.stroke();
+
+        const baseW = (evo ? 28 : 22) * (frame <= 3 ? 1 : 0.78);
+        ctx.strokeStyle = inkCol;
+        ctx.lineWidth = baseW + 5;
+        ctx.beginPath();
+        ctx.arc(0, 0, rMid, tailAng, headAng);
+        ctx.stroke();
+
+        ctx.strokeStyle = furOuter;
+        ctx.lineWidth = baseW;
+        ctx.beginPath();
+        ctx.arc(0, 0, rMid, tailAng + 0.02, headAng);
+        ctx.stroke();
+
+        ctx.strokeStyle = furMid;
+        ctx.lineWidth = baseW * 0.56;
+        ctx.beginPath();
+        ctx.arc(0, 0, rMid + 2, tailAng + 0.08, headAng - 0.03);
+        ctx.stroke();
+
+        ctx.strokeStyle = tipCol;
+        ctx.lineWidth = baseW * 0.70;
+        ctx.beginPath();
+        ctx.arc(0, 0, rMid, Math.max(tailAng, headAng - Math.min(0.45, (headAng - tailAng) * 0.36)), headAng + 0.03);
         ctx.stroke();
       }
+    } else if (ms.kind === 'skillet') {
+      const range = ms.range || 102;
+      const arcVal = clamp(ms.arcWidth || 1.45, 0.9, TAU);
+      const halfArc = arcVal * 0.5;
+      const panSpr = getWeaponSprite(evo ? 'wpn_wok' : 'wpn_skillet');
+      if (panSpr) {
+        const swingEase = p < 0.65 ? (1 - Math.pow(1 - p / 0.65, 2.4)) : 1.0;
+        const panAng = -halfArc + swingEase * arcVal;
+        const trailStart = Math.max(-halfArc, panAng - Math.min(arcVal, 2.45));
+        const alpha = p < 0.12 ? (0.7 + 0.3 * (p / 0.12)) : (p < 0.68 ? 1.0 : clamp((1 - p) / 0.32, 0, 1));
+        const rMid = range * 0.68;
 
-      // Heavy outer pan rim
-      ctx.fillStyle = evo ? '#c47b16' : '#2a2e36';
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.arc(panX, 0, panR, 0, TAU);
-      ctx.fill();
-      ctx.stroke();
+        // Soft painterly motion swoosh along actual arcWidth (Lv1 1.45 -> Evo 360°)
+        const swSteps = 18;
+        const swSpan = panAng - trailStart;
+        if (swSpan > 0.08) {
+          const outP = [];
+          const inP = [];
+          const maxSw = evo ? 22 : 15;
+          for (let s = 0; s <= swSteps; s++) {
+            const f = s / swSteps;
+            const a = trailStart + swSpan * f;
+            const halfW = maxSw * 0.5 * Math.pow(f, 0.82) * (1 - 0.14 * f);
+            outP.push([Math.cos(a) * (rMid + halfW), Math.sin(a) * (rMid + halfW)]);
+            inP.push([Math.cos(a) * (rMid - halfW), Math.sin(a) * (rMid - halfW)]);
+          }
+          ctx.save();
+          ctx.globalAlpha = clamp(alpha * 0.56, 0, 1);
+          ctx.fillStyle = evo ? 'rgba(255, 224, 118, 0.72)' : 'rgba(248, 240, 224, 0.62)';
+          ctx.beginPath();
+          ctx.moveTo(outP[0][0], outP[0][1]);
+          for (let s = 1; s < outP.length; s++) ctx.lineTo(outP[s][0], outP[s][1]);
+          for (let s = inP.length - 1; s >= 0; s--) ctx.lineTo(inP[s][0], inP[s][1]);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
 
-      // Recessed inner cooking bowl with metallic sheen gradient
-      const pg = ctx.createRadialGradient(panX - 4.5, -4.5, 2, panX, 0, panR * 0.82);
-      if (evo) {
-        pg.addColorStop(0, '#fff5b0');
-        pg.addColorStop(0.55, '#eab032');
-        pg.addColorStop(1, '#995810');
+        const panSz = Math.max(evo ? 74 : 64, range * (evo ? 0.68 : 0.62));
+        const cx = range * 0.60;
+
+        // Subtle motion-blur ghost behind fast-swinging pan
+        if (p > 0.08 && p < 0.58) {
+          ctx.save();
+          ctx.rotate(panAng - 0.18);
+          ctx.globalAlpha = clamp(alpha * 0.28, 0, 1);
+          ctx.drawImage(panSpr, cx - panSz * 0.5, -panSz * 0.5, panSz, panSz);
+          ctx.restore();
+        }
+
+        // Sharp hand-painted Cast-Iron Skillet / Golden Master Wok (handle -X, bowl +X)
+        ctx.save();
+        ctx.rotate(panAng);
+        if (evo) {
+          drawSoftGlow(ctx, cx + panSz * 0.12, 0, panSz * 0.55, '#ffe070', alpha * 0.36, 'lighter');
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = clamp(alpha, 0, 1);
+        ctx.drawImage(panSpr, cx - panSz * 0.5, -panSz * 0.5, panSz, panSz);
+
+        // Soft warm BONK gleam on peak impact frames
+        if (p >= 0.22 && p <= 0.55) {
+          ctx.globalCompositeOperation = 'lighter';
+          drawSparkle4(ctx, cx + panSz * 0.42, 4, evo ? 14 : 11, p * 6, evo ? '#fff3a0' : '#ffe892', alpha * 0.9);
+        }
+        ctx.restore();
       } else {
-        pg.addColorStop(0, '#788290');
-        pg.addColorStop(0.52, '#3c424d');
-        pg.addColorStop(1, '#1d2026');
-      }
-      ctx.fillStyle = pg;
-      ctx.strokeStyle = evo ? '#754108' : '#15181e';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.arc(panX, 0, panR * 0.82, 0, TAU);
-      ctx.fill();
-      ctx.stroke();
+        const headFrac = [0.22, 0.62, 0.94, 1.00, 1.02, 1.03];
+        const tailFrac = [0.00, 0.00, 0.14, 0.40, 0.66, 0.82];
+        const alpha = frame <= 1 ? 0.95 : (frame <= 3 ? 1.0 : (frame === 4 ? 0.74 : 0.36));
+        const panAng = -halfArc + headFrac[frame] * arcVal;
+        const trailStart = Math.max(-halfArc + tailFrac[frame] * arcVal, panAng - Math.min(arcVal, 2.35));
+        const rMid = range * 0.72;
 
-      // Crisp specular highlight crescent
-      ctx.strokeStyle = evo ? 'rgba(255, 252, 218, 0.80)' : 'rgba(224, 236, 248, 0.56)';
-      ctx.lineWidth = 2.3;
-      ctx.beginPath();
-      ctx.arc(panX, 0, panR * 0.62, -Math.PI * 0.80, -Math.PI * 0.16);
-      ctx.stroke();
+        ctx.globalAlpha = alpha;
+        // Sleek tapered comic motion swoosh (razor-thin tail -> bold behind the swinging pan!)
+        const swSteps = 16;
+        const swSpan = panAng - trailStart;
+        if (swSpan > 0.08) {
+          const outP = [];
+          const inP = [];
+          const maxSw = evo ? 15 : 11.5;
+          for (let s = 0; s <= swSteps; s++) {
+            const f = s / swSteps;
+            const a = trailStart + swSpan * f;
+            const halfW = maxSw * 0.5 * Math.pow(f, 0.85) * (1 - 0.15 * f);
+            outP.push([Math.cos(a) * (rMid + halfW), Math.sin(a) * (rMid + halfW)]);
+            inP.push([Math.cos(a) * (rMid - halfW), Math.sin(a) * (rMid - halfW)]);
+          }
+          ctx.fillStyle = evo ? 'rgba(255, 232, 128, 0.72)' : 'rgba(246, 240, 228, 0.66)';
+          ctx.beginPath();
+          ctx.moveTo(outP[0][0], outP[0][1]);
+          for (let s = 1; s < outP.length; s++) ctx.lineTo(outP[s][0], outP[s][1]);
+          for (let s = inP.length - 1; s >= 0; s--) ctx.lineTo(inP[s][0], inP[s][1]);
+          ctx.closePath();
+          ctx.fill();
 
-      // Comic BONK impact star burst on peak swing frames
-      if (frame === 2 || frame === 3) {
-        ctx.fillStyle = evo ? '#fff3a0' : '#ffe878';
+          // Crisp comic ink speed-lines framing the swoosh
+          ctx.strokeStyle = evo ? 'rgba(130, 68, 12, 0.56)' : 'rgba(34, 30, 36, 0.48)';
+          ctx.lineWidth = 1.9;
+          ctx.beginPath();
+          ctx.arc(0, 0, rMid + maxSw * 0.68, trailStart + swSpan * 0.15, panAng - 0.04);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(0, 0, rMid - maxSw * 0.68, trailStart + swSpan * 0.25, panAng - 0.08);
+          ctx.stroke();
+        }
+
+        // Physical Cast-Iron Frying Pan / Golden Master Wok at leading angle!
+        ctx.save();
+        ctx.rotate(panAng);
+        const panR = evo ? 19.5 : 17.5;
+        const panX = rMid + 3;
+        const ink = '#1e1614';
+
+        // Wooden handle extending from fox grip toward pan with hanging eyelet
+        ctx.fillStyle = evo ? '#a85220' : '#7a4522';
         ctx.strokeStyle = ink;
-        ctx.lineWidth = 1.9;
-        drawStarPath(ctx, panX + panR + 6, 4, 11.5, 4.5, 6, frame * 0.5);
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(panX - panR - 25, -4.4, 28, 8.8, 3.5) : ctx.rect(panX - panR - 25, -4.4, 28, 8.8);
         ctx.fill();
         ctx.stroke();
+        // Hanging hole + rivets
+        ctx.fillStyle = '#241812';
+        ctx.beginPath();
+        ctx.arc(panX - panR - 20.5, 0, 1.9, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = evo ? '#ffe278' : '#a8b2be';
+        ctx.beginPath();
+        ctx.arc(panX - panR - 4.5, -1.6, 1.4, 0, TAU);
+        ctx.arc(panX - panR - 4.5, 1.6, 1.4, 0, TAU);
+        ctx.fill();
+
+        // Opposite helper loop handle on Golden Wok!
+        if (evo) {
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 4.2;
+          ctx.beginPath();
+          ctx.arc(panX + panR + 2, 0, 5.2, -Math.PI * 0.45, Math.PI * 0.45);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffd95a';
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.arc(panX + panR + 2, 0, 5.2, -Math.PI * 0.45, Math.PI * 0.45);
+          ctx.stroke();
+        }
+
+        // Heavy outer pan rim
+        ctx.fillStyle = evo ? '#c47b16' : '#2a2e36';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(panX, 0, panR, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+
+        // Recessed inner cooking bowl with metallic sheen gradient
+        const pg = ctx.createRadialGradient(panX - 4.5, -4.5, 2, panX, 0, panR * 0.82);
+        if (evo) {
+          pg.addColorStop(0, '#fff5b0');
+          pg.addColorStop(0.55, '#eab032');
+          pg.addColorStop(1, '#995810');
+        } else {
+          pg.addColorStop(0, '#788290');
+          pg.addColorStop(0.52, '#3c424d');
+          pg.addColorStop(1, '#1d2026');
+        }
+        ctx.fillStyle = pg;
+        ctx.strokeStyle = evo ? '#754108' : '#15181e';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(panX, 0, panR * 0.82, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+
+        // Crisp specular highlight crescent
+        ctx.strokeStyle = evo ? 'rgba(255, 252, 218, 0.80)' : 'rgba(224, 236, 248, 0.56)';
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        ctx.arc(panX, 0, panR * 0.62, -Math.PI * 0.80, -Math.PI * 0.16);
+        ctx.stroke();
+
+        // Comic BONK impact star burst on peak swing frames
+        if (frame === 2 || frame === 3) {
+          ctx.fillStyle = evo ? '#fff3a0' : '#ffe878';
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.9;
+          drawStarPath(ctx, panX + panR + 6, 4, 11.5, 4.5, 6, frame * 0.5);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
       }
-      ctx.restore();
     }
 
     ctx.restore();
@@ -7897,6 +8138,105 @@
     ctx.globalAlpha = alpha;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+
+    // Hand-painted Studio Ghibli sprite path (falls back seamlessly to procedural art when images are not ready)
+    if (kind === 'duck') {
+      const spr = getWeaponSprite(evo ? 'wpn_duck_evo' : 'wpn_duck', o.assets);
+      if (spr) {
+        const sz = Math.max(16, o.radius || 17);
+        const drawSz = Math.max(44, sz * (evo ? 3.0 : 2.75));
+        const faceX = (o.vx || 1) < 0 ? -1 : 1;
+        const wob = Math.sin(o.wobble || t * 12) * 0.14;
+        drawSoftGroundShadow(ctx, x, y + drawSz * 0.34, drawSz * 0.34, drawSz * 0.13, 0.32 * alpha);
+        if (o.panBoosted) {
+          drawSoftGlow(ctx, x, y, drawSz * 0.72, '#ff8e2b', 0.62 * alpha, 'lighter');
+        }
+        ctx.translate(x, y);
+        ctx.rotate(wob);
+        ctx.scale(faceX, 1);
+        ctx.drawImage(spr, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
+        ctx.restore();
+        return;
+      }
+    } else if (kind === 'banana') {
+      const spr = getWeaponSprite(evo ? 'wpn_banana_evo' : 'wpn_banana', o.assets);
+      if (spr) {
+        const drawSz = Math.max(46, (o.radius || 24) * 2.35);
+        drawSoftGroundShadow(ctx, x, y + drawSz * 0.22, drawSz * 0.36, drawSz * 0.15, 0.30 * alpha);
+        if (evo) {
+          drawSoftGlow(ctx, x, y - drawSz * 0.10, drawSz * 0.52, '#ffe46b', 0.30 * alpha, 'lighter');
+        }
+        ctx.translate(x, y);
+        ctx.rotate(o.rot || 0);
+        ctx.drawImage(spr, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
+        ctx.restore();
+        return;
+      }
+    } else if (kind === 'slipper') {
+      const spr = getWeaponSprite(evo ? 'wpn_slipper_evo' : 'wpn_slipper', o.assets);
+      if (spr) {
+        const drawSz = Math.max(46, (o.radius || 18) * 2.65);
+        drawSoftGlow(ctx, x, y, drawSz * 0.62, evo ? '#ffe266' : '#ffd8e4', (evo ? 0.44 : 0.24) * alpha, 'lighter');
+        ctx.translate(x, y);
+        ctx.rotate(o.spin || 0);
+        ctx.drawImage(spr, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
+        ctx.restore();
+        return;
+      }
+    } else if (kind === 'puffball') {
+      const spr = getWeaponSprite(evo ? 'wpn_puffball_evo' : 'wpn_puffball', o.assets);
+      if (spr) {
+        const hopY = o.hopY || 0;
+        const drawSz = Math.max(42, (o.radius || 15) * 2.85);
+        const shSc = clamp(1 - hopY / 58, 0.45, 1);
+        // Ground shadow stays planted at y+12 while mushroom hops cleanly above it!
+        drawSoftGroundShadow(ctx, x, y + 12, drawSz * 0.34 * shSc, drawSz * 0.14 * shSc, 0.34 * alpha);
+        ctx.translate(x, y - hopY);
+        ctx.rotate(Math.sin(t * 9) * 0.08);
+        ctx.drawImage(spr, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
+        ctx.restore();
+        return;
+      }
+    } else if (kind === 'spore_cloud' || kind === 'sporeCloud') {
+      const spr = getWeaponSprite(evo ? 'wpn_spore_cloud_evo' : 'wpn_spore_cloud', o.assets);
+      if (spr) {
+        const r = Math.max(24, o.radius || 68);
+        const pulse = 0.94 + 0.06 * Math.sin(t * 4.5);
+        const drawSz = r * 2.25 * pulse;
+        ctx.translate(x, y);
+        ctx.rotate(o.rot || 0);
+        ctx.globalAlpha = clamp(alpha * 0.92, 0, 1);
+        ctx.drawImage(spr, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
+        ctx.restore();
+        return;
+      }
+    } else if (kind === 'broom') {
+      const spr = getWeaponSprite(evo ? 'wpn_broom_evo' : 'wpn_broom', o.assets);
+      if (spr) {
+        const drawSz = evo ? 84 : 70;
+        // Ground shadow drawn before rotation so it never spins with the broom!
+        drawSoftGroundShadow(ctx, x, y + drawSz * 0.24, drawSz * 0.28, drawSz * 0.11, 0.28 * alpha);
+        if (evo) {
+          drawSoftGlow(ctx, x, y, drawSz * 0.52, '#ffe48a', 0.26 * alpha, 'lighter');
+        }
+        ctx.translate(x, y);
+        ctx.rotate((o.angle || 0) + Math.sin(t * 14) * 0.14);
+        ctx.drawImage(spr, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
+        ctx.restore();
+        return;
+      }
+    } else if (kind === 'pancake') {
+      const spr = getWeaponSprite('wpn_pancake', o.assets);
+      if (spr) {
+        const bob = Math.sin(t * 4.5 + (o.seed || 0)) * 2.5;
+        const drawSz = 48;
+        drawSoftGroundShadow(ctx, x, y + 10, 18, 8, 0.30 * alpha);
+        drawSoftGlow(ctx, x, y + bob, 28, '#ffe07a', 0.34 * alpha, 'lighter');
+        ctx.drawImage(spr, x - drawSz * 0.5, y + bob - drawSz * 0.5, drawSz, drawSz);
+        ctx.restore();
+        return;
+      }
+    }
 
     if (kind === 'duck') {
       const sz = Math.max(16, o.radius || 17);
@@ -8495,6 +8835,63 @@
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
+    // Hand-painted Studio Ghibli sprite path (falls back seamlessly to procedural art when images are not ready)
+    if (kind === 'turret_base') {
+      const spr = getWeaponSprite(evo ? 'wpn_turret_base_evo' : 'wpn_turret_base', o.assets);
+      if (spr) {
+        const drawSz = evo ? 70 : 64;
+        drawSoftGroundShadow(ctx, x, y + 3, evo ? 26 : 24, evo ? 10 : 9, 0.36 * alpha);
+        ctx.drawImage(spr, x - drawSz * 0.5, y - drawSz * 0.82, drawSz, drawSz);
+        ctx.restore();
+        return;
+      }
+    } else if (kind === 'turret_head') {
+      const spr = getWeaponSprite(evo ? 'wpn_turret_head_evo' : 'wpn_turret_head', o.assets);
+      if (spr) {
+        const drawSz = evo ? 56 : 50;
+        ctx.translate(x, y);
+        ctx.rotate(o.aimAngle || 0);
+        ctx.drawImage(spr, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
+        ctx.restore();
+        return;
+      }
+    } else if (kind === 'hive') {
+      const spr = getWeaponSprite('wpn_hive_queen', o.assets);
+      if (spr) {
+        const bob = o.bob || 0;
+        const drawSz = 62;
+        drawSoftGlow(ctx, x, y + bob, 32, '#ffd858', 0.30 * alpha, 'lighter');
+        ctx.translate(x, y + bob);
+        ctx.rotate(Math.sin(t * 2.6) * 0.08);
+        ctx.drawImage(spr, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
+        ctx.restore();
+        return;
+      }
+    } else if (kind === 'turretBolt') {
+      const spr = getWeaponSprite(evo ? 'wpn_turret_bolt_evo' : 'wpn_turret_bolt', o.assets);
+      if (spr) {
+        const drawSz = Math.max(32, (o.radius || 10) * (evo ? 3.1 : 2.9));
+        drawSoftGlow(ctx, x, y, drawSz * 0.62, evo ? '#ffe678' : '#7ef5a8', 0.48 * alpha, 'lighter');
+        ctx.translate(x, y);
+        ctx.rotate(o.angle || 0);
+        ctx.drawImage(spr, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
+        ctx.restore();
+        return;
+      }
+    } else if (kind === 'fallen_crown' || kind === 'fallen_mallet' || kind === 'fallen_toque') {
+      const spr = getWeaponSprite('prop_' + kind, o.assets);
+      if (spr) {
+        const drawSz = 44;
+        // Soft shadow planted on the ground before rotation so it never spins with the tumbling prop!
+        drawSoftGroundShadow(ctx, x, y + 10, 16, 6.5, 0.30 * alpha);
+        ctx.translate(x, y);
+        ctx.rotate(o.rot || 0);
+        ctx.drawImage(spr, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
+        ctx.restore();
+        return;
+      }
+    }
+
     if (kind === 'turret_base') {
       ctx.translate(x, y);
       // Ground shadow
@@ -8729,11 +9126,13 @@
       ctx.setLineDash([]);
       ctx.restore();
 
-      drawSummonObject(ctx, 'turret_base', x, y, { evolved: evo, time: t });
+      const hasSpr = Boolean(getWeaponSprite(evo ? 'wpn_turret_base_evo' : 'wpn_turret_base', o.assets));
+      drawSummonObject(ctx, 'turret_base', x, y, { evolved: evo, time: t, assets: o.assets });
       const rx = -Math.cos(aim) * recoil * 5.5;
       const ry = -Math.sin(aim) * recoil * 5.5;
       const bob = Math.sin(t * 4.2 + x * 0.03) * 1.6;
-      drawSummonObject(ctx, 'turret_head', x + rx, y - 23 + bob + ry, { aimAngle: aim, evolved: evo, time: t });
+      const headOffY = hasSpr ? (evo ? 32 : 30) : 23;
+      drawSummonObject(ctx, 'turret_head', x + rx, y - headOffY + bob + ry, { aimAngle: aim, evolved: evo, time: t, assets: o.assets });
 
       // Compact lifespan progress bar below base
       const bw = 28;
@@ -9088,6 +9487,7 @@
   global.LisekVFX = {
     init,
     resize,
+    setAssets,
     setSpellOpacity,
     getSpellOpacity,
     drawMeadow,

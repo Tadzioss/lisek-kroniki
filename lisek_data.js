@@ -182,7 +182,46 @@
     arch_bank_frost: 'assets/arch_bank_frost.webp',
     arch_cloud_sky: 'assets/arch_cloud_sky.webp',
     arch_water_meadow: 'assets/arch_water_meadow.jpg',
-    arch_abyss_frost: 'assets/arch_abyss_frost.jpg'
+    arch_abyss_frost: 'assets/arch_abyss_frost.jpg',
+
+    // 37 ręcznie malowanych sprite'ów Studio Ghibli broni fizycznych, przywołańców i rekwizytów porażki
+    wpn_turret_base: 'assets/wpn_turret_base.webp',
+    wpn_turret_base_evo: 'assets/wpn_turret_base_evo.webp',
+    wpn_turret_head: 'assets/wpn_turret_head.webp',
+    wpn_turret_head_evo: 'assets/wpn_turret_head_evo.webp',
+    wpn_turret_bolt: 'assets/wpn_turret_bolt.webp',
+    wpn_turret_bolt_evo: 'assets/wpn_turret_bolt_evo.webp',
+    wpn_hive_queen: 'assets/wpn_hive_queen.webp',
+    wpn_bee: 'assets/wpn_bee.webp',
+    wpn_bee_evo: 'assets/wpn_bee_evo.webp',
+    wpn_slipper: 'assets/wpn_slipper.webp',
+    wpn_slipper_evo: 'assets/wpn_slipper_evo.webp',
+    wpn_skillet: 'assets/wpn_skillet.webp',
+    wpn_wok: 'assets/wpn_wok.webp',
+    wpn_pancake: 'assets/wpn_pancake.webp',
+    wpn_duck: 'assets/wpn_duck.webp',
+    wpn_duck_evo: 'assets/wpn_duck_evo.webp',
+    wpn_banana: 'assets/wpn_banana.webp',
+    wpn_banana_evo: 'assets/wpn_banana_evo.webp',
+    wpn_puffball: 'assets/wpn_puffball.webp',
+    wpn_puffball_evo: 'assets/wpn_puffball_evo.webp',
+    wpn_spore_cloud: 'assets/wpn_spore_cloud.webp',
+    wpn_spore_cloud_evo: 'assets/wpn_spore_cloud_evo.webp',
+    wpn_broom: 'assets/wpn_broom.webp',
+    wpn_broom_evo: 'assets/wpn_broom_evo.webp',
+    wpn_boomerang: 'assets/wpn_boomerang.webp',
+    wpn_boomerang_evo: 'assets/wpn_boomerang_evo.webp',
+    wpn_acorn: 'assets/wpn_acorn.webp',
+    wpn_acorn_evo: 'assets/wpn_acorn_evo.webp',
+    wpn_claw_slash: 'assets/wpn_claw_slash.webp',
+    wpn_claw_slash_evo: 'assets/wpn_claw_slash_evo.webp',
+    wpn_tail_sweep: 'assets/wpn_tail_sweep.webp',
+    wpn_tail_sweep_evo: 'assets/wpn_tail_sweep_evo.webp',
+    wpn_lantern: 'assets/wpn_lantern.webp',
+    wpn_lantern_evo: 'assets/wpn_lantern_evo.webp',
+    prop_fallen_crown: 'assets/prop_fallen_crown.webp',
+    prop_fallen_mallet: 'assets/prop_fallen_mallet.webp',
+    prop_fallen_toque: 'assets/prop_fallen_toque.webp'
   };
 
   /* ==========================================================================
@@ -531,19 +570,19 @@
       startWeaponName: 'Księżycowe Sierpy',
       unlockedByDefault: false,
       cost: 300,
-      statChips: ['❤️ 85 HP', '⚡ +18% SPD', '⚔️ +14% DMG', '🎯 +15% Kryt'],
-      perkShort: '85 HP • +18% SPD • +14% DMG • +15% Kryt • Klon przy Susie',
-      perkDesc: 'Klasyczny glass cannon o zawrotnej prędkości! Ma tylko 85 HP, ale zadaje +14% obrażeń, +15% kryta, biega o 18% szybciej, a każdy Sus (-25% CD) zostawia wybuchowego klona księżycowego!',
+      statChips: ['❤️ 95 HP', '⚡ +18% SPD', '⚔️ +16% DMG', '🎯 +16% Kryt'],
+      perkShort: '95 HP • +18% SPD • +16% DMG • +16% Kryt • Klon przy Susie',
+      perkDesc: 'Klasyczny glass cannon o zawrotnej prędkości! Ma tylko 95 HP, ale zadaje +16% obrażeń, +16% kryta, biega o 18% szybciej, a każdy Sus (-25% CD) zostawia wybuchowego klona księżycowego!',
       lore: 'Biały zając z jednym klapniętym uszkiem i granatową peleryną konstelacji. Przeskakuje nad falami wrogów szybciej niż blask księżyca.',
       bonuses: {
-        maxHpBonus: -15,
+        maxHpBonus: -5,
         speedMult: 1.18,
-        dmgMult: 1.14,
+        dmgMult: 1.16,
         dmgTakenMult: 1.0,
         areaMult: 1.0,
         cdMult: 1.0,
         dashCdMult: 0.75,
-        critBonus: 0.15,
+        critBonus: 0.16,
         luckBonus: 0.0,
         healBonusMult: 1.0,
         stardustMult: 1.0,
@@ -552,9 +591,9 @@
         slowOnHit: false,
         critBurn: false,
         dashStarClone: true,
-        cloneDamage: 98,
-        cloneRadius: 150,
-        cloneDelay: 0.62
+        cloneDamage: 108,
+        cloneRadius: 155,
+        cloneDelay: 0.58
       },
       palette: {
         fur: '#f0f0fa',
@@ -582,15 +621,15 @@
       unlockedByDefault: false,
       cost: 380,
       statChips: ['❤️ 120 HP', '🗼 +1 Wieża', '🐝 +2 Pszczółki', '✨ +20% Pyłu'],
-      perkShort: '120 HP • +1 Wieżyczka • +15% mocy przywołańców • +20% Pyłu',
-      perkDesc: 'Niezmordowany budowniczy leśnej fortecy! Zaczyna ze 120 HP, stawia o 1 dodatkową Wieżyczkę, wzywa +2 pszczółki i przyspiesza przywołańce o +15%. Zbiera +20% Pyłu i ma +1 Przelosowanie!',
+      perkShort: '120 HP • +1 Wieżyczka • +10% mocy przywołańców • +20% Pyłu',
+      perkDesc: 'Niezmordowany budowniczy leśnej fortecy! Zaczyna ze 120 HP, stawia o 1 dodatkową Wieżyczkę, wzywa +2 pszczółki i przyspiesza przywołańce o +10%. Zbiera +20% Pyłu i ma +1 Przelosowanie!',
       lore: 'W hełmie z żołędziowej czapeczki i mosiężnych goglach potrafi w sekundę wznieść obronną tamę z kryształowych wieżyczek.',
       bonuses: {
         maxHpBonus: 20,
         speedMult: 0.98,
-        dmgMult: 1.02,
+        dmgMult: 1.0,
         dmgTakenMult: 1.0,
-        areaMult: 1.06,
+        areaMult: 1.05,
         cdMult: 1.0,
         dashCdMult: 0.98,
         critBonus: 0.04,
@@ -601,7 +640,7 @@
         extraBanishes: 0,
         extraTurrets: 1,
         extraBees: 2,
-        summonPowerMult: 1.15,
+        summonPowerMult: 1.10,
         slowOnHit: false,
         critBurn: false,
         dashStarClone: false
@@ -631,21 +670,21 @@
       startWeaponName: 'Żeliwna Patelnia',
       unlockedByDefault: false,
       cost: 460,
-      statChips: ['❤️ 125 HP', '🛡️ -8% Obr.', '🥞 +18% Leczenia', '🍀 +15% Szczęścia'],
-      perkShort: '125 HP • -8% Obr. • +18% leczenia • +15% Szczęścia • +1 Przelos.',
-      perkDesc: 'Twardy, serdeczny kucharz polany! Ma 125 HP, -8% otrzymywanych obrażeń, +6% kryta i +18% silniejsze leczenie z jagód i placków. Jego +15% Szczęścia sprzyja rzadkim kartom i skrzyniom!',
+      statChips: ['❤️ 120 HP', '🛡️ -7% Obr.', '🥞 +15% Leczenia', '🍀 +15% Szczęścia'],
+      perkShort: '120 HP • -7% Obr. • +15% leczenia • +15% Szczęścia • +1 Przelos.',
+      perkDesc: 'Twardy, serdeczny kucharz polany! Ma 120 HP, -7% otrzymywanych obrażeń, +6% kryta i +15% silniejsze leczenie z jagód i placków. Jego +15% Szczęścia sprzyja rzadkim kartom i skrzyniom!',
       lore: 'W śnieżnobiałej czapce kucharskiej i z ciężką żeliwną patelnią potrafi jednocześnie rozbić zastęp goblinów i usmażyć naleśniki.',
       bonuses: {
-        maxHpBonus: 25,
+        maxHpBonus: 20,
         speedMult: 0.95,
-        dmgMult: 1.02,
-        dmgTakenMult: 0.92,
-        areaMult: 1.05,
+        dmgMult: 1.0,
+        dmgTakenMult: 0.93,
+        areaMult: 1.04,
         cdMult: 1.0,
         dashCdMult: 1.0,
         critBonus: 0.06,
         luckBonus: 0.15,
-        healBonusMult: 1.18,
+        healBonusMult: 1.15,
         stardustMult: 1.05,
         extraRerolls: 1,
         extraBanishes: 0,
@@ -785,7 +824,7 @@
       miniBossId: 'crystal_dragon',
       secondMiniBossId: 'autumn_ent',
       finalBossId: 'aurora_queen',
-      difficultyMult: 2.48,
+      difficultyMult: 2.95,
       stardustMult: 2.25,
       xpMult: 1.18,
       enemyPool: ['spider', 'bat', 'yeti_cub', 'ice_spirit', 'golem', 'crystal_wisp', 'crow', 'beetle_tank'],
@@ -816,7 +855,7 @@
       miniBossId: 'crystal_dragon',
       secondMiniBossId: 'aurora_queen',
       finalBossId: 'astral_phoenix',
-      difficultyMult: 3.45,
+      difficultyMult: 4.05,
       stardustMult: 2.75,
       xpMult: 1.25,
       // Kolejność = tempo odblokowania w trakcie wyprawy: lekkie stwory na start, ciężkie konstrukty pod koniec
@@ -1029,11 +1068,11 @@
         '8 przeskoków potężnej burzy z podwójnym wyładowaniem!'
       ],
       stats: [
-        { chains: 3, bolts: 1, damage: 24, cooldown: 1.95, jumpRange: 175 },
-        { chains: 4, bolts: 1, damage: 30, cooldown: 1.85, jumpRange: 195 },
-        { chains: 5, bolts: 1, damage: 37, cooldown: 1.72, jumpRange: 235 },
-        { chains: 6, bolts: 1, damage: 47, cooldown: 1.52, jumpRange: 255 },
-        { chains: 8, bolts: 2, damage: 58, cooldown: 1.38, jumpRange: 285 }
+        { chains: 3, bolts: 1, damage: 30, cooldown: 1.78, jumpRange: 180 },
+        { chains: 4, bolts: 1, damage: 38, cooldown: 1.68, jumpRange: 205 },
+        { chains: 5, bolts: 1, damage: 47, cooldown: 1.55, jumpRange: 240 },
+        { chains: 6, bolts: 1, damage: 58, cooldown: 1.40, jumpRange: 265 },
+        { chains: 8, bolts: 2, damage: 72, cooldown: 1.26, jumpRange: 295 }
       ]
     },
 
@@ -1110,11 +1149,11 @@
         'Księżycowy nów: 4 potężne, szerokie sierpy w obie strony o +26% szansie na kryt!'
       ],
       stats: [
-        { count: 1, bidirectional: false, damage: 24, cooldown: 1.48, speed: 540, radius: 40, critBonus: 0.12 },
-        { count: 2, bidirectional: true, damage: 30, cooldown: 1.40, speed: 565, radius: 44, critBonus: 0.15 },
-        { count: 2, bidirectional: true, damage: 36, cooldown: 1.32, speed: 590, radius: 48, critBonus: 0.18 },
-        { count: 4, bidirectional: true, damage: 43, cooldown: 1.24, speed: 615, radius: 52, critBonus: 0.22 },
-        { count: 4, bidirectional: true, damage: 52, cooldown: 1.15, speed: 645, radius: 56, critBonus: 0.26 }
+        { count: 1, bidirectional: false, damage: 28, cooldown: 1.36, speed: 560, radius: 44, critBonus: 0.14 },
+        { count: 2, bidirectional: true, damage: 35, cooldown: 1.30, speed: 585, radius: 47, critBonus: 0.17 },
+        { count: 2, bidirectional: true, damage: 42, cooldown: 1.24, speed: 610, radius: 50, critBonus: 0.20 },
+        { count: 4, bidirectional: true, damage: 50, cooldown: 1.18, speed: 630, radius: 54, critBonus: 0.23 },
+        { count: 4, bidirectional: true, damage: 58, cooldown: 1.10, speed: 660, radius: 58, critBonus: 0.26 }
       ]
     },
 
@@ -1353,18 +1392,18 @@
         '4 złote skórki banana zamieniające pogoń hordy w totalną kręgielnię!'
       ],
       stats: [
-        { count: 1, damage: 34, slipDmg: 46, cooldown: 1.75, radius: 24, life: 9.0, slipDur: 0.80, slipSpeed: 420 },
-        { count: 2, damage: 42, slipDmg: 58, cooldown: 1.62, radius: 27, life: 10.5, slipDur: 0.90, slipSpeed: 455 },
-        { count: 2, damage: 50, slipDmg: 72, cooldown: 1.48, radius: 30, life: 11.5, slipDur: 1.00, slipSpeed: 490 },
-        { count: 3, damage: 58, slipDmg: 86, cooldown: 1.36, radius: 32, life: 12.5, slipDur: 1.08, slipSpeed: 525 },
-        { count: 4, damage: 70, slipDmg: 104, cooldown: 1.24, radius: 35, life: 14.0, slipDur: 1.18, slipSpeed: 560 }
+        { count: 1, damage: 40, slipDmg: 56, cooldown: 1.70, radius: 27, life: 9.5, slipDur: 0.85, slipSpeed: 435 },
+        { count: 2, damage: 50, slipDmg: 70, cooldown: 1.56, radius: 30, life: 10.5, slipDur: 0.94, slipSpeed: 470 },
+        { count: 2, damage: 60, slipDmg: 88, cooldown: 1.44, radius: 33, life: 11.5, slipDur: 1.04, slipSpeed: 505 },
+        { count: 3, damage: 70, slipDmg: 104, cooldown: 1.32, radius: 36, life: 12.5, slipDur: 1.12, slipSpeed: 540 },
+        { count: 4, damage: 84, slipDmg: 126, cooldown: 1.20, radius: 39, life: 14.0, slipDur: 1.22, slipSpeed: 575 }
       ]
     },
 
     slipper: {
       id: 'slipper',
       name: 'Kapeć Babci',
-      icon: '👟',
+      icon: '🥿',
       color: '#f27988',
       glowColor: 'rgba(242, 121, 136, 0.56)',
       maxLevel: 5,
@@ -1434,11 +1473,11 @@
         '3 wściekłe miotły robiące błyskawiczny porządek na całej polanie!'
       ],
       stats: [
-        { count: 1, damage: 32, orbitRadius: 96, orbitSpeed: 2.95, hitRadius: 34, pullRadius: 135, hitCd: 0.32 },
-        { count: 1, damage: 42, orbitRadius: 108, orbitSpeed: 3.30, hitRadius: 38, pullRadius: 165, hitCd: 0.29 },
-        { count: 2, damage: 52, orbitRadius: 118, orbitSpeed: 3.65, hitRadius: 40, pullRadius: 195, hitCd: 0.27 },
-        { count: 2, damage: 64, orbitRadius: 128, orbitSpeed: 4.05, hitRadius: 44, pullRadius: 230, hitCd: 0.24 },
-        { count: 3, damage: 78, orbitRadius: 138, orbitSpeed: 4.45, hitRadius: 48, pullRadius: 270, hitCd: 0.22 }
+        { count: 1, damage: 39, orbitRadius: 98, orbitSpeed: 3.05, hitRadius: 36, pullRadius: 145, hitCd: 0.30 },
+        { count: 1, damage: 51, orbitRadius: 110, orbitSpeed: 3.40, hitRadius: 40, pullRadius: 175, hitCd: 0.27 },
+        { count: 2, damage: 64, orbitRadius: 120, orbitSpeed: 3.75, hitRadius: 42, pullRadius: 205, hitCd: 0.25 },
+        { count: 2, damage: 78, orbitRadius: 130, orbitSpeed: 4.15, hitRadius: 46, pullRadius: 240, hitCd: 0.23 },
+        { count: 3, damage: 95, orbitRadius: 140, orbitSpeed: 4.55, hitRadius: 50, pullRadius: 280, hitCd: 0.21 }
       ]
     },
 
@@ -2000,7 +2039,7 @@
     golden_slippers: {
       id: 'golden_slippers',
       name: 'Złote Klapki Dyscypliny',
-      icon: '🩴',
+      icon: '🥿',
       color: '#ffbe66',
       glowColor: 'rgba(255, 190, 102, 0.80)',
       weaponId: 'slipper',
@@ -2167,7 +2206,7 @@
     {
       id: 'fungal_discipline',
       name: 'Grzybowa Dyscyplina',
-      icon: '👟🍄',
+      icon: '🥿🍄',
       weapons: ['slipper', 'puffball'],
       color: '#c8f560',
       shortDesc: 'Kapeć Babci trafiający wroga w chmurze zarodników detonuje całą chmurę za 2.2× obrażeń AoE!',
@@ -2300,8 +2339,8 @@
       asset: 'enemy_acorn',
       imgSrc: ASSET_PATHS.enemy_acorn,
       hp: 68,
-      speed: 100,
-      dmg: 18,
+      speed: 94,
+      dmg: 16,
       xp: 4,
       score: 50,
       size: 19,
@@ -2335,9 +2374,9 @@
       name: 'Kryształowy Golem',
       asset: 'enemy_golem',
       imgSrc: ASSET_PATHS.enemy_golem,
-      hp: 175,
-      speed: 58,
-      dmg: 26,
+      hp: 170,
+      speed: 52,
+      dmg: 22,
       xp: 7,
       score: 90,
       size: 26,

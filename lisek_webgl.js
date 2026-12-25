@@ -19,6 +19,10 @@
     return v < lo ? lo : v > hi ? hi : v;
   }
 
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
   function mod(n, m) {
     return ((n % m) + m) % m;
   }
@@ -1313,6 +1317,14 @@ void main() {
         map.set(img, tex);
       }
       return tex;
+    }
+
+    _resolveWpnTex(A, key, fallbackStamp) {
+      const im = A && A[key];
+      if (isImageReady(im)) {
+        return this._getImgTex(im, false);
+      }
+      return fallbackStamp || null;
     }
 
     _bakeStamp(w, h, drawFn) {
@@ -2727,6 +2739,54 @@ void main() {
       );
     }
 
+    // Soft feathered tapered arc swoosh (zero-allocation, smooth per-vertex alpha fade along sweep!)
+    _drawArcSwoosh(cx, cy, radius, halfWidth, aStart, aEnd, r, g, b, alpha, additive) {
+      const span = aEnd - aStart;
+      const absSpan = Math.abs(span);
+      if (absSpan < 0.04 || alpha <= 0.004 || radius <= 2 || halfWidth <= 0.5) return;
+      this._setBlend(additive ? 'additive' : 'normal');
+      const segs = clamp(Math.ceil(absSpan * 7), 4, 24);
+      let prevCos = Math.cos(aStart);
+      let prevSin = Math.sin(aStart);
+      let prevHw = halfWidth * 0.14;
+      let prevA = 0;
+      const d = this.vertData;
+      for (let s = 1; s <= segs; s++) {
+        const t = s / segs;
+        const ang = aStart + span * t;
+        const c = Math.cos(ang);
+        const sn = Math.sin(ang);
+        const widthProfile = Math.sin(Math.pow(t, 0.65) * Math.PI * 0.88);
+        const hw = halfWidth * (0.14 + 0.86 * widthProfile);
+        const curA = alpha * Math.pow(t, 1.35) * (s === segs ? 0.82 : 1.0);
+        if (prevA > 0.002 || curA > 0.002) {
+          if (this.quadCount >= MAX_QUADS) this._flush();
+          const rOut0 = radius + prevHw;
+          const rIn0 = Math.max(2, radius - prevHw);
+          const rOut1 = radius + hw;
+          const rIn1 = Math.max(2, radius - hw);
+          let o = this.quadCount * 44;
+          // v0 (prev outer)
+          d[o++] = cx + prevCos * rOut0; d[o++] = cy + prevSin * rOut0; d[o++] = 0; d[o++] = -1;
+          d[o++] = r; d[o++] = g; d[o++] = b; d[o++] = prevA; d[o++] = 0; d[o++] = 0; d[o++] = 8;
+          // v1 (cur outer)
+          d[o++] = cx + c * rOut1; d[o++] = cy + sn * rOut1; d[o++] = 1; d[o++] = -1;
+          d[o++] = r; d[o++] = g; d[o++] = b; d[o++] = curA; d[o++] = 0; d[o++] = 0; d[o++] = 8;
+          // v2 (prev inner)
+          d[o++] = cx + prevCos * rIn0; d[o++] = cy + prevSin * rIn0; d[o++] = 0; d[o++] = 1;
+          d[o++] = r; d[o++] = g; d[o++] = b; d[o++] = prevA; d[o++] = 0; d[o++] = 0; d[o++] = 8;
+          // v3 (cur inner)
+          d[o++] = cx + c * rIn1; d[o++] = cy + sn * rIn1; d[o++] = 1; d[o++] = 1;
+          d[o++] = r; d[o++] = g; d[o++] = b; d[o++] = curA; d[o++] = 0; d[o++] = 0; d[o++] = 8;
+          this.quadCount++;
+        }
+        prevCos = c;
+        prevSin = sn;
+        prevHw = hw;
+        prevA = curA;
+      }
+    }
+
     _drawJaggedBolt(x1, y1, x2, y2, width, r, g, b, a, seed, forked) {
       const dx = x2 - x1;
       const dy = y2 - y1;
@@ -3207,11 +3267,15 @@ void main() {
         for (let i = 0; i < r.sporeClouds.length; i++) {
           const cl = r.sporeClouds[i];
           const a = clamp(cl.life / Math.min(0.85, cl.maxLife || 1), 0, 1) * spellAlpha;
-          const pulse = 0.94 + 0.06 * Math.sin(time * 4.5 + i);
-          const st = cl.evolved ? this.stamps.spore_cloud_evo : this.stamps.spore_cloud;
+          const pulse = 0.94 + 0.06 * Math.sin(time * 3.8 + i);
+          const st = this._resolveWpnTex(A, cl.evolved ? 'wpn_spore_cloud_evo' : 'wpn_spore_cloud', cl.evolved ? this.stamps.spore_cloud_evo : this.stamps.spore_cloud);
           if (st) {
-            const sz = (cl.radius || 68) * 2.25 * pulse;
-            this._drawTexRect(st, cl.x, cl.y, sz, sz, 0.5, cl.rot || 0, false, 1, 1, 1, a * 0.92, 0, 0, 0, 1, 1);
+            const sz = (cl.radius || 68) * 2.28 * pulse;
+            const rot = (cl.rot || 0) + time * (cl.evolved ? 0.34 : 0.22) * ((i & 1) ? -1 : 1);
+            this._drawTexRect(st, cl.x, cl.y, sz, sz, 0.5, rot, false, 1, 1, 1, a * (cl.evolved ? 0.80 : 0.76), 0, 0, 0, 1, 1, 0);
+            if (cl.evolved) {
+              lights.push({ x: cl.x, y: cl.y, r: (cl.radius || 68) * 1.15, color: '#c8ff66', intensity: 0.34 * a });
+            }
           }
         }
       }
@@ -3220,21 +3284,27 @@ void main() {
         for (let i = 0; i < r.bananaPeels.length; i++) {
           const bp = r.bananaPeels[i];
           const a = clamp(bp.life / 0.6, 0, 1);
-          const st = bp.evolved ? this.stamps.banana_peel_evo : this.stamps.banana_peel;
+          const st = this._resolveWpnTex(A, bp.evolved ? 'wpn_banana_evo' : 'wpn_banana', bp.evolved ? this.stamps.banana_peel_evo : this.stamps.banana_peel);
           if (st) {
-            const sz = Math.max(46, (bp.radius || 24) * 2.35);
-            this._drawTexRect(st, bp.x, bp.y, sz, sz, 0.5, bp.rot || 0, false, 1, 1, 1, a, 0, 0, 0, 1, 1);
+            const sz = Math.max(48, (bp.radius || 24) * 2.40);
+            this._drawShadow(bp.x, bp.y + sz * 0.22, sz * 0.34, sz * 0.14, 0.28 * a);
+            this._drawTexRect(st, bp.x, bp.y, sz, sz, 0.5, bp.rot || 0, false, 1, 1, 1, a, 0, 0, 0, 1, 1, litMode);
+            if (bp.evolved) {
+              lights.push({ x: bp.x, y: bp.y, r: 58, color: '#ffe066', intensity: 0.34 * a });
+            }
           }
         }
       }
       if (r.pancakes && r.pancakes.length > 0) {
-        this._setBlend('normal');
-        for (let i = 0; i < r.pancakes.length; i++) {
-          const pk = r.pancakes[i];
-          const a = clamp(pk.life / 0.8, 0, 1);
-          const bob = Math.sin(time * 4.8 + (pk.seed || 0)) * 3.0;
-          if (this.stamps.pancake) {
-            this._drawTexRect(this.stamps.pancake, pk.x, pk.y + bob, 46, 46, 0.5, 0, false, 1, 1, 1, a, 0, 0, 0, 1, 1);
+        const pkTex = this._resolveWpnTex(A, 'wpn_pancake', this.stamps.pancake);
+        if (pkTex) {
+          this._setBlend('normal');
+          for (let i = 0; i < r.pancakes.length; i++) {
+            const pk = r.pancakes[i];
+            const a = clamp(pk.life / 0.8, 0, 1);
+            const bob = Math.sin(time * 4.8 + (pk.seed || 0)) * 3.0;
+            this._drawShadow(pk.x, pk.y + 13, 18, 8, 0.30 * a);
+            this._drawTexRect(pkTex, pk.x, pk.y + bob, 50, 50, 0.5, 0, false, 1, 1, 1, a, 0, 0, 0, 1, 1, litMode);
             lights.push({ x: pk.x, y: pk.y, r: 62, color: '#ffe07a', intensity: 0.48 * a });
           }
         }
@@ -3519,18 +3589,25 @@ void main() {
           } else {
             this._drawCircleSDF(tur.x, tur.y + 3, auraR, auraR * 0.45, evo ? 0.52 : 0.44, 0.96, evo ? 0.78 : 0.58, 0.28 * spellAlpha, 0.88, true);
           }
-          const bSt = evo ? this.stamps.turret_base_evo : this.stamps.turret_base;
-          const hSt = evo ? this.stamps.turret_head_evo : this.stamps.turret_head;
+          const bKey = evo ? 'wpn_turret_base_evo' : 'wpn_turret_base';
+          const hKey = evo ? 'wpn_turret_head_evo' : 'wpn_turret_head';
+          const hasBaseImg = !!(A && isImageReady(A[bKey]));
+          const bSt = this._resolveWpnTex(A, bKey, evo ? this.stamps.turret_base_evo : this.stamps.turret_base);
+          const hSt = this._resolveWpnTex(A, hKey, evo ? this.stamps.turret_head_evo : this.stamps.turret_head);
           this._setBlend('normal');
+          this._drawShadow(tur.x, tur.y + 3, evo ? 26 : 24, evo ? 11 : 10, 0.34);
+          if (qL >= 1) {
+            this._drawCastShadow(tur.x, tur.y + 3, evo ? 24 : 22, evo ? 10 : 9, 0.28, 0.85);
+          }
           if (bSt) {
-            const bSz = evo ? 64 : 60;
-            this._drawTexRect(bSt, tur.x, tur.y, bSz, bSz, 0.72, 0, false, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+            const bSz = evo ? 70 : 64;
+            this._drawTexRect(bSt, tur.x, tur.y, bSz, bSz, hasBaseImg ? 0.78 : 0.72, 0, false, 1, 1, 1, 1, 0, 0, 0, 1, 1, litMode);
           }
           const hx = tur.x - Math.cos(aim) * recoil * 5.5;
-          const hy = tur.y - 23 + bob - Math.sin(aim) * recoil * 5.5;
+          const hy = tur.y - (hasBaseImg ? (evo ? 32 : 28) : 23) + bob - Math.sin(aim) * recoil * 5.5;
           if (hSt) {
-            const hSz = evo ? 52 : 48;
-            this._drawTexRect(hSt, hx, hy, hSz, hSz, 0.5, aim, false, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+            const hSz = evo ? 56 : 50;
+            this._drawTexRect(hSt, hx, hy, hSz, hSz, 0.5, aim, false, 1, 1, 1, 1, 0, 0, 0, 1, 1, litMode);
           }
           // Compact lifespan bar beneath turret
           const bw = 28;
@@ -3539,7 +3616,7 @@ void main() {
             const fc = tur.boosted ? [1.0, 0.90, 0.38] : (evo ? [0.44, 0.96, 0.78] : [0.48, 0.92, 0.54]);
             this._drawLineQuad(tur.x - bw * 0.5 + 1, tur.y + 11, tur.x - bw * 0.5 + 1 + (bw - 2) * lifeFrac, tur.y + 11, 2.2, fc[0], fc[1], fc[2], 0.95, false);
           }
-          this._queueGlow(hx + Math.cos(aim) * 10, hy + Math.sin(aim) * 10, evo ? 26 : 20, evo ? '#ffe478' : '#7ef5a8', (tur.boosted ? 0.62 : 0.40) * spellAlpha);
+          this._queueGlow(hx + Math.cos(aim) * 12, hy + Math.sin(aim) * 12, evo ? 26 : 20, evo ? '#ffe478' : '#7ef5a8', (tur.boosted ? 0.62 : 0.40) * spellAlpha);
         } else if (item.kind === 'ult_clone') {
           const img = A[r.foxAsset || r.fox.asset];
           if (isImageReady(img)) {
@@ -3585,21 +3662,31 @@ void main() {
         }
       }
 
-      if (r.hiveCompanion && this.stamps.hive_queen) {
-        const hc = r.hiveCompanion;
-        const hbob = Math.sin(time * 3.8) * 4.5;
-        this._drawGlow(hc.x, hc.y + hbob, 30, '#ffd858', 0.26 * spellAlpha);
-        this._setBlend('normal');
-        this._drawTexRect(this.stamps.hive_queen, hc.x, hc.y + hbob, 58, 58, 0.52, Math.sin(time * 2.6) * 0.08, false, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+      if (r.hiveCompanion) {
+        const hiveTex = this._resolveWpnTex(A, 'wpn_hive_queen', this.stamps.hive_queen);
+        if (hiveTex) {
+          const hc = r.hiveCompanion;
+          const hbob = Math.sin(time * 3.8) * 4.5;
+          this._setBlend('normal');
+          this._drawShadow(hc.x, hc.y + 24, 18, 8, 0.24 * spellAlpha);
+          this._drawGlow(hc.x, hc.y + hbob, 34, '#ffd858', 0.30 * spellAlpha);
+          this._setBlend('normal');
+          this._drawTexRect(hiveTex, hc.x, hc.y + hbob, 64, 64, 0.52, Math.sin(time * 2.6) * 0.08, false, 1, 1, 1, 1, 0, 0, 0, 1, 1, litMode);
+        }
       }
 
       for (let i = 0; i < r.bees.length; i++) {
         const bee = r.bees[i];
-        const bSz = (bee.evolved ? 40 : 36) + Math.sin(time * 48 + i * 1.9) * 3.2;
+        const beeTex = this._resolveWpnTex(A, bee.evolved ? 'wpn_bee_evo' : 'wpn_bee', this.stamps.bee);
+        if (!beeTex) continue;
+        const bSz = (bee.evolved ? 42 : 36) + Math.sin(time * 48 + i * 1.9) * 2.8;
+        const bAng = bee.angle || 0;
+        const flipX = Math.cos(bAng) < 0;
+        const tilt = Math.sin(bAng) * 0.28 * (flipX ? -1 : 1);
         this._drawRibbon(bee.trail, bee.x, bee.y, bee.evolved ? 8.5 : 7, bee.evolved ? '#ffbe30' : '#ffd858', '#fff8d4', 0.62 * spellAlpha);
-        this._drawGlow(bee.x, bee.y, bee.evolved ? 20 : 17, bee.evolved ? '#ffc438' : '#ffd858', 0.28 * spellAlpha);
+        this._drawGlow(bee.x, bee.y, bee.evolved ? 22 : 17, bee.evolved ? '#ffc438' : '#ffd858', 0.28 * spellAlpha);
         this._setBlend('normal');
-        this._drawTexRect(this.stamps.bee, bee.x, bee.y, bSz, bSz, 0.5, bee.angle, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1);
+        this._drawTexRect(beeTex, bee.x, bee.y, bSz, bSz, 0.5, tilt, flipX, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1, litMode);
       }
 
       if ((r.harpEmblemTimer || 0) > 0 && this.stamps.harp_emblem) {
@@ -3622,14 +3709,19 @@ void main() {
       }
 
       if (r.brooms && r.brooms.length > 0) {
-        this._setBlend('normal');
         for (let i = 0; i < r.brooms.length; i++) {
           const br = r.brooms[i];
-          const st = br.evolved ? this.stamps.broom_evo : this.stamps.broom;
+          const st = this._resolveWpnTex(A, br.evolved ? 'wpn_broom_evo' : 'wpn_broom', br.evolved ? this.stamps.broom_evo : this.stamps.broom);
           if (!st) continue;
-          const sz = br.evolved ? 84 : 70;
+          const sz = br.evolved ? 86 : 74;
           const tilt = (br.angle || 0) + Math.sin(time * 14 + i * 1.7) * 0.16;
-          this._drawTexRect(st, br.x, br.y, sz, sz, 0.5, tilt, false, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+          this._setBlend('normal');
+          this._drawShadow(br.x, br.y + (br.evolved ? 22 : 18), br.evolved ? 22 : 18, br.evolved ? 9.5 : 8, 0.28);
+          if (br.evolved) {
+            this._drawGlow(br.x, br.y, 32, '#ffd866', 0.28 * spellAlpha);
+            this._setBlend('normal');
+          }
+          this._drawTexRect(st, br.x, br.y, sz, sz, 0.5, tilt, false, 1, 1, 1, 1, 0, 0, 0, 1, 1, litMode);
         }
       }
 
@@ -3638,22 +3730,25 @@ void main() {
         if (pr.kind === 'boomerang') {
           const evo = pr.level >= 6;
           this._drawRibbon(pr.trail, pr.x, pr.y, evo ? 15 : 10, evo ? '#ff9d3b' : '#7ae8ff', '#ffffff', 0.75 * spellAlpha);
-          this._drawGlow(pr.x, pr.y, evo ? 32 : 22, evo ? '#ff9d3b' : '#7ae8ff', 0.42 * spellAlpha);
+          this._drawGlow(pr.x, pr.y, evo ? 34 : 22, evo ? '#ff9d3b' : '#7ae8ff', 0.40 * spellAlpha);
           this._setBlend('normal');
-          const bt = evo ? this.stamps.boomerang_evo : this.stamps.boomerang;
-          this._drawTexRect(bt, pr.x, pr.y, evo ? 56 : 48, evo ? 56 : 48, 0.5, pr.spin, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1);
+          const bt = this._resolveWpnTex(A, evo ? 'wpn_boomerang_evo' : 'wpn_boomerang', evo ? this.stamps.boomerang_evo : this.stamps.boomerang);
+          const bSz = evo ? 62 : 52;
+          this._drawTexRect(bt, pr.x, pr.y, bSz, bSz, 0.5, pr.spin, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1, litMode);
         } else if (pr.kind === 'acorn') {
           if (pr.evolved) {
-            // Gniew Pradawnego Dębu: szmaragdowo-złoty żołędź z liśćmi dębu i magicznym szlakiem!
+            // Gniew Pradawnego Dębu: szmaragdowo-złoty żołądź z liśćmi dębu i magicznym szlakiem (oba sprite'y celują w +X)!
             this._drawRibbon(pr.trail, pr.x, pr.y, 10, '#78ee5e', '#f0ffc6', 0.74 * spellAlpha);
-            this._drawGlow(pr.x, pr.y, 28, '#80f566', 0.56 * spellAlpha);
+            this._drawGlow(pr.x, pr.y, 28, '#80f566', 0.52 * spellAlpha);
             this._setBlend('normal');
-            this._drawTexRect(this.stamps.acorn_evo, pr.x, pr.y, 44, 44, 0.5, pr.angle, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1);
+            const aTex = this._resolveWpnTex(A, 'wpn_acorn_evo', this.stamps.acorn_evo);
+            this._drawTexRect(aTex, pr.x, pr.y, 46, 46, 0.5, pr.angle || 0, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1, litMode);
             lights.push({ x: pr.x, y: pr.y, r: 80, color: '#80f566', intensity: 0.70 });
           } else {
             this._drawRibbon(pr.trail, pr.x, pr.y, 6, '#d9984a', '#ffe8b4', 0.58 * spellAlpha);
             this._setBlend('normal');
-            this._drawTexRect(this.stamps.acorn, pr.x, pr.y, 32, 32, 0.5, pr.angle, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1);
+            const aTex = this._resolveWpnTex(A, 'wpn_acorn', this.stamps.acorn);
+            this._drawTexRect(aTex, pr.x, pr.y, 36, 36, 0.5, pr.angle || 0, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1, litMode);
           }
         } else if (pr.kind === 'lantern') {
           // Rzut paraboliczny Lampionu: miękki cień na ziemi podkreśla wysokość lotu w 3D!
@@ -3664,11 +3759,11 @@ void main() {
           const arcScale = 1 - Math.sin(lp * Math.PI) * 0.35;
           this._setBlend('normal');
           this._drawShadow(pr.x, groundY + 4, 18 * arcScale, 10 * arcScale, 0.36 * spellAlpha);
-          this._drawGlow(pr.x, pr.y, pr.evolved ? 34 : 26, pr.evolved ? '#ff6a42' : '#ff9a44', 0.58 * spellAlpha);
+          this._drawGlow(pr.x, pr.y, pr.evolved ? 36 : 26, pr.evolved ? '#ff6a42' : '#ff9a44', 0.54 * spellAlpha);
           this._setBlend('normal');
-          const lt = pr.evolved ? this.stamps.lantern_evo : this.stamps.lantern;
-          const lSz = pr.evolved ? 50 : 44;
-          this._drawTexRect(lt, pr.x, pr.y, lSz, lSz, 0.5, pr.angle * 0.25 + Math.sin(time * 12 + i) * 0.14, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1);
+          const lt = this._resolveWpnTex(A, pr.evolved ? 'wpn_lantern_evo' : 'wpn_lantern', pr.evolved ? this.stamps.lantern_evo : this.stamps.lantern);
+          const lSz = pr.evolved ? 56 : 46;
+          this._drawTexRect(lt, pr.x, pr.y, lSz, lSz, 0.5, pr.angle * 0.25 + Math.sin(time * 12 + i) * 0.14, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1, litMode);
           this._setBlend('additive');
           this._drawTexRect(this.stamps.sparkle, pr.x, pr.y - 4, 16, 16, 0.5, time * 7 + i, false, 1.0, 0.90, 0.55, 0.72 * spellAlpha, 0, 0, 0, 1, 1);
           lights.push({ x: pr.x, y: pr.y, r: 95, color: '#ff9642', intensity: 0.85 });
@@ -3719,12 +3814,12 @@ void main() {
           this._drawTexRect(this.stamps.sparkle, pr.x + 8, pr.y - 8, 12, 12, 0.5, time * 6 + i, false, nr, ng, nb, 0.72 * lifeA, 0, 0, 0, 1, 1);
         } else if (pr.kind === 'turretBolt') {
           const evo = Boolean(pr.evolved);
-          const st = evo ? this.stamps.turret_bolt_evo : this.stamps.turret_bolt;
-          const sz = Math.max(30, (pr.radius || 10) * (evo ? 2.9 : 2.75));
-          this._drawGlow(pr.x, pr.y, sz * 0.65, evo ? '#ffe678' : '#7ef5a8', 0.52 * spellAlpha);
+          const st = this._resolveWpnTex(A, evo ? 'wpn_turret_bolt_evo' : 'wpn_turret_bolt', evo ? this.stamps.turret_bolt_evo : this.stamps.turret_bolt);
+          const sz = Math.max(34, (pr.radius || 10) * (evo ? 3.2 : 3.0));
+          this._drawGlow(pr.x, pr.y, sz * 0.65, evo ? '#ffe678' : '#7ef5a8', 0.48 * spellAlpha);
           this._setBlend('normal');
           if (st) {
-            this._drawTexRect(st, pr.x, pr.y, sz, sz, 0.5, pr.angle || 0, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1);
+            this._drawTexRect(st, pr.x, pr.y, sz, sz, 0.5, pr.angle || 0, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1, litMode);
           }
         } else if (pr.kind === 'comet') {
           const col = pr.evolved ? '#ff5c30' : '#ff9848';
@@ -3765,32 +3860,34 @@ void main() {
           this._setBlend('normal');
           this._drawTexRect(this.stamps.leaf, pr.x, pr.y, 34, 26, 0.5, time * 9.5 + i * 1.4, false, sc[0], sc[1], sc[2], 0.98 * spellAlpha, 0, 0, 0, 1, 1);
         } else if (pr.kind === 'duck') {
-          const st = pr.evolved ? this.stamps.duck_evo : this.stamps.duck;
-          const sz = Math.max(44, (pr.radius || 17) * (pr.evolved ? 3.0 : 2.75));
+          const st = this._resolveWpnTex(A, pr.evolved ? 'wpn_duck_evo' : 'wpn_duck', pr.evolved ? this.stamps.duck_evo : this.stamps.duck);
+          const sz = Math.max(46, (pr.radius || 17) * (pr.evolved ? 3.1 : 2.85));
           const flipX = (pr.vx || 1) < 0;
           const wob = Math.sin(pr.wobble || time * 13) * 0.16;
+          this._setBlend('normal');
+          this._drawShadow(pr.x, pr.y + sz * 0.34, sz * 0.32, sz * 0.14, 0.28);
           if (pr.panBoosted) {
-            this._drawGlow(pr.x, pr.y, sz * 0.72, '#ff8e2b', 0.65);
+            this._drawGlow(pr.x, pr.y, sz * 0.74, '#ff8e2b', 0.65);
           }
           this._setBlend('normal');
-          if (st) this._drawTexRect(st, pr.x, pr.y, sz, sz, 0.5, wob, flipX, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+          if (st) this._drawTexRect(st, pr.x, pr.y, sz, sz, 0.5, wob, flipX, 1, 1, 1, 1, 0, 0, 0, 1, 1, litMode);
         } else if (pr.kind === 'slipper') {
-          const st = pr.evolved ? this.stamps.slipper_evo : this.stamps.slipper;
-          const sz = Math.max(44, (pr.radius || 18) * 2.65);
-          if (pr.evolved) {
-            this._drawGlow(pr.x, pr.y, sz * 0.65, '#ffe266', 0.48);
-          }
+          const st = this._resolveWpnTex(A, pr.evolved ? 'wpn_slipper_evo' : 'wpn_slipper', pr.evolved ? this.stamps.slipper_evo : this.stamps.slipper);
+          const sz = Math.max(46, (pr.radius || 18) * 2.75);
           this._setBlend('normal');
-          if (st) this._drawTexRect(st, pr.x, pr.y, sz, sz, 0.5, pr.spin || 0, false, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+          this._drawShadow(pr.x, pr.y + sz * 0.30, sz * 0.28, sz * 0.12, 0.25);
+          this._drawGlow(pr.x, pr.y, sz * (pr.evolved ? 0.65 : 0.48), pr.evolved ? '#ffe266' : '#ffd8a8', (pr.evolved ? 0.44 : 0.20) * spellAlpha);
+          this._setBlend('normal');
+          if (st) this._drawTexRect(st, pr.x, pr.y, sz, sz, 0.5, pr.spin || 0, false, 1, 1, 1, 1, 0, 0, 0, 1, 1, litMode);
         } else if (pr.kind === 'puffball') {
-          const st = pr.evolved ? this.stamps.puffball_evo : this.stamps.puffball;
+          const st = this._resolveWpnTex(A, pr.evolved ? 'wpn_puffball_evo' : 'wpn_puffball', pr.evolved ? this.stamps.puffball_evo : this.stamps.puffball);
           const hopFrac = clamp(1 - (pr.hopTimer || 0) / Math.max(0.05, pr.hopDur || 0.42), 0, 1);
           const hopY = Math.sin(hopFrac * Math.PI) * 28;
-          const sz = Math.max(42, (pr.radius || 15) * 2.85);
+          const sz = Math.max(44, (pr.radius || 15) * 2.90);
           const shSc = clamp(1 - hopY / 58, 0.45, 1);
           this._setBlend('normal');
-          this._drawShadow(pr.x, pr.y + 8, sz * 0.34 * shSc, sz * 0.15 * shSc, 0.34);
-          if (st) this._drawTexRect(st, pr.x, pr.y - hopY, sz, sz, 0.5, Math.sin(hopFrac * TAU) * 0.14, false, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+          this._drawShadow(pr.x, pr.y + 10, sz * 0.34 * shSc, sz * 0.15 * shSc, 0.34);
+          if (st) this._drawTexRect(st, pr.x, pr.y - hopY, sz, sz, 0.5, Math.sin(hopFrac * TAU) * 0.14, false, 1, 1, 1, 1, 0, 0, 0, 1, 1, litMode);
         } else if (pr.kind === 'deflected') {
           const sz = Math.max(36, (pr.radius || 13) * 2.85);
           this._drawGlow(pr.x, pr.y, sz * 0.75, '#ffe866', 0.65);
@@ -3896,9 +3993,8 @@ void main() {
         }
       }
 
-      // Physical 6-frame animated Fox Melee Slashes (Lisie Pazurki / Furia Pazurów / Zamach Ogonem / Taniec Dziewięciu Ogonów)
+      // Painterly Studio Ghibli Fox Melee Weapons (Lisie Pazurki / Furia Pazurów / Zamach Ogonem / Taniec 9 Ogonów / Patelnia / Złoty Wok)
       if (r.meleeSlashes && r.meleeSlashes.length > 0) {
-        this._setBlend('normal');
         for (let i = 0; i < r.meleeSlashes.length; i++) {
           const ms = r.meleeSlashes[i];
           if (ms.t < 0 || !ms.dur) continue;
@@ -3909,31 +4005,145 @@ void main() {
           const u1 = (frame + 1) / 6;
           const v0 = ms.flip ? 1 : 0;
           const v1 = ms.flip ? 0 : 1;
+
           if (ms.kind === 'claw') {
             const aw = ms.arcWidth || 0.68;
-            const tex = ms.evolved
-              ? this.stamps.claw_evo_strip
-              : (aw <= 1.15 ? this.stamps.claw_strip_s : (aw <= 1.95 ? this.stamps.claw_strip_m : this.stamps.claw_strip_l));
-            const range = ms.range || 86;
-            const sz = range * 1.24;
+            const range = ms.range || 102;
             const ang = ms.angle || 0;
-            const ox = ms.x + Math.cos(ang) * (range * 0.42);
-            const oy = ms.y + Math.sin(ang) * (range * 0.42);
-            this._drawTexRect(tex, ox, oy, sz, sz, 0.5, ang, false, 1, 1, 1, 1.0, 0, u0, v0, u1, v1);
+            const cKey = ms.evolved ? 'wpn_claw_slash_evo' : 'wpn_claw_slash';
+            if (A && isImageReady(A[cKey])) {
+              const tex = this._resolveWpnTex(A, cKey, null);
+              const easeOut = 1 - Math.pow(1 - p, 2.5);
+              const fade = (p < 0.14 ? (p / 0.14) : Math.pow(1 - (p - 0.14) / 0.86, 1.35)) * spellAlpha;
+              const fwd = range * (0.36 + 0.22 * easeOut);
+              const w = range * (0.94 + 0.34 * easeOut);
+              const h = range * clamp(0.68 + aw * 0.34, 0.88, 1.48);
+              const gx = ms.x + Math.cos(ang) * fwd;
+              const gy = ms.y + Math.sin(ang) * fwd;
+              if (ms.evolved) {
+                this._drawGlow(gx, gy, range * 0.58, '#ff5268', fade * 0.42);
+                lights.push({ x: gx, y: gy, r: range * 0.85, color: '#ff6e52', intensity: 0.58 * fade });
+              } else {
+                this._drawGlow(gx, gy, range * 0.42, '#ffe4a8', fade * 0.22);
+              }
+              this._setBlend('normal');
+              // Wide higher-level arcs (1.4..2.45 rad) fan out with 2 soft side slash layers flanking the main strike
+              if (aw > 1.30) {
+                const spread = aw * 0.24;
+                const fanA = fade * clamp((aw - 1.25) / 0.85, 0.32, 0.76);
+                for (let side = -1; side <= 1; side += 2) {
+                  const sAng = ang + side * spread;
+                  const sx = ms.x + Math.cos(sAng) * (fwd * 0.96);
+                  const sy = ms.y + Math.sin(sAng) * (fwd * 0.96);
+                  const sv0 = side > 0 ? v1 : v0;
+                  const sv1 = side > 0 ? v0 : v1;
+                  this._drawTexRect(tex, sx, sy, w * 0.90, h * 0.86, 0.5, sAng, true, 1, 1, 1, fanA, 0, 0, sv0, 1, sv1, 0);
+                }
+              }
+              this._drawTexRect(tex, gx, gy, w, h, 0.5, ang, true, 1, 1, 1, fade, 0, 0, v0, 1, v1, 0);
+            } else {
+              const tex = ms.evolved
+                ? this.stamps.claw_evo_strip
+                : (aw <= 1.15 ? this.stamps.claw_strip_s : (aw <= 1.95 ? this.stamps.claw_strip_m : this.stamps.claw_strip_l));
+              const sz = range * 1.24;
+              const ox = ms.x + Math.cos(ang) * (range * 0.42);
+              const oy = ms.y + Math.sin(ang) * (range * 0.42);
+              this._setBlend('normal');
+              this._drawTexRect(tex, ox, oy, sz, sz, 0.5, ang, false, 1, 1, 1, 1.0, 0, u0, v0, u1, v1);
+            }
           } else if (ms.kind === 'tail') {
-            const ar = ms.arcRad || 1.05;
-            const tex = ms.evolved
-              ? this.stamps.tail_evo_strip
-              : (ar <= 1.90 ? this.stamps.tail_strip_s : (ar <= 4.30 ? this.stamps.tail_strip_m : this.stamps.tail_strip_l));
-            const rad = ms.radius || 88;
-            const sz = rad * 2.18;
-            this._drawTexRect(tex, ms.x, ms.y, sz, sz, 0.5, ms.angle || 0, false, 1, 1, 1, 1.0, 0, u0, v0, u1, v1);
-          } else if (ms.kind === 'skillet') {
-            const tex = ms.evolved ? this.stamps.wok_strip : this.stamps.skillet_strip;
-            if (tex) {
-              const range = ms.range || 102;
-              const sz = range * 2.15;
+            const ar = clamp(ms.arcRad || ms.arcWidth || 1.05, 0.6, TAU);
+            const rad = ms.radius || ms.range || 98;
+            const tKey = ms.evolved ? 'wpn_tail_sweep_evo' : 'wpn_tail_sweep';
+            if (A && isImageReady(A[tKey])) {
+              const tex = this._resolveWpnTex(A, tKey, null);
+              if (ms.evolved) {
+                // Taniec Dziewięciu Ogonów: dynamicznie wirujący wir 9 puszystych ogonów z ciepłą złotą poświatą!
+                const fade = (p < 0.15 ? (p / 0.15) : (p > 0.70 ? (1 - p) / 0.30 : 1.0)) * spellAlpha;
+                const pop = 0.80 + 0.24 * Math.sin(Math.min(1, p * 1.35) * Math.PI * 0.5) + 0.06 * p;
+                const sz = rad * 2.15 * pop;
+                const dirSpin = ms.flip ? 1 : -1;
+                const spinRot = (ms.angle || 0) + dirSpin * (0.25 + p * TAU * 0.92);
+                this._drawGlow(ms.x, ms.y, rad * 1.12, '#ffa83e', fade * 0.42);
+                this._drawCircleSDF(ms.x, ms.y, rad * 0.98 * pop, rad * 0.98 * pop, 1.0, 0.86, 0.42, fade * 0.45, 0.90, true);
+                this._setBlend('normal');
+                if (p < 0.72) {
+                  this._drawTexRect(tex, ms.x, ms.y, sz * 0.80, sz * 0.80, 0.5, spinRot - dirSpin * 0.36, !!ms.flip, 1, 0.95, 0.82, fade * 0.28, 0, 0, 0, 1, 1, litMode);
+                }
+                this._drawTexRect(tex, ms.x, ms.y, sz, sz, 0.5, spinRot, !!ms.flip, 1, 1, 1, fade, 0, 0, 0, 1, 1, litMode);
+                lights.push({ x: ms.x, y: ms.y, r: rad * 1.2, color: '#ffae44', intensity: 0.58 * fade });
+              } else {
+                // Bazowy Zamach Ogonem: puszysty malowany ogon zamiatający po orbicie przez faktyczny arcRad (60° Lv1 -> 330° Lv5)!
+                const ease = 1 - Math.pow(1 - p, 2.1);
+                const fade = (p < 0.14 ? (p / 0.14) : (p > 0.72 ? (1 - p) / 0.28 : 1.0)) * spellAlpha;
+                const dir = ms.flip ? 1 : -1;
+                const startAng = (ms.angle || 0) - dir * ar * 0.5;
+                const curAng = startAng + dir * ar * ease;
+                const trailSpan = Math.min(ar * ease, Math.min(ar * 0.92, 3.8));
+                const trailStart = curAng - dir * trailSpan;
+                this._drawArcSwoosh(ms.x, ms.y, rad * 0.76, rad * 0.24, trailStart, curAng, 1.0, 0.96, 0.85, fade * 0.52, false);
+                this._drawArcSwoosh(ms.x, ms.y, rad * 0.95, rad * 0.06, trailStart, curAng, 1.0, 0.84, 0.52, fade * 0.60, false);
+                const orbitR = rad * 0.56;
+                const tailSz = clamp(rad * (0.98 + clamp(ar / TAU, 0, 1) * 0.22), 88, 224);
+                const flipX = !!ms.flip;
+                const rotOff = flipX ? (-Math.PI * 0.75) : (-Math.PI * 0.25);
+                this._setBlend('normal');
+                if (ar > 2.4 && p > 0.12 && p < 0.84) {
+                  const echoAng = curAng - dir * 0.42;
+                  this._drawTexRect(tex, ms.x + Math.cos(echoAng) * orbitR, ms.y + Math.sin(echoAng) * orbitR, tailSz * 0.94, tailSz * 0.94, 0.5, echoAng + rotOff, flipX, 1, 0.96, 0.88, fade * 0.32, 0, 0, 0, 1, 1, litMode);
+                }
+                this._drawTexRect(tex, ms.x + Math.cos(curAng) * orbitR, ms.y + Math.sin(curAng) * orbitR, tailSz, tailSz, 0.5, curAng + rotOff, flipX, 1, 1, 1, fade, 0, 0, 0, 1, 1, litMode);
+              }
+            } else {
+              const tex = ms.evolved
+                ? this.stamps.tail_evo_strip
+                : (ar <= 1.90 ? this.stamps.tail_strip_s : (ar <= 4.30 ? this.stamps.tail_strip_m : this.stamps.tail_strip_l));
+              const sz = rad * 2.18;
+              this._setBlend('normal');
               this._drawTexRect(tex, ms.x, ms.y, sz, sz, 0.5, ms.angle || 0, false, 1, 1, 1, 1.0, 0, u0, v0, u1, v1);
+            }
+          } else if (ms.kind === 'skillet') {
+            const range = ms.range || 102;
+            const sKey = ms.evolved ? 'wpn_wok' : 'wpn_skillet';
+            if (A && isImageReady(A[sKey])) {
+              // Patelnia Borsuka / Złoty Wok: dynamiczny zamach przez realny ms.arcWidth (1.45 Lv1 -> 6.28 360° Evo) + miękka smuga!
+              const tex = this._resolveWpnTex(A, sKey, null);
+              const arcW = clamp(ms.arcWidth || (ms.evolved ? TAU : 1.45), 0.6, TAU);
+              const ease = 1 - Math.pow(1 - p, 2.2);
+              const fade = p < 0.12 ? (p / 0.12) : (p > 0.74 ? (1 - p) / 0.26 : 1.0);
+              const dir = ms.flip ? -1 : 1;
+              const startAng = (ms.angle || 0) - dir * arcW * 0.5;
+              const curAng = startAng + dir * arcW * ease;
+              const trailSpan = Math.min(arcW * ease, Math.min(arcW * 0.88, 3.1));
+              const trailStart = curAng - dir * trailSpan;
+              const trailA = (1 - Math.pow(p, 1.7)) * (ms.evolved ? 0.68 : 0.58) * spellAlpha;
+              if (ms.evolved) {
+                this._drawArcSwoosh(ms.x, ms.y, range * 0.76, range * 0.26, trailStart, curAng, 1.0, 0.82, 0.34, trailA, true);
+                this._drawArcSwoosh(ms.x, ms.y, range * 0.95, range * 0.065, trailStart, curAng, 1.0, 0.95, 0.68, trailA * 0.95, true);
+              } else {
+                this._drawArcSwoosh(ms.x, ms.y, range * 0.76, range * 0.25, trailStart, curAng, 0.88, 0.92, 0.98, trailA, false);
+                this._drawArcSwoosh(ms.x, ms.y, range * 0.95, range * 0.06, trailStart, curAng, 1.0, 0.98, 0.92, trailA * 0.95, false);
+              }
+              const panSz = clamp(range * (ms.evolved ? 1.18 : 1.12), 94, 248);
+              // Rączka (-X) zakotwiczona blisko bohatera, czasza (+X) sięga zasięgu ciosu
+              const pivotDist = Math.max(panSz * 0.47, range - panSz * 0.43);
+              const px = ms.x + Math.cos(curAng) * pivotDist;
+              const py = ms.y + Math.sin(curAng) * pivotDist;
+              if (ms.evolved) {
+                const bx = ms.x + Math.cos(curAng) * (range * 0.76);
+                const by = ms.y + Math.sin(curAng) * (range * 0.76);
+                this._drawGlow(bx, by, range * 0.36, '#ffd858', fade * 0.42 * spellAlpha);
+                lights.push({ x: bx, y: by, r: range * 0.78, color: '#ffe078', intensity: 0.62 * fade });
+              }
+              this._setBlend('normal');
+              this._drawTexRect(tex, px, py, panSz, panSz, 0.5, curAng, false, 1, 1, 1, fade, 0, 0, v0, 1, v1, litMode);
+            } else {
+              const tex = ms.evolved ? this.stamps.wok_strip : this.stamps.skillet_strip;
+              if (tex) {
+                const sz = range * 2.15;
+                this._setBlend('normal');
+                this._drawTexRect(tex, ms.x, ms.y, sz, sz, 0.5, ms.angle || 0, false, 1, 1, 1, 1.0, 0, u0, v0, u1, v1);
+              }
             }
           }
         }
@@ -4314,11 +4524,18 @@ void main() {
         });
 
         // Unikalny motyw pożegnalny dla każdego z 7 bohaterów!
-        if (da.propKind && this.stamps[da.propKind]) {
-          this._setBlend('normal');
-          this._drawTexRect(this.stamps[da.propKind], da.crownX, da.crownY, 42, 42, 0.56, da.crownRot, false, 1, 1, 1, fadeOut, 0, 0, 0, 1, 1);
-          const propGlow = da.propKind === 'fallen_mallet' ? '#78f0a4' : da.propKind === 'fallen_toque' ? '#ffe6a3' : '#ffe066';
-          this._queueGlow(da.crownX, da.crownY - 4, 24, propGlow, 0.45 * fadeOut);
+        if (da.propKind) {
+          const propTex = this._resolveWpnTex(A, 'prop_' + da.propKind, this.stamps[da.propKind]);
+          if (propTex) {
+            const propRim = this.qLevel >= 1 ? 1 : 0;
+            const propLift = Math.max(0, (pl.y + 6) - da.crownY);
+            const propShSc = clamp(1 - propLift / 75, 0.45, 1);
+            this._setBlend('normal');
+            this._drawShadow(da.crownX, pl.y + 12, 16 * propShSc, 6.5 * propShSc, 0.32 * fadeOut);
+            this._drawTexRect(propTex, da.crownX, da.crownY, 44, 44, 0.54, da.crownRot, false, 1, 1, 1, fadeOut, 0, 0, 0, 1, 1, propRim);
+            const propGlow = da.propKind === 'fallen_mallet' ? '#78f0a4' : da.propKind === 'fallen_toque' ? '#ffe6a3' : '#ffe066';
+            this._queueGlow(da.crownX, da.crownY - 4, 24, propGlow, 0.45 * fadeOut);
+          }
         } else if (da.foxId === 'hare' && da.t > 0.32) {
           const sp = clamp((da.t - 0.32) / 1.55, 0, 1);
           const spiritA = Math.sin(sp * Math.PI) * 0.50;

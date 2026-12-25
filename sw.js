@@ -1,6 +1,6 @@
 /* Lisek i Zaczarowana Polana — Kroniki | PWA Service Worker */
 /* Aby wysłać aktualizację graczom, podbij APP_VERSION poniżej (np. '1.2.1') i wgraj pliki na serwer! */
-const APP_VERSION = '5.0.0';
+const APP_VERSION = '5.1.0';
 const CACHE_NAME = 'lisek-kroniki-v' + APP_VERSION;
 
 const PRECACHE_URLS = [
@@ -147,6 +147,9 @@ const PRECACHE_URLS = [
   "./assets/prop_crystal_mushrooms.webp",
   "./assets/prop_crystal_pool.webp",
   "./assets/prop_crystal_stalagmite.webp",
+  "./assets/prop_fallen_crown.webp",
+  "./assets/prop_fallen_mallet.webp",
+  "./assets/prop_fallen_toque.webp",
   "./assets/prop_fern.webp",
   "./assets/prop_frost_crystal.webp",
   "./assets/prop_frost_lantern.webp",
@@ -161,7 +164,41 @@ const PRECACHE_URLS = [
   "./assets/prop_sky_pillar.webp",
   "./assets/prop_sky_pool.webp",
   "./assets/prop_sky_tree.webp",
-  "./assets/prop_tree.webp"
+  "./assets/prop_tree.webp",
+  "./assets/wpn_acorn.webp",
+  "./assets/wpn_acorn_evo.webp",
+  "./assets/wpn_banana.webp",
+  "./assets/wpn_banana_evo.webp",
+  "./assets/wpn_bee.webp",
+  "./assets/wpn_bee_evo.webp",
+  "./assets/wpn_boomerang.webp",
+  "./assets/wpn_boomerang_evo.webp",
+  "./assets/wpn_broom.webp",
+  "./assets/wpn_broom_evo.webp",
+  "./assets/wpn_claw_slash.webp",
+  "./assets/wpn_claw_slash_evo.webp",
+  "./assets/wpn_duck.webp",
+  "./assets/wpn_duck_evo.webp",
+  "./assets/wpn_hive_queen.webp",
+  "./assets/wpn_lantern.webp",
+  "./assets/wpn_lantern_evo.webp",
+  "./assets/wpn_pancake.webp",
+  "./assets/wpn_puffball.webp",
+  "./assets/wpn_puffball_evo.webp",
+  "./assets/wpn_skillet.webp",
+  "./assets/wpn_slipper.webp",
+  "./assets/wpn_slipper_evo.webp",
+  "./assets/wpn_spore_cloud.webp",
+  "./assets/wpn_spore_cloud_evo.webp",
+  "./assets/wpn_tail_sweep.webp",
+  "./assets/wpn_tail_sweep_evo.webp",
+  "./assets/wpn_turret_base.webp",
+  "./assets/wpn_turret_base_evo.webp",
+  "./assets/wpn_turret_bolt.webp",
+  "./assets/wpn_turret_bolt_evo.webp",
+  "./assets/wpn_turret_head.webp",
+  "./assets/wpn_turret_head_evo.webp",
+  "./assets/wpn_wok.webp"
 ];
 
 self.addEventListener('install', (event) => {

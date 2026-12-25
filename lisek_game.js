@@ -485,6 +485,11 @@
         this.assets[key] = img;
       }
 
+      const vfx = getVFX();
+      if (vfx && typeof vfx.setAssets === 'function') {
+        vfx.setAssets(this.assets);
+      }
+
       this._emit('onAssetsProgress', this.assetsLoaded, this.assetsTotal);
     }
 
@@ -6531,7 +6536,7 @@
                   this._spawnPhysicalBurst(cl.x, cl.y, 'dust_puff', '#bdf562', 8, 175);
                   this._audio('synergyBurst');
                   if (!this.headless) {
-                    this._addFloatText(cl.x, cl.y - 26, 'DETONACJA! 👟🍄', '#c8ff6e', 1.2);
+                    this._addFloatText(cl.x, cl.y - 26, 'DETONACJA! 🥿🍄', '#c8ff6e', 1.2);
                   }
                 }
               }
@@ -9938,7 +9943,7 @@
 
       for (let i = 0; i < r.bees.length; i++) {
         const bee = r.bees[i];
-        vfx.drawSpellBee(ctx, bee.x, bee.y, bee.angle, bee.trail, this.time);
+        vfx.drawSpellBee(ctx, bee.x, bee.y, bee.angle, bee.trail, this.time, bee.evolved);
       }
 
       if ((r.harpEmblemTimer || 0) > 0 && typeof vfx.drawSummonObject === 'function') {
@@ -9961,7 +9966,7 @@
         if (pr.kind === 'boomerang') {
           vfx.drawSpellBoomerang(ctx, pr.x, pr.y, pr.spin, pr.trail, this.time, pr.level);
         } else if (pr.kind === 'acorn') {
-          vfx.drawSpellAcorn(ctx, pr.x, pr.y, pr.angle, pr.trail, this.time);
+          vfx.drawSpellAcorn(ctx, pr.x, pr.y, pr.angle, pr.trail, this.time, pr.evolved);
         } else if (pr.kind === 'lantern') {
           vfx.drawSpellLantern(ctx, pr.x, pr.y, pr.angle, this.time, pr.evolved);
           lights.push({ x: pr.x, y: pr.y, r: 95, color: '#ff9642', intensity: 0.85 });
