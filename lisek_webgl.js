@@ -2266,6 +2266,16 @@ void main() {
             vfx.drawSummonObject(g, 'fallen_crown', 0, 0, { rot: 0, time: 0 });
             g.restore();
           });
+          this.stamps.fallen_mallet = this._bakeStamp(72, 72, (g) => {
+            g.save(); g.translate(36, 40); g.scale(1.9, 1.9);
+            vfx.drawSummonObject(g, 'fallen_mallet', 0, 0, { rot: 0, time: 0 });
+            g.restore();
+          });
+          this.stamps.fallen_toque = this._bakeStamp(72, 72, (g) => {
+            g.save(); g.translate(36, 40); g.scale(1.9, 1.9);
+            vfx.drawSummonObject(g, 'fallen_toque', 0, 0, { rot: 0, time: 0 });
+            g.restore();
+          });
         }
       }
 
@@ -3289,7 +3299,7 @@ void main() {
         const p = clamp(1 - u.activeTimeLeft / Math.max(0.1, u.activeDuration), 0, 1);
         const ux = r.fox.id === 'star' ? u.originX : pl.x;
         const uy = r.fox.id === 'star' ? u.originY : pl.y;
-        const urad = r.fox.id === 'star' ? 460 : r.fox.id === 'frost' ? 440 : r.fox.id === 'autumn' ? (215 * r.stats.areaMult) : 340;
+        const urad = r.fox.id === 'star' ? 460 : r.fox.id === 'bear' ? 440 : r.fox.id === 'lynx' ? (215 * r.stats.areaMult) : r.fox.id === 'badger' ? (360 * r.stats.areaMult) : 340;
         const uRgb = getColorRGB(u.def.color || '#ffe484');
         if (qL >= 1) {
           this._drawShaderQuad(ux, uy, urad, urad, uRgb[0], uRgb[1], uRgb[2], (0.56 + 0.14 * Math.sin(time * 7)) * spellAlpha, 1 - p, 6, true);
@@ -3301,7 +3311,7 @@ void main() {
         if (p < 0.22) {
           pushWave(ux, uy, urad * (0.18 + (p / 0.22) * 1.15), 0.022 * (1 - p / 0.22));
         }
-        if (r.fox.id === 'frost') {
+        if (r.fox.id === 'bear') {
           frostFreeze = clamp(Math.min(p * 6, (1 - p) * 5), 0, 1);
         }
       }
@@ -3531,7 +3541,7 @@ void main() {
           }
           this._queueGlow(hx + Math.cos(aim) * 10, hy + Math.sin(aim) * 10, evo ? 26 : 20, evo ? '#ffe478' : '#7ef5a8', (tur.boosted ? 0.62 : 0.40) * spellAlpha);
         } else if (item.kind === 'ult_clone') {
-          const img = A[r.fox.asset];
+          const img = A[r.foxAsset || r.fox.asset];
           if (isImageReady(img)) {
             const sz = this._fitSize(img, 64);
             this._drawSpriteEntityGL(img, item.cl.x, item.cl.y, sz.w, sz.h, {
@@ -4214,10 +4224,12 @@ void main() {
       const pl = r.player;
       const anim = pl.anim;
       const A = engine.assets;
-      const atlasImg = A[`${r.fox.asset}_anim`];
+      const heroAsset = r.foxAsset || r.fox.asset;
+      const heroPal = r.foxPalette || r.fox.palette;
+      const atlasImg = A[`${heroAsset}_anim`];
       const useAtlas = !!(isImageReady(atlasImg) && atlasImg.naturalWidth >= 512 && anim);
-      const baseImg = A[r.fox.asset];
-      const turnImg = A[`${r.fox.asset}_turn`];
+      const baseImg = A[heroAsset];
+      const turnImg = A[`${heroAsset}_turn`];
 
       const st = anim ? anim.state : 'idle';
       const turnDur = anim ? (anim.turnDur || 0.18) : 0.18;
@@ -4234,7 +4246,7 @@ void main() {
       const sz = (useAtlas || inTurnPivot) ? { w: 96, h: 96 } : this._fitSize(baseImg, 76);
       const anchorY = (useAtlas || inTurnPivot) ? 0.9375 : 0.78;
 
-      // Subtle golden aim indicator chevron (hidden when fox has fallen!)
+      // Subtle golden aim indicator chevron (hidden when hero has fallen!)
       if (!r.dyingAnim) {
         const aimAng = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
         const ax = pl.x + Math.cos(aimAng) * 34;
@@ -4242,7 +4254,7 @@ void main() {
         this._drawCircleSDF(ax, ay, 4.5, 4.5, 1.0, 0.91, 0.58, 0.65, 0, true);
       }
 
-      // Kinowa animacja porażki Liska w WebGL2 (3 fazy + unikalny motyw dla każdego z 6 lisków!)
+      // Kinowa animacja porażki bohatera w WebGL2 (3 fazy + unikalny motyw dla każdego z 7 zwierząt!)
       if (r.dyingAnim) {
         const da = r.dyingAnim;
         const p = clamp(da.t / Math.max(0.1, da.dur || 2.05), 0, 1);
@@ -4272,17 +4284,17 @@ void main() {
           dSY = 0.88 - pant * 0.025;
         }
         const fadeOut = p > 0.78 ? lerp(1, 0.72, (p - 0.78) / 0.22) : 1;
-        const hurtRect = useAtlas ? { sx: 0, sy: 3 * CELL, sw: CELL, sh: CELL } : null;
+        const hurtRect = useAtlas ? { sx: 2 * CELL, sy: 3 * CELL, sw: CELL, sh: CELL } : null;
         const foxImg = useAtlas ? atlasImg : baseImg;
-        const foxCol = getColorRGB(r.fox.palette.accent || '#ff9eb8');
+        const foxCol = getColorRGB(heroPal.accent || '#ff9eb8');
 
-        // Subtelny krąg skupienia pod poległym liskiem
+        // Subtelny krąg skupienia pod poległym bohaterem
         this._drawCircleSDF(dX, pl.y + 6, 36 + p * 12, 15 + p * 5, foxCol[0], foxCol[1], foxCol[2], (1 - p * 0.42) * 0.56, 0.86, true);
-        if (da.foxId === 'flame') {
+        if (da.foxId === 'raccoon') {
           this._drawCircleSDF(dX, pl.y + 5, 42, 18, 1.0, 0.48, 0.18, (1 - p) * 0.42, -1.6, true);
         }
 
-        // Lisek w fazie przewrotki / spoczynku na boku
+        // Bohater w fazie przewrotki / spoczynku na boku
         this._drawSpriteEntityGL(foxImg, dX, dY, sz.w, sz.h, {
           srcRect: hurtRect,
           anchorY,
@@ -4296,17 +4308,18 @@ void main() {
           alpha: fadeOut,
           shadowRadius: 30,
           shadowAlpha: 0.36 * fadeOut,
-          glowColor: r.fox.palette.lightColor || '#ffe494',
+          glowColor: heroPal.lightColor || '#ffe494',
           glowRadius: 34 * (1 - p * 0.35),
           time
         });
 
-        // Unikalny motyw pożegnalny dla każdego z 6 lisków!
-        if (da.foxId === 'royal' && this.stamps.fallen_crown) {
+        // Unikalny motyw pożegnalny dla każdego z 7 bohaterów!
+        if (da.propKind && this.stamps[da.propKind]) {
           this._setBlend('normal');
-          this._drawTexRect(this.stamps.fallen_crown, da.crownX, da.crownY, 40, 40, 0.56, da.crownRot, false, 1, 1, 1, fadeOut, 0, 0, 0, 1, 1);
-          this._queueGlow(da.crownX, da.crownY - 4, 24, '#ffe066', 0.45 * fadeOut);
-        } else if (da.foxId === 'moon' && da.t > 0.32) {
+          this._drawTexRect(this.stamps[da.propKind], da.crownX, da.crownY, 42, 42, 0.56, da.crownRot, false, 1, 1, 1, fadeOut, 0, 0, 0, 1, 1);
+          const propGlow = da.propKind === 'fallen_mallet' ? '#78f0a4' : da.propKind === 'fallen_toque' ? '#ffe6a3' : '#ffe066';
+          this._queueGlow(da.crownX, da.crownY - 4, 24, propGlow, 0.45 * fadeOut);
+        } else if (da.foxId === 'hare' && da.t > 0.32) {
           const sp = clamp((da.t - 0.32) / 1.55, 0, 1);
           const spiritA = Math.sin(sp * Math.PI) * 0.50;
           this._drawSpriteEntityGL(foxImg, dX, dY - 12 - sp * 48, sz.w, sz.h, {
@@ -4332,7 +4345,7 @@ void main() {
             const stSz = 16 + (k % 2) * 6;
             this._drawTexRect(this.stamps.star5, sx2, sy2, stSz, stSz, 0.5, time * 3.5 + k, false, 1.0, 0.94, 0.56, sa, 0, 0, 0, 1, 1);
           }
-        } else if (da.foxId === 'frost' && da.t > 0.24 && this.stamps.snowflake) {
+        } else if (da.foxId === 'bear' && da.t > 0.24 && this.stamps.snowflake) {
           const sp = clamp((da.t - 0.24) / 1.5, 0, 1);
           const fa = (1 - sp * 0.6) * 0.92;
           this._setBlend('additive');
@@ -4342,7 +4355,7 @@ void main() {
             const fy2 = pl.y + 2 + Math.sin(a) * (12 + sp * 18) - sp * 10;
             this._drawTexRect(this.stamps.snowflake, fx2, fy2, 24, 24, 0.5, time * 2.6 + k, false, 0.82, 0.96, 1.0, fa, 0, 0, 0, 1, 1);
           }
-        } else if (da.foxId === 'autumn' && da.t > 0.35 && this.stamps.leaf) {
+        } else if (da.foxId === 'lynx' && da.t > 0.35 && this.stamps.leaf) {
           const sp = clamp((da.t - 0.35) / 1.4, 0, 1);
           this._setBlend('normal');
           for (let k = 0; k < 5; k++) {
@@ -4354,7 +4367,7 @@ void main() {
           }
         }
 
-        // Wirujące złote gwiazdki oszołomienia nad głową liska
+        // Wirujące złote gwiazdki oszołomienia nad głową bohatera
         if (da.t >= 0.32 && this.stamps.dizzy_star) {
           const headX = dX + fDir * 20;
           const headY = dY - 28;
@@ -4384,7 +4397,7 @@ void main() {
       // Ultimate levitation ring
       if (r.ult && r.ult.active) {
         const pulse = 1 + 0.08 * Math.sin(time * 10);
-        const rgb = getColorRGB(r.fox.palette.accent || '#ffe484');
+        const rgb = getColorRGB(heroPal.accent || '#ffe484');
         this._drawCircleSDF(pl.x, pl.y + 2, 30 * pulse, 13 * pulse, rgb[0], rgb[1], rgb[2], 0.58, 0.85, true);
       }
 
@@ -4397,7 +4410,7 @@ void main() {
           : (useAtlas ? { sx: 2 * CELL, sy: 2 * CELL, sw: CELL, sh: CELL } : null);
         this._drawSpriteEntityGL(dashAtlas, ai.x, ai.y, sz.w, sz.h, {
           srcRect: aiRect, anchorY, facing: ai.facing, facingScale: ai.facing,
-          alpha: ai.alpha * 0.56, shadowAlpha: 0, glowColor: r.fox.palette.accent, glowRadius: 36, time
+          alpha: ai.alpha * 0.56, shadowAlpha: 0, glowColor: heroPal.accent, glowRadius: 36, time
         });
       }
 
@@ -4456,15 +4469,15 @@ void main() {
         tilt += Math.sin(sp * TAU) * 0.11;
       }
 
-      const invulnBlink = pl.invuln > 0 && Math.floor(time * 22) % 2 === 0;
-      const foxGlow = r.fox.id === 'frost' ? '#8ce8ff' : r.fox.id === 'moon' ? '#c8d6ff' : r.fox.id === 'flame' ? '#ff9e42' : '#ffe694';
+      const invulnBlink = pl.invuln > 0 && !(r.ult && r.ult.active && r.fox.id === 'hare') && Math.floor(time * 22) % 2 === 0;
+      const foxGlow = heroPal.lightColor || '#ffe694';
 
       this._drawSpriteEntityGL(img, drawX, drawY, sz.w, sz.h, {
         srcRect, anchorY, facing: pl.facing, facingScale: finalFaceSc,
         hopY, scaleX: sx, scaleY: sy, tilt,
-        flash: pl.hitFlash, alpha: invulnBlink ? 0.65 : 1,
+        flash: pl.hitFlash, alpha: invulnBlink ? 0.65 : (r.ult && r.ult.active && r.fox.id === 'hare' ? 0.82 : 1),
         shadowRadius: 27, shadowAlpha: 0.44,
-        glowColor: (r.ult && r.ult.active) ? (r.fox.palette.accent || foxGlow) : (pl.dashTimer > 0 ? r.fox.palette.accent : foxGlow),
+        glowColor: (r.ult && r.ult.active) ? (heroPal.accent || foxGlow) : (pl.dashTimer > 0 ? heroPal.accent : foxGlow),
         glowRadius: (r.ult && r.ult.active) ? 62 : (pl.dashTimer > 0 ? 50 : 40),
         time
       });
@@ -4472,7 +4485,7 @@ void main() {
 
     _drawMoonCloneGL(engine, mc, time) {
       const r = engine.run;
-      const img = engine.assets[r.fox.asset];
+      const img = engine.assets[r.foxAsset || r.fox.asset];
       const sz = this._fitSize(img, 62);
       const a = clamp(mc.life / Math.min(0.6, mc.maxLife), 0, 1) * 0.78;
       this._drawSpriteEntityGL(img, mc.x, mc.y, sz.w, sz.h, {

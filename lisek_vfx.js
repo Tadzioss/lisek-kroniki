@@ -4722,7 +4722,7 @@
     ctx.save();
     ctx.translate(x, y);
 
-    if (id === 'autumn') {
+    if (id === 'lynx' || id === 'autumn') {
       // -----------------------------------------------------------------------
       // AUTUMN: Tornado Złotych Liści — swirling fiery & golden maple cyclone
       // -----------------------------------------------------------------------
@@ -4801,7 +4801,7 @@
         const sr = curR * (0.58 + (i % 3) * 0.16);
         drawSparkle4(ctx, Math.cos(ang) * sr, Math.sin(ang) * sr, 6.2 * env, t * 6 + i, i % 2 === 0 ? '#fff4b8' : '#ff9848', 0.9 * env);
       }
-    } else if (id === 'frost') {
+    } else if (id === 'bear' || id === 'frost') {
       // -----------------------------------------------------------------------
       // FROST: Zatrzymanie Czasu w Lodzie — crystalline runic clock & ice prism
       // -----------------------------------------------------------------------
@@ -4928,7 +4928,7 @@
         const sr = curR * (0.96 + Math.sin(i * 2.1 + t * 2) * 0.06);
         drawSnowflakeGlyph(ctx, Math.cos(a) * sr, Math.sin(a) * sr, (7.5 + (i % 3) * 2.5) * env, a + t * 0.6, '#e8fbff', 0.88 * env);
       }
-    } else if (id === 'flame') {
+    } else if (id === 'raccoon' || id === 'flame') {
       // -----------------------------------------------------------------------
       // FLAME: Lot Ognistego Feniksa — gigantic flaming phoenix wings & ember wave
       // -----------------------------------------------------------------------
@@ -5020,7 +5020,7 @@
         ctx.fill();
         ctx.restore();
       }
-    } else if (id === 'moon') {
+    } else if (id === 'hare' || id === 'moon') {
       // -----------------------------------------------------------------------
       // MOON: Zaćmienie Cieni — violet-silver eclipse ring, 4 crescents & star mist
       // -----------------------------------------------------------------------
@@ -5108,7 +5108,7 @@
           tw * 0.90 * env
         );
       }
-    } else if (id === 'royal') {
+    } else if (id === 'beaver' || id === 'badger' || id === 'royal') {
       // -----------------------------------------------------------------------
       // ROYAL: Złoty Deszcz Pyłu — harp light beams, swirling notes & golden rain
       // -----------------------------------------------------------------------
@@ -8993,6 +8993,64 @@
       ctx.beginPath();
       ctx.arc(0, -1, 2.6, 0, TAU);
       ctx.fill();
+    } else if (kind === 'fallen_mallet') {
+      ctx.translate(x, y);
+      ctx.rotate(o.rot || 0);
+      // Ground shadow
+      ctx.fillStyle = 'rgba(20, 14, 8, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(0, 8, 15, 4.5, 0, 0, TAU);
+      ctx.fill();
+      // Wooden carpenter handle
+      ctx.fillStyle = '#b87a42';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.roundRect(-14, -2.5, 16, 5, 2.5);
+      ctx.fill();
+      ctx.stroke();
+      // Chunky oak mallet head
+      ctx.fillStyle = '#d49a5a';
+      ctx.beginPath();
+      ctx.roundRect(0, -9, 12, 18, 3.5);
+      ctx.fill();
+      ctx.stroke();
+      // Glowing emerald crystal embedded on top of mallet
+      ctx.fillStyle = '#6cf7b0';
+      ctx.beginPath();
+      ctx.moveTo(6, -15);
+      ctx.lineTo(11, -9);
+      ctx.lineTo(6, -5);
+      ctx.lineTo(1, -9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (kind === 'fallen_toque') {
+      ctx.translate(x, y);
+      ctx.rotate(o.rot || 0);
+      // Ground shadow
+      ctx.fillStyle = 'rgba(20, 14, 8, 0.26)';
+      ctx.beginPath();
+      ctx.ellipse(0, 8, 14, 4.5, 0, 0, TAU);
+      ctx.fill();
+      // Fluffy white chef toque puff
+      ctx.fillStyle = '#fffdf7';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.arc(-6, -5, 6.5, 0, TAU);
+      ctx.arc(6, -5, 6.5, 0, TAU);
+      ctx.arc(0, -9, 7.5, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      // Toque headband + crimson chef stripe
+      ctx.fillStyle = '#f2ede2';
+      ctx.beginPath();
+      ctx.roundRect(-9.5, -2, 19, 8.5, 2.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#d94436';
+      ctx.fillRect(-8.5, 3, 17, 2.5);
     }
 
     ctx.restore();

@@ -9,7 +9,7 @@
   const STORAGE_KEY = 'lisek_kroniki_meta_v2';
 
   /* ==========================================================================
-     1. MAPA WSZYSTKICH 48 ZASOBÓW GRAFICZNYCH (assets/)
+     1. MAPA WSZYSTKICH ZASOBÓW GRAFICZNYCH (assets/)
   ========================================================================== */
 
   const ASSET_PATHS = {
@@ -21,19 +21,31 @@
     bg_sky: 'assets/bg_sky.jpg',
     keyart: 'assets/keyart.jpg',
 
-    // 6 grywalnych Lisków + 6 klatek obrotu frontowego (12)
+    // 6 Skórek Liska + 6 Nowych Zwierzęcych Bohaterów (portrety + klatki obrotu frontowego = 24)
     hero_star: 'assets/hero_star.webp',
     hero_autumn: 'assets/hero_autumn.webp',
     hero_frost: 'assets/hero_frost.webp',
     hero_flame: 'assets/hero_flame.webp',
     hero_moon: 'assets/hero_moon.webp',
     hero_royal: 'assets/hero_royal.webp',
+    hero_lynx: 'assets/hero_lynx.webp',
+    hero_bear: 'assets/hero_bear.webp',
+    hero_raccoon: 'assets/hero_raccoon.webp',
+    hero_hare: 'assets/hero_hare.webp',
+    hero_beaver: 'assets/hero_beaver.webp',
+    hero_badger: 'assets/hero_badger.webp',
     hero_star_turn: 'assets/hero_star_turn.webp',
     hero_autumn_turn: 'assets/hero_autumn_turn.webp',
     hero_frost_turn: 'assets/hero_frost_turn.webp',
     hero_flame_turn: 'assets/hero_flame_turn.webp',
     hero_moon_turn: 'assets/hero_moon_turn.webp',
     hero_royal_turn: 'assets/hero_royal_turn.webp',
+    hero_lynx_turn: 'assets/hero_lynx_turn.webp',
+    hero_bear_turn: 'assets/hero_bear_turn.webp',
+    hero_raccoon_turn: 'assets/hero_raccoon_turn.webp',
+    hero_hare_turn: 'assets/hero_hare_turn.webp',
+    hero_beaver_turn: 'assets/hero_beaver_turn.webp',
+    hero_badger_turn: 'assets/hero_badger_turn.webp',
 
     // 25 wrogów + skrzynia skarbów (26)
     enemy_slime: 'assets/enemy_slime.webp',
@@ -107,13 +119,19 @@
     npc_badger_merchant: 'assets/npc_badger_merchant.webp',
     prop_pact_altar: 'assets/prop_pact_altar.webp',
 
-    // 6 pełnych 16-klatkowych arkuszy animacji Lisków (96 klatek) + 4 klatki skrzydeł Bossów
+    // 12 pełnych 16-klatkowych arkuszy animacji (6 Skórek Liska + 6 Nowych Zwierząt = 192 klatki) + 4 klatki skrzydeł Bossów
     hero_star_anim: 'assets/hero_star_anim.webp',
     hero_autumn_anim: 'assets/hero_autumn_anim.webp',
     hero_frost_anim: 'assets/hero_frost_anim.webp',
     hero_flame_anim: 'assets/hero_flame_anim.webp',
     hero_moon_anim: 'assets/hero_moon_anim.webp',
     hero_royal_anim: 'assets/hero_royal_anim.webp',
+    hero_lynx_anim: 'assets/hero_lynx_anim.webp',
+    hero_bear_anim: 'assets/hero_bear_anim.webp',
+    hero_raccoon_anim: 'assets/hero_raccoon_anim.webp',
+    hero_hare_anim: 'assets/hero_hare_anim.webp',
+    hero_beaver_anim: 'assets/hero_beaver_anim.webp',
+    hero_badger_anim: 'assets/hero_badger_anim.webp',
     boss_moon_owl_up: 'assets/boss_moon_owl_up.webp',
     boss_moon_owl_down: 'assets/boss_moon_owl_down.webp',
     boss_crystal_dragon_up: 'assets/boss_crystal_dragon_up.webp',
@@ -168,30 +186,174 @@
   };
 
   /* ==========================================================================
-     2. 6 GRYWALNYCH LISKÓW (3 ODBLOKOWANE + 3 ZA GWIEZDNY PYŁ)
+     2A. 6 SKÓREK KOSMETYCZNYCH LISKA GWIAZDKOWEGO (1 STARTOWA + 5 DO ODBLOKOWANIA)
+  ========================================================================== */
+
+  const FOX_SKINS = [
+    {
+      id: 'star',
+      name: 'Gwiazdkowy',
+      subtitle: 'Klasyczny płaszcz nocy',
+      icon: '🌟',
+      asset: 'hero_star',
+      imgSrc: ASSET_PATHS.hero_star,
+      unlockedByDefault: true,
+      cost: 0,
+      palette: {
+        fur: '#f07b2d',
+        furDark: '#c45418',
+        belly: '#fff2d9',
+        hat: '#2d3b7a',
+        hatTrim: '#ffd875',
+        accent: '#ffe484',
+        wandTip: '#fff3a8',
+        lightColor: '#ffd982',
+        aura: 'rgba(255, 224, 130, 0.26)'
+      }
+    },
+    {
+      id: 'autumn',
+      name: 'Jesienny',
+      subtitle: 'Opaski zwiadowcy kniei',
+      icon: '🍁',
+      asset: 'hero_autumn',
+      imgSrc: ASSET_PATHS.hero_autumn,
+      unlockedByDefault: false,
+      cost: 80,
+      palette: {
+        fur: '#c94a2b',
+        furDark: '#8f2c17',
+        belly: '#ffe8c2',
+        hat: '#2f5d42',
+        hatTrim: '#f5b942',
+        accent: '#ffad4d',
+        wandTip: '#ff9642',
+        lightColor: '#ffba6b',
+        aura: 'rgba(255, 174, 92, 0.26)'
+      }
+    },
+    {
+      id: 'frost',
+      name: 'Mroźny',
+      subtitle: 'Futro porannego szronu',
+      icon: '❄️',
+      asset: 'hero_frost',
+      imgSrc: ASSET_PATHS.hero_frost,
+      unlockedByDefault: false,
+      cost: 110,
+      palette: {
+        fur: '#dceeff',
+        furDark: '#8cbce6',
+        belly: '#ffffff',
+        hat: '#3b5b9e',
+        hatTrim: '#9ef0ff',
+        accent: '#8ce8ff',
+        wandTip: '#b5f6ff',
+        lightColor: '#9beeff',
+        aura: 'rgba(140, 232, 255, 0.26)'
+      }
+    },
+    {
+      id: 'flame',
+      name: 'Płomienny',
+      subtitle: 'Strój iskier ogniska',
+      icon: '🔥',
+      asset: 'hero_flame',
+      imgSrc: ASSET_PATHS.hero_flame,
+      unlockedByDefault: false,
+      cost: 140,
+      palette: {
+        fur: '#eb5a28',
+        furDark: '#9e2612',
+        belly: '#ffe3b3',
+        hat: '#5c1f24',
+        hatTrim: '#ffae3b',
+        accent: '#ff7b3b',
+        wandTip: '#ffd26a',
+        lightColor: '#ff964f',
+        aura: 'rgba(255, 118, 56, 0.28)'
+      }
+    },
+    {
+      id: 'moon',
+      name: 'Księżycowy',
+      subtitle: 'Srebrna szata pełni',
+      icon: '🌙',
+      asset: 'hero_moon',
+      imgSrc: ASSET_PATHS.hero_moon,
+      unlockedByDefault: false,
+      cost: 180,
+      palette: {
+        fur: '#8c94db',
+        furDark: '#4f5494',
+        belly: '#eef2ff',
+        hat: '#232859',
+        hatTrim: '#c7d6ff',
+        accent: '#b7c9ff',
+        wandTip: '#e5f0ff',
+        lightColor: '#b9ccff',
+        aura: 'rgba(176, 198, 255, 0.28)'
+      }
+    },
+    {
+      id: 'royal',
+      name: 'Królewski',
+      subtitle: 'Złota korona monarchy',
+      icon: '👑',
+      asset: 'hero_royal',
+      imgSrc: ASSET_PATHS.hero_royal,
+      unlockedByDefault: false,
+      cost: 240,
+      palette: {
+        fur: '#f5b841',
+        furDark: '#b87616',
+        belly: '#fff9e6',
+        hat: '#592363',
+        hatTrim: '#ffe27a',
+        accent: '#ffd95e',
+        wandTip: '#fff5b8',
+        lightColor: '#ffe07a',
+        aura: 'rgba(255, 217, 94, 0.30)'
+      }
+    }
+  ];
+
+  const FOX_SKINS_BY_ID = Object.fromEntries(FOX_SKINS.map((s) => [s.id, s]));
+
+  /* ==========================================================================
+     2B. DRUŻYNA ZACZAROWANEJ POLANY — 7 ZWIERZĘCYCH BOHATERÓW
+         (Startujemy z Liskiem + 6 unikalnych zwierząt pod różne archetypy!)
   ========================================================================== */
 
   const FOXES = [
     {
       id: 'star',
+      icon: '🦊',
+      species: 'Lis',
+      archetype: 'Gwiezdny Mag',
       name: 'Lisek Gwiazdkowy',
-      title: 'Czarodziej Spadających Gwiazd',
+      title: 'Gwiezdny Mag Polany',
       asset: 'hero_star',
       imgSrc: ASSET_PATHS.hero_star,
       startWeapon: 'starfall',
       startWeaponName: 'Deszcz Gwiazdek',
       unlockedByDefault: true,
       cost: 0,
-      perkShort: '+10% obrażeń zaklęć',
-      perkDesc: 'Zbalansowany czarodziej polany. Wszystkie jego zaklęcia zadają o 10% większe obrażenia.',
-      lore: 'Wychowany pod światłem letnich gwiazd, nosi kapelusz tkany z pyłu spadających komet i przywołuje ich deszcz.',
+      statChips: ['❤️ 108 HP', '⚔️ +15% DMG', '⏳ -8% CD', '🎨 6 Skórek'],
+      perkShort: '108 HP • +15% DMG • -8% CD • +5% SPD • 6 skórek',
+      perkDesc: 'Zbalansowany czarodziej polany i jedyny startowy bohater. Zaczyna ze 108 HP, +15% obrażeń, -8% czasu odnowienia i +5% szybkości, a jego wygląd można zmieniać aż 6 skórkami!',
+      lore: 'Wychowany pod światłem letnich gwiazd, nosi kapelusz tkany z pyłu spadających komet i prowadzi całą leśną drużynę.',
       bonuses: {
-        maxHpBonus: 0,
-        speedMult: 1.0,
-        dmgMult: 1.10,
-        dashCdMult: 1.0,
-        critBonus: 0.0,
+        maxHpBonus: 8,
+        speedMult: 1.05,
+        dmgMult: 1.15,
+        dmgTakenMult: 1.0,
+        areaMult: 1.08,
+        cdMult: 0.92,
+        dashCdMult: 0.95,
+        critBonus: 0.06,
         luckBonus: 0.0,
+        healBonusMult: 1.0,
         stardustMult: 1.0,
         extraRerolls: 0,
         extraBanishes: 0,
@@ -208,29 +370,37 @@
         accent: '#ffe484',
         wandTip: '#fff3a8',
         lightColor: '#ffd982',
-        aura: 'rgba(255, 224, 130, 0.24)'
+        aura: 'rgba(255, 224, 130, 0.26)'
       }
     },
     {
-      id: 'autumn',
-      name: 'Lisek Jesienny',
+      id: 'lynx',
+      icon: '🐈',
+      species: 'Ryś',
+      archetype: 'Drapieżnik Wręcz',
+      name: 'Ryś Jesienny',
       title: 'Drapieżny Zwiadowca Kniei',
-      asset: 'hero_autumn',
-      imgSrc: ASSET_PATHS.hero_autumn,
+      asset: 'hero_lynx',
+      imgSrc: ASSET_PATHS.hero_lynx,
       startWeapon: 'claws',
       startWeaponName: 'Lisie Pazurki',
-      unlockedByDefault: true,
-      cost: 0,
-      perkShort: '+12% prędkości • -15% CD Susu',
-      perkDesc: 'Niezwykle zwinny wojownik pazurów. Porusza się o 12% szybciej, a Magiczny Sus odnawia się o 15% krócej.',
-      lore: 'Nie nosi różdżki — w skórzanych opaskach i z ostrymi pazurkami tnie wrogów szybciej, niż opadają jesienne liście.',
+      unlockedByDefault: false,
+      cost: 90,
+      statChips: ['❤️ 102 HP', '⚡ +18% SPD', '⚔️ +16% DMG', '🎯 +15% Kryt'],
+      perkShort: '+18% SPD • +16% DMG • -14% CD • +15% Kryt • -25% Sus',
+      perkDesc: 'Zwinny, agresywny łowca walki wręcz! Biega o 18% szybciej, tnie z +16% obrażeń i -14% krótszym odnowieniem, ma +15% szansy na kryty i błyskawiczny Sus (-25% CD).',
+      lore: 'Cętkowany ryś z pędzelkami na uszach i bursztynowym szalikiem. Nie potrzebuje różdżki — tnie powietrze ostrymi pazurkami.',
       bonuses: {
-        maxHpBonus: 12,
-        speedMult: 1.12,
-        dmgMult: 1.0,
-        dashCdMult: 0.85,
-        critBonus: 0.05,
+        maxHpBonus: 2,
+        speedMult: 1.18,
+        dmgMult: 1.16,
+        dmgTakenMult: 1.0,
+        areaMult: 1.10,
+        cdMult: 0.86,
+        dashCdMult: 0.75,
+        critBonus: 0.15,
         luckBonus: 0.0,
+        healBonusMult: 1.0,
         stardustMult: 1.0,
         extraRerolls: 0,
         extraBanishes: 0,
@@ -239,135 +409,159 @@
         dashStarClone: false
       },
       palette: {
-        fur: '#c94a2b',
-        furDark: '#8f2c17',
-        belly: '#ffe8c2',
-        hat: '#2f5d42',
+        fur: '#d88c48',
+        furDark: '#995520',
+        belly: '#fff0d6',
+        hat: '#c86228',
         hatTrim: '#f5b942',
         accent: '#ffad4d',
         wandTip: '#ff9642',
         lightColor: '#ffba6b',
-        aura: 'rgba(255, 174, 92, 0.24)'
+        aura: 'rgba(255, 174, 92, 0.26)'
       }
     },
     {
-      id: 'frost',
-      name: 'Lisek Mroźny',
-      title: 'Strażnik Zimowej Rosy',
-      asset: 'hero_frost',
-      imgSrc: ASSET_PATHS.hero_frost,
+      id: 'bear',
+      icon: '🐻‍❄️',
+      species: 'Niedźwiedź Polarny',
+      archetype: 'Lodowa Forteca / Tank',
+      name: 'Miś Polarny',
+      title: 'Lodowa Forteca Polany',
+      asset: 'hero_bear',
+      imgSrc: ASSET_PATHS.hero_bear,
       startWeapon: 'dewnova',
       startWeaponName: 'Bańka Rosy',
-      unlockedByDefault: true,
-      cost: 0,
-      perkShort: '+30 HP • Spowolnienie przy trafieniu',
-      perkDesc: 'Wytrzymały opiekun szronu (+30 maks. HP). Każde trafienie zaklęciem schładza i spowalnia przeciwników.',
-      lore: 'Jego śnieżne futerko lśni jak poranny szron, a dotyk różdżki zamienia zgiełk bitwy w cichą zimową bajkę.',
+      unlockedByDefault: false,
+      cost: 150,
+      statChips: ['❤️ 155 HP', '🛡️ -15% Obr.', '🌀 +18% AoE', '🐢 -8% SPD'],
+      perkShort: '155 HP • -15% otrzym. obrażeń • +18% AoE • Mroźny pancerz',
+      perkDesc: 'Niepowstrzymany puchaty tank! Zaczyna ze 155 HP i grubym futrem (-15% otrzymywanych obrażeń) oraz +18% zasięgu aur, kosztem nieco wolniejszego chodu (-8% SPD). Każde trafienie schładza wrogów!',
+      lore: 'W ciepłej wełnianej czapce z pomponem i z lodową tarczą śnieżynki przyjmuje na siebie najcięższe fale cieni.',
       bonuses: {
-        maxHpBonus: 30,
-        speedMult: 1.0,
+        maxHpBonus: 55,
+        speedMult: 0.92,
         dmgMult: 1.0,
-        dashCdMult: 1.0,
+        dmgTakenMult: 0.85,
+        areaMult: 1.18,
+        cdMult: 1.0,
+        dashCdMult: 1.05,
         critBonus: 0.0,
         luckBonus: 0.0,
+        healBonusMult: 1.0,
         stardustMult: 1.0,
         extraRerolls: 0,
         extraBanishes: 0,
         slowOnHit: true,
         slowFactor: 0.72,
-        slowDuration: 1.8,
+        slowDuration: 2.0,
         critBurn: false,
         dashStarClone: false
       },
       palette: {
-        fur: '#dceeff',
-        furDark: '#8cbce6',
+        fur: '#eef6ff',
+        furDark: '#9bc4e6',
         belly: '#ffffff',
-        hat: '#3b5b9e',
-        hatTrim: '#9ef0ff',
+        hat: '#5c95cc',
+        hatTrim: '#b8f4ff',
         accent: '#8ce8ff',
         wandTip: '#b5f6ff',
         lightColor: '#9beeff',
-        aura: 'rgba(140, 232, 255, 0.26)'
+        aura: 'rgba(140, 232, 255, 0.28)'
       }
     },
     {
-      id: 'flame',
-      name: 'Lisek Płomienny',
-      title: 'Tkacz Ognistych Lampionów',
-      asset: 'hero_flame',
-      imgSrc: ASSET_PATHS.hero_flame,
+      id: 'raccoon',
+      icon: '🦝',
+      species: 'Szop Pracz',
+      archetype: 'Alchemik Stref / DoT',
+      name: 'Szop Alchemik',
+      title: 'Mistrz Fiolek i Żaru',
+      asset: 'hero_raccoon',
+      imgSrc: ASSET_PATHS.hero_raccoon,
       startWeapon: 'lanterns',
       startWeaponName: 'Lampiony Ognia',
       unlockedByDefault: false,
-      cost: 180,
-      perkShort: 'Kryty podpalają wrogów (+5% kryt)',
-      perkDesc: 'Mistrz ciepłego żaru. Trafienia krytyczne podpalają wrogów na 3 sekundy, zadając ciągłe obrażenia od ognia.',
-      lore: 'Nosi ze sobą wieczny płomyk rozpalony z pierwszego ogniska leśnych dusz. Nigdy nie gaśnie, nawet na śnieżnym szczycie.',
+      cost: 220,
+      statChips: ['❤️ 96 HP', '⏳ -10% CD', '🌀 +16% AoE', '🔥 Kryt=Ogień'],
+      perkShort: '-10% CD • +16% AoE • Kryty podpalają • +1 Wygnanie',
+      perkDesc: 'Sprytny mistrz stref alchemicznych! Krótsze czasy odnowienia (-10% CD) i większy zasięg (+16% AoE) zmieniają arenę w morze płomieni. Trafienia krytyczne (+8%) podpalają wrogów!',
+      lore: 'Z torbą pełną bulgoczących fiolek, pomarańczowym beretem i wiecznym lampionem zamienia każdą polanę w laboratorium żaru.',
       bonuses: {
-        maxHpBonus: 0,
-        speedMult: 1.02,
+        maxHpBonus: -4,
+        speedMult: 1.04,
         dmgMult: 1.0,
-        dashCdMult: 1.0,
-        critBonus: 0.05,
+        dmgTakenMult: 1.0,
+        areaMult: 1.16,
+        cdMult: 0.90,
+        dashCdMult: 0.96,
+        critBonus: 0.08,
         luckBonus: 0.0,
+        healBonusMult: 1.0,
         stardustMult: 1.0,
         extraRerolls: 0,
-        extraBanishes: 0,
+        extraBanishes: 1,
         slowOnHit: false,
         critBurn: true,
-        burnDpsPct: 0.25,
+        burnDpsPct: 0.24,
         burnDuration: 2.8,
         dashStarClone: false
       },
       palette: {
-        fur: '#eb5a28',
-        furDark: '#9e2612',
-        belly: '#ffe3b3',
-        hat: '#5c1f24',
-        hatTrim: '#ffae3b',
-        accent: '#ff7b3b',
+        fur: '#8b837d',
+        furDark: '#47423e',
+        belly: '#e6dfd5',
+        hat: '#d97634',
+        hatTrim: '#7ec850',
+        accent: '#ff8a3b',
         wandTip: '#ffd26a',
-        lightColor: '#ff964f',
-        aura: 'rgba(255, 118, 56, 0.28)'
+        lightColor: '#ffa04f',
+        aura: 'rgba(255, 138, 59, 0.28)'
       }
     },
     {
-      id: 'moon',
-      name: 'Lisek Księżycowy',
-      title: 'Tancerz Srebrnych Sierpów',
-      asset: 'hero_moon',
-      imgSrc: ASSET_PATHS.hero_moon,
+      id: 'hare',
+      icon: '🐇',
+      species: 'Zając',
+      archetype: 'Księżycowy Zabójca',
+      name: 'Zając Księżycowy',
+      title: 'Błysk Srebrnych Sierpów',
+      asset: 'hero_hare',
+      imgSrc: ASSET_PATHS.hero_hare,
       startWeapon: 'crescents',
       startWeaponName: 'Księżycowe Sierpy',
       unlockedByDefault: false,
-      cost: 320,
-      perkShort: 'Sus zostawia wybuchowy klon gwiezdny',
-      perkDesc: 'Każdy Magiczny Sus pozostawia w miejscu startu lśniącego klona, który po chwili wybucha falą gwiezdnej energii.',
-      lore: 'Mówią, że narodził się z odbicia pełni w leśnym stawie. Potrafi być w dwóch miejscach naraz przez mgnienie oka.',
+      cost: 300,
+      statChips: ['❤️ 85 HP', '⚡ +18% SPD', '⚔️ +14% DMG', '🎯 +15% Kryt'],
+      perkShort: '85 HP • +18% SPD • +14% DMG • +15% Kryt • Klon przy Susie',
+      perkDesc: 'Klasyczny glass cannon o zawrotnej prędkości! Ma tylko 85 HP, ale zadaje +14% obrażeń, +15% kryta, biega o 18% szybciej, a każdy Sus (-25% CD) zostawia wybuchowego klona księżycowego!',
+      lore: 'Biały zając z jednym klapniętym uszkiem i granatową peleryną konstelacji. Przeskakuje nad falami wrogów szybciej niż blask księżyca.',
       bonuses: {
-        maxHpBonus: 22,
-        speedMult: 1.08,
-        dmgMult: 1.12,
-        dashCdMult: 0.82,
-        critBonus: 0.10,
+        maxHpBonus: -15,
+        speedMult: 1.18,
+        dmgMult: 1.14,
+        dmgTakenMult: 1.0,
+        areaMult: 1.0,
+        cdMult: 1.0,
+        dashCdMult: 0.75,
+        critBonus: 0.15,
         luckBonus: 0.0,
+        healBonusMult: 1.0,
         stardustMult: 1.0,
         extraRerolls: 0,
         extraBanishes: 0,
         slowOnHit: false,
         critBurn: false,
         dashStarClone: true,
-        cloneDamage: 92,
-        cloneRadius: 145,
-        cloneDelay: 0.65
+        cloneDamage: 98,
+        cloneRadius: 150,
+        cloneDelay: 0.62
       },
       palette: {
-        fur: '#8c94db',
-        furDark: '#4f5494',
-        belly: '#eef2ff',
-        hat: '#232859',
-        hatTrim: '#c7d6ff',
+        fur: '#f0f0fa',
+        furDark: '#a6aedb',
+        belly: '#ffffff',
+        hat: '#2b336b',
+        hatTrim: '#ffe082',
         accent: '#b7c9ff',
         wandTip: '#e5f0ff',
         lightColor: '#b9ccff',
@@ -375,25 +569,33 @@
       }
     },
     {
-      id: 'royal',
-      name: 'Lisek Królewski',
-      title: 'Władca Złotej Gwardii (Przywoływacz)',
-      asset: 'hero_royal',
-      imgSrc: ASSET_PATHS.hero_royal,
+      id: 'beaver',
+      icon: '🦫',
+      species: 'Bóbr',
+      archetype: 'Przywoływacz / Budowniczy',
+      name: 'Bóbr Inżynier',
+      title: 'Arcymistrz Wieżyczek i Roju',
+      asset: 'hero_beaver',
+      imgSrc: ASSET_PATHS.hero_beaver,
       startWeapon: 'totem',
       startWeaponName: 'Leśna Wieżyczka',
       unlockedByDefault: false,
-      cost: 520,
-      perkShort: '+1 Wieżyczka • +15% mocy przywołańców • +20% Pyłu',
-      perkDesc: 'Królewski przywoływacz leśnej gwardii! Stawia o 1 dodatkową Wieżyczkę, wzmacnia przywołańce (+15% szybkostrzelności i +2 pszczółki), zdobywa +20% Pyłu i ma +1 Przelosowanie.',
-      lore: 'Pod jego złotą koroną ożywają starożytne totemy i leśne roje, tworząc niezdobytą fortecę na każdej polanie.',
+      cost: 380,
+      statChips: ['❤️ 120 HP', '🗼 +1 Wieża', '🐝 +2 Pszczółki', '✨ +20% Pyłu'],
+      perkShort: '120 HP • +1 Wieżyczka • +15% mocy przywołańców • +20% Pyłu',
+      perkDesc: 'Niezmordowany budowniczy leśnej fortecy! Zaczyna ze 120 HP, stawia o 1 dodatkową Wieżyczkę, wzywa +2 pszczółki i przyspiesza przywołańce o +15%. Zbiera +20% Pyłu i ma +1 Przelosowanie!',
+      lore: 'W hełmie z żołędziowej czapeczki i mosiężnych goglach potrafi w sekundę wznieść obronną tamę z kryształowych wieżyczek.',
       bonuses: {
-        maxHpBonus: 12,
-        speedMult: 1.03,
+        maxHpBonus: 20,
+        speedMult: 0.98,
         dmgMult: 1.02,
-        dashCdMult: 0.96,
-        critBonus: 0.06,
-        luckBonus: 0.08,
+        dmgTakenMult: 1.0,
+        areaMult: 1.06,
+        cdMult: 1.0,
+        dashCdMult: 0.98,
+        critBonus: 0.04,
+        luckBonus: 0.06,
+        healBonusMult: 1.0,
         stardustMult: 1.20,
         extraRerolls: 1,
         extraBanishes: 0,
@@ -405,15 +607,62 @@
         dashStarClone: false
       },
       palette: {
-        fur: '#f5b841',
-        furDark: '#b87616',
-        belly: '#fff9e6',
-        hat: '#592363',
-        hatTrim: '#ffe27a',
-        accent: '#ffd95e',
-        wandTip: '#fff5b8',
-        lightColor: '#ffe07a',
-        aura: 'rgba(255, 217, 94, 0.30)'
+        fur: '#a86b3e',
+        furDark: '#6b3f1f',
+        belly: '#f5dec2',
+        hat: '#8c5a2b',
+        hatTrim: '#78e08f',
+        accent: '#78f0a4',
+        wandTip: '#9ef7be',
+        lightColor: '#a6f5b8',
+        aura: 'rgba(120, 240, 164, 0.28)'
+      }
+    },
+    {
+      id: 'badger',
+      icon: '🦡',
+      species: 'Borsuk',
+      archetype: 'Kuchnia & Bruiser',
+      name: 'Borsuk Kucharz',
+      title: 'Mistrz Patelni i Uczty',
+      asset: 'hero_badger',
+      imgSrc: ASSET_PATHS.hero_badger,
+      startWeapon: 'skillet',
+      startWeaponName: 'Żeliwna Patelnia',
+      unlockedByDefault: false,
+      cost: 460,
+      statChips: ['❤️ 125 HP', '🛡️ -8% Obr.', '🥞 +18% Leczenia', '🍀 +15% Szczęścia'],
+      perkShort: '125 HP • -8% Obr. • +18% leczenia • +15% Szczęścia • +1 Przelos.',
+      perkDesc: 'Twardy, serdeczny kucharz polany! Ma 125 HP, -8% otrzymywanych obrażeń, +6% kryta i +18% silniejsze leczenie z jagód i placków. Jego +15% Szczęścia sprzyja rzadkim kartom i skrzyniom!',
+      lore: 'W śnieżnobiałej czapce kucharskiej i z ciężką żeliwną patelnią potrafi jednocześnie rozbić zastęp goblinów i usmażyć naleśniki.',
+      bonuses: {
+        maxHpBonus: 25,
+        speedMult: 0.95,
+        dmgMult: 1.02,
+        dmgTakenMult: 0.92,
+        areaMult: 1.05,
+        cdMult: 1.0,
+        dashCdMult: 1.0,
+        critBonus: 0.06,
+        luckBonus: 0.15,
+        healBonusMult: 1.18,
+        stardustMult: 1.05,
+        extraRerolls: 1,
+        extraBanishes: 0,
+        slowOnHit: false,
+        critBurn: false,
+        dashStarClone: false
+      },
+      palette: {
+        fur: '#646268',
+        furDark: '#36343a',
+        belly: '#f5f2eb',
+        hat: '#ffffff',
+        hatTrim: '#d94436',
+        accent: '#ffd066',
+        wandTip: '#ffe694',
+        lightColor: '#ffd97a',
+        aura: 'rgba(255, 208, 102, 0.28)'
       }
     }
   ];
@@ -2646,7 +2895,7 @@
   const META_UPGRADES_BY_ID = Object.fromEntries(META_UPGRADES.map((u) => [u.id, u]));
 
   /* ==========================================================================
-     9B. WIELKIE CZARY / ULTIMATES (6 UNIKALNYCH MOCY — PO 1 DLA KAŻDEGO LISKA)
+     9B. WIELKIE CZARY / ULTIMATES (7 UNIKALNYCH MOCY — PO 1 DLA KAŻDEGO BOHATERA)
   ========================================================================== */
 
   const ULTIMATES = {
@@ -2670,107 +2919,131 @@
         shockwaveRadius: 960
       }
     },
-    autumn: {
-      id: 'autumn_tornado',
-      foxId: 'autumn',
-      name: 'Tornado Złotych Liści',
+    lynx: {
+      id: 'lynx_tornado',
+      foxId: 'lynx',
+      name: 'Burza Pazurów i Liści',
       icon: '🌪️',
       color: '#ff9d47',
       glowColor: 'rgba(255, 157, 71, 0.78)',
       chargeKills: 36,
       duration: 5.0,
-      shortDesc: '5 s hiper-prędkości, wir tnący wrogów wokół i przyciągający XP.',
-      description: 'Otacza Liska złotym cyklonem jesiennych liści na 5 sekund — drastycznie przyspiesza bieg, tnie wrogów w wirze i wciąga kryształki XP z okolicy!',
+      shortDesc: '5 s hiper-prędkości, tnący wir pazurów i liści oraz przyciąganie XP.',
+      description: 'Otacza Rysia jesiennym cyklonem cięć i liści na 5 sekund — drastycznie przyspiesza bieg, skraca CD Susu o połowę, tnie wrogów w wirze i wciąga XP!',
       params: {
         speedMult: 1.55,
         dashCdMult: 0.50,
         vortexRadius: 215,
-        tickDamage: 48,
+        tickDamage: 52,
         tickInterval: 0.22,
         pullXpRadius: 720,
-        invulnStartSec: 0.6
+        invulnStartSec: 0.65
       }
     },
-    frost: {
-      id: 'frost_timestop',
-      foxId: 'frost',
-      name: 'Zatrzymanie Czasu w Lodzie',
+    bear: {
+      id: 'bear_timestop',
+      foxId: 'bear',
+      name: 'Zatrzymanie Czasu Mrozu',
       icon: '❄️',
       color: '#8ce8ff',
       glowColor: 'rgba(140, 232, 255, 0.80)',
       chargeKills: 40,
       duration: 5.5,
       shortDesc: 'Zamraża wszystkich wrogów i pociski na 5,5 s, +50% kryta na zamrożonych.',
-      description: 'Zatrzymuje czas mroźnym tchnieniem na 5,5 s — zamraża wrogów i wrogie pociski w miejscu, dając +50% szansy na kryty przeciwko zamrożonym!',
+      description: 'Miś Polarny uderza lodową tarczą i zatrzymuje czas mroźną kopułą na 5,5 s — zamraża wrogów i pociski w miejscu, dając +50% szansy na kryty!',
       params: {
         freezeEnemies: true,
         freezeProjectiles: true,
         bossSlowFactor: 0.20,
         bonusCritOnFrozen: 0.50,
-        initialDamage: 95,
+        initialDamage: 105,
         shatterBonusMult: 1.25
       }
     },
-    flame: {
-      id: 'flame_phoenix',
-      foxId: 'flame',
-      name: 'Lot Ognistego Feniksa',
+    raccoon: {
+      id: 'raccoon_phoenix',
+      foxId: 'raccoon',
+      name: 'Alchemia Płomienia Feniksa',
       icon: '🔥',
       color: '#ff6e3b',
       glowColor: 'rgba(255, 110, 59, 0.82)',
-      chargeKills: 44,
+      chargeKills: 42,
       duration: 3.0,
-      shortDesc: 'Fale płomieni feniksa podpalające cały ekran + leczy 10% HP.',
-      description: 'Wzywa skrzydła Ognistego Feniksa — 3 fale płomieni podpalają cały ekran, niszczą wrogie pociski i leczą 10% maks. HP!',
+      shortDesc: '3 fale ognia alchemicznego podpalające ekran, usuwa pociski i leczy 12% HP.',
+      description: 'Szop Alchemik rozbija fiolkę Feniksa — 3 potężne fale żaru podpalają cały ekran, niszczą wrogie pociski i leczą 12% maks. HP!',
       params: {
         waves: 3,
-        waveDamage: 105,
-        burnDps: 28,
-        burnDuration: 4.0,
-        healPct: 0.10,
+        waveDamage: 112,
+        burnDps: 32,
+        burnDuration: 4.2,
+        healPct: 0.12,
         clearProjectilesInWave: true
       }
     },
-    moon: {
-      id: 'moon_eclipse',
-      foxId: 'moon',
-      name: 'Zaćmienie Cieni',
+    hare: {
+      id: 'hare_eclipse',
+      foxId: 'hare',
+      name: 'Taniec Klonów Księżyca',
       icon: '🌑',
       color: '#b7c9ff',
       glowColor: 'rgba(183, 201, 255, 0.82)',
       chargeKills: 36,
       duration: 3.5,
       shortDesc: '4 orbitujące wybuchowe klony księżycowe + 3,5 s nietykalności cienia.',
-      description: 'Lisek staje się nietykalnym cieniem pełni na 3,5 s i przyzywa 4 orbitujące klony księżycowe, które eksplodują potężną falą gwiezdną!',
+      description: 'Zając Księżycowy staje się nietykalnym cieniem pełni na 3,5 s i przyzywa 4 orbitujące klony, które na końcu eksplodują srebrną falą!',
       params: {
         invulnerable: true,
         cloneCount: 4,
-        orbitRadius: 115,
-        orbitSpeed: 4.2,
-        cloneExplosionDamage: 165,
-        cloneExplosionRadius: 145,
-        speedMult: 1.25
+        orbitRadius: 118,
+        orbitSpeed: 4.4,
+        cloneExplosionDamage: 175,
+        cloneExplosionRadius: 150,
+        speedMult: 1.28
       }
     },
-    royal: {
-      id: 'royal_gold_rain',
-      foxId: 'royal',
-      name: 'Złoty Deszcz Pyłu',
-      icon: '👑',
-      color: '#ffd95e',
-      glowColor: 'rgba(255, 217, 94, 0.84)',
+    beaver: {
+      id: 'beaver_fortress',
+      foxId: 'beaver',
+      name: 'Forteca Bobra',
+      icon: '🦫',
+      color: '#78f0a4',
+      glowColor: 'rgba(120, 240, 164, 0.84)',
       chargeKills: 35,
       duration: 4.5,
-      shortDesc: 'Deszcz złotych fal harfy zamieniający pokonanych w bonusowy Pył i jagody!',
-      description: 'Rozbrzmiewa królewska symfonia — przez 4,5 s spadają złote fale harfy, a pokonani wrogowie rozsypują dodatkowy Gwiezdny Pył i lecznicze jagody!',
+      shortDesc: 'Złote fale inżyniera, natychmiast 2 szmaragdowe wieżyczki, magnes XP i bonusowy Pył!',
+      description: 'Bóbr uderza szmaragdowym młotkiem — stawia 2 natychmiastowe wieżyczki obronne, wysyła 5 fal energii i zamienia pokonanych w bonusowy Gwiezdny Pył i jagody!',
       params: {
         waves: 5,
-        waveDamage: 120,
+        waveDamage: 118,
         waveRadius: 340,
+        bonusTurrets: 2,
         killsPerStardust: 4,
         maxStardustPerCast: 25,
         berryDropChance: 0.16,
         xpMagnet: true
+      }
+    },
+    badger: {
+      id: 'badger_feast',
+      foxId: 'badger',
+      name: 'Wielka Uczta Borsuka',
+      icon: '🍳',
+      color: '#ffd066',
+      glowColor: 'rgba(255, 208, 102, 0.85)',
+      chargeKills: 42,
+      duration: 4.0,
+      shortDesc: 'Potężny 360° BONK zmiatający pociski + 3 gorące placki leczące + szał kuchni!',
+      description: 'Borsuk uderza żeliwną patelnią w ziemię — ogłusza wrogów i zmiata pociski w 360°, rozrzuca 3 gorące placki leczące i daje 4 s szału kuchni (+26% SPD, +28% DMG)!',
+      params: {
+        clearEnemyProjectiles: true,
+        slamDamage: 205,
+        slamRadius: 320,
+        stunDuration: 1.4,
+        knockback: 420,
+        pancakes: 3,
+        pancakeHeal: 9,
+        speedMult: 1.26,
+        dmgMult: 1.28
       }
     }
   };
@@ -3333,10 +3606,10 @@
     },
     {
       id: 'all_foxes',
-      name: 'Rada Sześciu Lisków',
-      icon: '🦊',
-      reward: 180,
-      description: 'Odblokuj wszystkich 6 grywalnych Lisków.',
+      name: 'Drużyna Zaczarowanej Polany',
+      icon: '🐾',
+      reward: 220,
+      description: 'Odblokuj wszystkich 7 zwierzęcych bohaterów Zaczarowanej Polany.',
       progress: (s) => ({ current: Math.min(FOXES.length, s.unlockedFoxes.length), target: FOXES.length }),
       check: (s) => s.unlockedFoxes.length >= FOXES.length
     },
@@ -3389,8 +3662,8 @@
       id: 'unlock_all_weapons',
       name: 'Arsenał Legendy',
       icon: '✨',
-      reward: 220,
-      description: 'Odblokuj wszystkie 12 broni w Księdze Kronik poprzez wyzwania.',
+      reward: 240,
+      description: 'Odblokuj wszystkie 21 broni w Księdze Kronik poprzez wyzwania.',
       progress: (s) => ({ current: Math.min(WEAPONS_LIST.length, (s.unlockedWeapons || DEFAULT_UNLOCKED_WEAPONS).length), target: WEAPONS_LIST.length }),
       check: (s) => (s.unlockedWeapons || DEFAULT_UNLOCKED_WEAPONS).length >= WEAPONS_LIST.length
     }
@@ -3402,8 +3675,22 @@
      11. FUNKCJE POMOCNICZE (EWOLUCJE, BILANS PYŁU, BESTIARIUSZ, ULTIMATES)
   ========================================================================== */
 
+  const LEGACY_FOX_TO_HERO = {
+    autumn: 'lynx',
+    frost: 'bear',
+    flame: 'raccoon',
+    moon: 'hare',
+    royal: 'beaver'
+  };
+
   function getFox(id) {
-    return FOXES_BY_ID[id] || FOXES[0];
+    if (FOXES_BY_ID[id]) return FOXES_BY_ID[id];
+    if (LEGACY_FOX_TO_HERO[id] && FOXES_BY_ID[LEGACY_FOX_TO_HERO[id]]) return FOXES_BY_ID[LEGACY_FOX_TO_HERO[id]];
+    return FOXES[0];
+  }
+
+  function getFoxSkin(id) {
+    return FOX_SKINS_BY_ID[id] || FOX_SKINS[0];
   }
 
   function getStage(id) {
@@ -3436,7 +3723,9 @@
   }
 
   function getUltimate(foxId) {
-    return ULTIMATES[foxId] || ULTIMATES.star;
+    if (ULTIMATES[foxId]) return ULTIMATES[foxId];
+    if (LEGACY_FOX_TO_HERO[foxId] && ULTIMATES[LEGACY_FOX_TO_HERO[foxId]]) return ULTIMATES[LEGACY_FOX_TO_HERO[foxId]];
+    return ULTIMATES.star;
   }
 
   /**
@@ -3537,9 +3826,11 @@
       metaUpgrades[u.id] = 0;
     }
     return {
-      version: 4,
+      version: 5,
       stardust: 0,
       unlockedFoxes: FOXES.filter((f) => f.unlockedByDefault).map((f) => f.id),
+      unlockedFoxSkins: FOX_SKINS.filter((s) => s.unlockedByDefault).map((s) => s.id),
+      selectedFoxSkin: 'star',
       unlockedStages: STAGES.filter((s) => s.unlockedByDefault).map((s) => s.id),
       unlockedWeapons: DEFAULT_UNLOCKED_WEAPONS.slice(),
       clearedStages: [],
@@ -3629,6 +3920,30 @@
     const state = createDefaultState();
     state.stardust = Math.max(0, Math.floor(Number(raw.stardust) || 0));
     state.unlockedFoxes = uniqueValidIds(raw.unlockedFoxes, FOXES_BY_ID, def.unlockedFoxes);
+    state.unlockedFoxSkins = uniqueValidIds(raw.unlockedFoxSkins, FOX_SKINS_BY_ID, def.unlockedFoxSkins);
+
+    // Płynna migracja zapisów sprzed v5.0 (stare Liski → Skórki Liska + wykupione klasy → nowe zwierzęta!)
+    const isLegacySave = (Number(raw.version) || 0) < 5;
+    if (Array.isArray(raw.unlockedFoxes)) {
+      for (const oldId of raw.unlockedFoxes) {
+        if (FOX_SKINS_BY_ID[oldId] && !state.unlockedFoxSkins.includes(oldId)) {
+          state.unlockedFoxSkins.push(oldId);
+        }
+        // Płatne stare Liski (flame/moon/royal) przenoszą też odblokowanie swojego nowego archetypu!
+        if (isLegacySave && (oldId === 'flame' || oldId === 'moon' || oldId === 'royal')) {
+          const mappedHero = LEGACY_FOX_TO_HERO[oldId];
+          if (mappedHero && FOXES_BY_ID[mappedHero] && !state.unlockedFoxes.includes(mappedHero)) {
+            state.unlockedFoxes.push(mappedHero);
+          }
+        }
+      }
+    }
+    if (typeof raw.selectedFoxSkin === 'string' && state.unlockedFoxSkins.includes(raw.selectedFoxSkin)) {
+      state.selectedFoxSkin = raw.selectedFoxSkin;
+    } else if (isLegacySave && raw.lastSelection && FOX_SKINS_BY_ID[raw.lastSelection.foxId] && state.unlockedFoxSkins.includes(raw.lastSelection.foxId)) {
+      state.selectedFoxSkin = raw.lastSelection.foxId;
+    }
+
     state.unlockedStages = uniqueValidIds(raw.unlockedStages, STAGES_BY_ID, def.unlockedStages);
     state.unlockedWeapons = uniqueValidIds(raw.unlockedWeapons, WEAPONS, DEFAULT_UNLOCKED_WEAPONS);
     state.clearedStages = uniqueValidIds(raw.clearedStages, STAGES_BY_ID, []);
@@ -3654,7 +3969,7 @@
       }
     }
 
-    // Mroczny Księżyc i Wyzwania Dnia (bezpieczna migracja z zapisu v2/v3)
+    // Mroczny Księżyc i Wyzwania Dnia (bezpieczna migracja z zapisu v2/v3/v4)
     state.activeDarkMoonIds = uniqueValidIds(raw.activeDarkMoonIds, DARK_MOON_MODS_BY_ID, []);
 
     let maxStageDarkMoon = 0;
@@ -3685,7 +4000,7 @@
         .map((e) => ({
           score: Math.max(0, Math.floor(Number(e.score) || 0)),
           victory: Boolean(e.victory),
-          foxId: FOXES_BY_ID[e.foxId] ? e.foxId : 'star',
+          foxId: FOXES_BY_ID[e.foxId] ? e.foxId : (LEGACY_FOX_TO_HERO[e.foxId] || 'star'),
           stageId: STAGES_BY_ID[e.stageId] ? e.stageId : 'meadow',
           modeId: SESSION_MODES_BY_ID[e.modeId] ? e.modeId : 'classic',
           durationSec: Math.max(0, Math.floor(Number(e.durationSec) || 0)),
@@ -3712,8 +4027,11 @@
     syncWeaponUnlocksInState(state);
 
     if (raw.lastSelection && typeof raw.lastSelection === 'object') {
-      if (state.unlockedFoxes.includes(raw.lastSelection.foxId)) {
-        state.lastSelection.foxId = raw.lastSelection.foxId;
+      const selFox = raw.lastSelection.foxId;
+      if (state.unlockedFoxes.includes(selFox)) {
+        state.lastSelection.foxId = selFox;
+      } else if (LEGACY_FOX_TO_HERO[selFox] && state.unlockedFoxes.includes(LEGACY_FOX_TO_HERO[selFox])) {
+        state.lastSelection.foxId = LEGACY_FOX_TO_HERO[selFox];
       }
       if (state.unlockedStages.includes(raw.lastSelection.stageId)) {
         state.lastSelection.stageId = raw.lastSelection.stageId;
@@ -3895,6 +4213,43 @@
         cost: fox.cost,
         stardust: state.stardust,
         newlyUnlockedAchievements
+      };
+    }
+
+    function unlockFoxSkin(skinId) {
+      const skin = FOX_SKINS_BY_ID[skinId];
+      if (!skin) return { ok: false, reason: 'unknown_skin' };
+      if (state.unlockedFoxSkins.includes(skinId)) {
+        return { ok: false, reason: 'already_unlocked' };
+      }
+      if (state.stardust < skin.cost) {
+        return { ok: false, reason: 'insufficient_stardust', required: skin.cost, have: state.stardust };
+      }
+      state.stardust -= skin.cost;
+      state.unlockedFoxSkins.push(skinId);
+      state.selectedFoxSkin = skinId;
+      state.stats.totalStardustSpent += skin.cost;
+      save();
+      return {
+        ok: true,
+        skinId,
+        cost: skin.cost,
+        stardust: state.stardust,
+        selectedFoxSkin: state.selectedFoxSkin
+      };
+    }
+
+    function selectFoxSkin(skinId) {
+      const skin = FOX_SKINS_BY_ID[skinId];
+      if (!skin) return { ok: false, reason: 'unknown_skin' };
+      if (!state.unlockedFoxSkins.includes(skinId)) {
+        return { ok: false, reason: 'locked' };
+      }
+      state.selectedFoxSkin = skinId;
+      save();
+      return {
+        ok: true,
+        skinId: state.selectedFoxSkin
       };
     }
 
@@ -4269,7 +4624,7 @@
       return JSON.stringify(
         {
           app: 'lisek_kroniki_gwiazd',
-          formatVersion: 4,
+          formatVersion: 5,
           exportedAt: new Date().toISOString(),
           state: normalizeState(state)
         },
@@ -4307,6 +4662,8 @@
       const knownKeys = [
         'stardust',
         'unlockedFoxes',
+        'unlockedFoxSkins',
+        'selectedFoxSkin',
         'unlockedStages',
         'unlockedWeapons',
         'clearedStages',
@@ -4342,7 +4699,10 @@
         return { ok: false, error: 'Nieprawidłowa struktura ustawień w zapisie.' };
       }
       if (candidate.unlockedFoxes !== undefined && !Array.isArray(candidate.unlockedFoxes)) {
-        return { ok: false, error: 'Nieprawidłowa lista odblokowanych Lisków.' };
+        return { ok: false, error: 'Nieprawidłowa lista odblokowanych bohaterów.' };
+      }
+      if (candidate.unlockedFoxSkins !== undefined && !Array.isArray(candidate.unlockedFoxSkins)) {
+        return { ok: false, error: 'Nieprawidłowa lista odblokowanych skórek Liska.' };
       }
       if (candidate.unlockedStages !== undefined && !Array.isArray(candidate.unlockedStages)) {
         return { ok: false, error: 'Nieprawidłowa lista odblokowanych etapów.' };
@@ -4465,6 +4825,8 @@
       buyMetaUpgrade,
       refundAllMetaUpgrades,
       unlockFox,
+      unlockFoxSkin,
+      selectFoxSkin,
       unlockStage,
       isWeaponUnlocked,
       checkWeaponUnlocks,
@@ -4501,8 +4863,11 @@
   const LisekData = {
     STORAGE_KEY,
     ASSET_PATHS,
+    FOX_SKINS,
+    FOX_SKINS_BY_ID,
     FOXES,
     FOXES_BY_ID,
+    LEGACY_FOX_TO_HERO,
     STAGES,
     STAGES_BY_ID,
     SESSION_MODES,
@@ -4545,6 +4910,7 @@
     MetaStore,
     createMetaStore,
     getFox,
+    getFoxSkin,
     getStage,
     getSessionMode,
     getWeapon,

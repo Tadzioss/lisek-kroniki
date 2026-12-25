@@ -2525,7 +2525,8 @@
       const t = ctx.currentTime;
 
       switch (id) {
-        // Tornado Złotych Liści — swirling woodland wind gusts + rustling leaves + Dorian harp whirl
+        // Burza Pazurów i Liści (`lynx` / legacy `autumn`)
+        case 'lynx':
         case 'autumn': {
           // Primary swirling wind gust
           this._playNoise({
@@ -2572,7 +2573,8 @@
           break;
         }
 
-        // Zatrzymanie Czasu w Lodzie — crystalline time-freeze sweep + descending enchanted clock bells
+        // Zatrzymanie Czasu Mrozu (`bear` / legacy `frost`)
+        case 'bear':
         case 'frost': {
           // Icy crystal flash
           this._playNoise({
@@ -2630,7 +2632,8 @@
           break;
         }
 
-        // Lot Ognistego Feniksa — blazing warm phoenix burst + soaring golden horn & fiery flare
+        // Alchemia Płomienia Feniksa (`raccoon` / legacy `flame`)
+        case 'raccoon':
         case 'flame': {
           // Deep warm phoenix ignition thump
           this._playTone({
@@ -2680,7 +2683,8 @@
           break;
         }
 
-        // Zaćmienie Cieni — dark-silvery nocturnal chord + shadowy bass resonance
+        // Taniec Klonów Księżyca (`hare` / legacy `moon`)
+        case 'hare':
         case 'moon': {
           // Deep velvety eclipse bass foundation (G2 + D3)
           this._playTone({
@@ -2734,17 +2738,18 @@
           break;
         }
 
-        // Złoty Deszcz Pyłu — majestic royal harp chord + shimmering shower of golden coins!
+        // Forteca Bobra (`beaver` / legacy `royal`)
+        case 'beaver':
         case 'royal': {
           // Regal golden forest horn fifth
           this._playForestHorn(293.66, t, 0.78, 0.082, this.sfxBus);
           this._playForestHorn(440.0, t + 0.05, 0.74, 0.058, this.sfxBus);
-          // Grand sweeping royal harp glissando (Dmaj9)
+          // Grand sweeping emerald-gold harp glissando (Dmaj9)
           const royalHarp = [293.66, 440.0, 587.33, 739.99, 880.0, 1108.73, 1174.66, 1479.98, 1760.0];
           for (let i = 0; i < royalHarp.length; i++) {
             this._playHarp(royalHarp[i], t + i * 0.036, 0.92, 0.064, this.sfxBus);
           }
-          // Sparkling rain of golden coins (staggered metallic coin clinks)
+          // Sparkling builder chime & golden coins
           const coinFreqs = [2217.46, 2637.02, 2349.32, 2959.96, 3135.96, 2793.83, 3520.0, 2637.02, 3951.07];
           for (let i = 0; i < coinFreqs.length; i++) {
             const dt = 0.2 + i * 0.072 + (i % 2) * 0.016;
@@ -2765,6 +2770,52 @@
               attack: 0.002,
               time: t + dt + 0.006
             });
+          }
+          break;
+        }
+
+        // Wielka Uczta Borsuka (`badger`) — resonant cast-iron skillet BONK gong + festive sizzle & brass chord!
+        case 'badger': {
+          // Giant cast-iron skillet BONK!
+          this._playTone({
+            freq: 220.0,
+            freqEnd: 74.0,
+            dur: 0.55,
+            type: 'triangle',
+            vol: 0.115,
+            attack: 0.004,
+            time: t,
+            filterFreq: 1400,
+            filterEnd: 260
+          });
+          const gongPartials = [415.3, 622.25, 892.0, 1244.5];
+          for (let i = 0; i < gongPartials.length; i++) {
+            this._playTone({
+              freq: gongPartials[i],
+              dur: 0.62 - i * 0.08,
+              type: 'sine',
+              vol: 0.048 / (i * 0.45 + 1),
+              attack: 0.003,
+              time: t
+            });
+          }
+          // Sizzling pancake burst
+          this._playNoise({
+            startTime: t + 0.08,
+            dur: 0.52,
+            vol: 0.062,
+            attack: 0.03,
+            filterType: 'highpass',
+            freqStart: 2800,
+            freqEnd: 5400,
+            q: 1.2
+          });
+          // Jolly warm feast horn & harp arpeggio
+          this._playForestHorn(261.63, t + 0.06, 0.72, 0.082, this.sfxBus);
+          this._playForestHorn(392.0, t + 0.12, 0.68, 0.058, this.sfxBus);
+          const feastNotes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+          for (let i = 0; i < feastNotes.length; i++) {
+            this._playHarp(feastNotes[i], t + 0.12 + i * 0.045, 0.65, 0.06, this.sfxBus);
           }
           break;
         }

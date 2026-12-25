@@ -767,6 +767,15 @@
       const modeId = daily && daily.modeId ? daily.modeId : o.modeId;
 
       const fox = data.getFox(foxId);
+      const foxSkinId = fox.id === 'star'
+        ? (o.foxSkinId || (ms && ms.getState().selectedFoxSkin) || 'star')
+        : null;
+      const foxSkinDef = (fox.id === 'star' && typeof data.getFoxSkin === 'function')
+        ? data.getFoxSkin(foxSkinId)
+        : null;
+      const foxAsset = foxSkinDef ? foxSkinDef.asset : fox.asset;
+      const foxImgSrc = foxSkinDef ? foxSkinDef.imgSrc : fox.imgSrc;
+      const foxPalette = foxSkinDef ? foxSkinDef.palette : fox.palette;
       const stage = data.getStage(stageId);
       const mode = data.getSessionMode(modeId);
       const meta = ms ? ms.getMetaBonuses() : {};
@@ -830,6 +839,10 @@
 
       this.run = {
         fox,
+        foxSkinId: foxSkinDef ? foxSkinDef.id : null,
+        foxAsset,
+        foxImgSrc,
+        foxPalette,
         stage,
         mode,
         meta,
@@ -1235,25 +1248,31 @@
       // Premie aktywnego Wielkiego Czaru (Ult)
       let ultSpeedMult = 1.0;
       let ultDashCdMult = 1.0;
+      let ultDmgMult = 1.0;
       if (r.ult && r.ult.active) {
         const up = r.ult.def.params || {};
-        if (r.fox.id === 'autumn') {
-          ultSpeedMult = up.speedMult || 1.45;
+        if (r.fox.id === 'lynx') {
+          ultSpeedMult = up.speedMult || 1.55;
           ultDashCdMult = up.dashCdMult || 0.50;
-        } else if (r.fox.id === 'moon') {
-          ultSpeedMult = up.speedMult || 1.25;
+        } else if (r.fox.id === 'hare') {
+          ultSpeedMult = up.speedMult || 1.28;
+        } else if (r.fox.id === 'badger') {
+          ultSpeedMult = up.speedMult || 1.30;
+          ultDmgMult = up.dmgMult || 1.35;
         }
       }
 
-      const dmgMult = (foxB.dmgMult || 1) * (meta.dmgMult || 1) * (1 + powerLvl * 0.12 + buffDmg + rb.dmgPct) * (dm.dmgMult || 1);
+      const dmgMult = (foxB.dmgMult || 1) * (meta.dmgMult || 1) * (1 + powerLvl * 0.12 + buffDmg + rb.dmgPct) * (dm.dmgMult || 1) * ultDmgMult;
       const speedMult = (foxB.speedMult || 1) * (meta.speedMult || 1) * (1 + windLvl * 0.10 + buffSpeed + rb.speedPct) * (dm.speedMult || 1) * ultSpeedMult;
       const speed = 225 * speedMult;
 
-      const rawCdMult = (meta.cooldownMult || 1) * (1 - tomeLvl * 0.10) * (1 - rb.cdReductionPct) * (dm.cooldownMult || 1);
+      const rawCdMult = (foxB.cdMult || 1) * (meta.cooldownMult || 1) * (1 - tomeLvl * 0.10) * (1 - rb.cdReductionPct) * (dm.cooldownMult || 1);
       const cdFloor = dm.cooldownMult && dm.cooldownMult < 0.7 ? 0.18 : 0.32;
       const cdMult = Math.max(cdFloor, rawCdMult);
 
-      const areaMult = (meta.areaMult || 1) * (1 + moonLvl * 0.12);
+      const areaMult = (foxB.areaMult || 1) * (meta.areaMult || 1) * (1 + moonLvl * 0.12);
+      const dmgTakenMult = clamp(foxB.dmgTakenMult || 1.0, 0.45, 1.5);
+      const healBonusMult = Math.max(0.5, foxB.healBonusMult || 1.0);
       const synCritBonus = nextSynSet.has('lunar_ballad') ? 0.15 : 0;
       const critChance = clamp(0.06 + (foxB.critBonus || 0) + (meta.critChanceBonus || 0) + cloverLvl * 0.08 + (dm.critBonus || 0) + synCritBonus, 0.05, 0.94);
       const baseCritMult = 1.65 + cloverLvl * 0.12;
@@ -1279,6 +1298,8 @@
 
       r.stats = {
         dmgMult,
+        dmgTakenMult,
+        healBonusMult,
         speed,
         speedMult,
         cdMult,
@@ -1448,8 +1469,9 @@
           modeState: this.modeState,
           summary: {
             foxId: r.fox.id,
+            foxSkinId: r.foxSkinId || null,
             foxName: r.fox.name,
-            foxImgSrc: r.fox.imgSrc,
+            foxImgSrc: r.foxImgSrc || r.fox.imgSrc,
             stageId: r.stage.id,
             stageName: r.stage.name,
             stageRoman: r.stage.roman || '',
@@ -1467,6 +1489,7 @@
             isDaily: Boolean(r.dailyChallenge)
           },
           foxId: r.fox.id,
+          foxSkinId: r.foxSkinId || null,
           stageId: r.stage.id,
           modeId: r.mode.id,
           darkMoonIds: Array.isArray(r.darkMoonIds) ? r.darkMoonIds.slice() : [],
@@ -1619,6 +1642,15 @@
       const stage = data.getStage(snap.stageId);
       const mode = data.getSessionMode(snap.modeId || 'classic');
       const ms = this._getMetaStore();
+      const foxSkinId = fox.id === 'star'
+        ? (snap.foxSkinId || (ms && ms.getState().selectedFoxSkin) || 'star')
+        : null;
+      const foxSkinDef = (fox.id === 'star' && typeof data.getFoxSkin === 'function')
+        ? data.getFoxSkin(foxSkinId)
+        : null;
+      const foxAsset = foxSkinDef ? foxSkinDef.asset : fox.asset;
+      const foxImgSrc = foxSkinDef ? foxSkinDef.imgSrc : fox.imgSrc;
+      const foxPalette = foxSkinDef ? foxSkinDef.palette : fox.palette;
       const meta = ms && typeof ms.getMetaBonuses === 'function' ? ms.getMetaBonuses() : {};
       const rawDarkMoonIds = Array.isArray(snap.darkMoonIds) ? snap.darkMoonIds.slice() : [];
       const darkMoon = typeof data.computeDarkMoonTotals === 'function'
@@ -1708,6 +1740,10 @@
 
       this.run = {
         fox,
+        foxSkinId: foxSkinDef ? foxSkinDef.id : null,
+        foxAsset,
+        foxImgSrc,
+        foxPalette,
         stage,
         mode,
         meta,
@@ -2120,13 +2156,13 @@
             });
           }
         }
-      } else if (foxId === 'autumn') {
-        // Tornado Złotych Liści: +prędkość, krótszy CD Susu, ciągłe cięcie i silny magnes XP
-        pl.invulnTimer = Math.max(pl.invulnTimer, p.invulnStartSec || 0.6);
+      } else if (foxId === 'lynx') {
+        // Burza Pazurów i Liści: +prędkość, krótszy CD Susu, ciągłe cięcie i silny magnes XP
+        pl.invulnTimer = Math.max(pl.invulnTimer, p.invulnStartSec || 0.65);
         this._recomputeStats();
-      } else if (foxId === 'frost') {
-        // Zatrzymanie Czasu w Lodzie: zamraża wszystkich wrogów i pociski + początkowe obrażenia
-        const initDmg = (p.initialDamage || 95) * r.stats.dmgMult;
+      } else if (foxId === 'bear') {
+        // Zatrzymanie Czasu Mrozu: zamraża wszystkich wrogów i pociski + początkowe obrażenia
+        const initDmg = (p.initialDamage || 105) * r.stats.dmgMult;
         for (const e of r.enemies) {
           if (e.hp <= 0) continue;
           if (distSq(pl.x, pl.y, e.x, e.y) <= 950 * 950) {
@@ -2139,22 +2175,22 @@
             this._hitEnemy(e, initDmg, { sourceId: 'ultimate', color: '#8ce8ff' });
           }
         }
-      } else if (foxId === 'flame') {
-        // Lot Ognistego Feniksa: natychmiastowe leczenie 25% HP + 3 fale ognia podpalające ekran
-        const healAmt = Math.max(1, Math.round(pl.maxHp * (p.healPct || 0.25)));
+      } else if (foxId === 'raccoon') {
+        // Alchemia Płomienia Feniksa: natychmiastowe leczenie + 3 fale ognia podpalające ekran
+        const healAmt = Math.max(1, Math.round(pl.maxHp * (p.healPct || 0.12) * (r.stats.healBonusMult || 1) * (r.darkMoon.healMult || 1)));
         pl.hp = Math.min(pl.maxHp, pl.hp + healAmt);
         this._addFloatText(pl.x, pl.y - 42, `+${healAmt} HP`, '#78f5ad', 1.3);
         this._audio('heal');
         this._fireFlameUltWave();
         u.wavesFired = 1;
         u.waveTimer = (u.activeDuration / Math.max(1, p.waves || 3));
-      } else if (foxId === 'moon') {
-        // Zaćmienie Cieni: 3.5s nietykalności + 4 orbitujące wybuchowe klony gwiezdne
+      } else if (foxId === 'hare') {
+        // Taniec Klonów Księżyca: 3.5s nietykalności + 4 orbitujące wybuchowe klony księżycowe
         pl.invulnTimer = Math.max(pl.invulnTimer, u.activeDuration);
         const cloneCount = p.cloneCount || 4;
         for (let i = 0; i < cloneCount; i++) {
           const a = (i / cloneCount) * TAU;
-          const orbR = p.orbitRadius || 115;
+          const orbR = p.orbitRadius || 118;
           u.orbits.push({
             angleOffset: a,
             x: pl.x + Math.cos(a) * orbR,
@@ -2163,16 +2199,91 @@
           });
         }
         this._recomputeStats();
-      } else if (foxId === 'royal') {
-        // Złoty Deszcz Pyłu: fale harfy po ekranie, bonusowy Pył i jagody za zabójstwa
+      } else if (foxId === 'beaver') {
+        // Forteca Bobra: magnes XP + 2 natychmiastowe szmaragdowe wieżyczki + fale energii i bonusowy Pył!
         if (p.xpMagnet) {
           for (const pk of r.pickups) {
             if (pk.type === 'xp' || pk.type === 'stardust') pk.magnetized = true;
           }
         }
+        const bonusTurrets = p.bonusTurrets || 2;
+        const baseAng = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
+        for (let ti = 0; ti < bonusTurrets; ti++) {
+          const a = baseAng + (ti === 0 ? -0.95 : 0.95);
+          const pt = this._findClearGroundPoint(pl.x + Math.cos(a) * 68, pl.y + Math.sin(a) * 68, 22);
+          r.turrets.push({
+            sourceId: 'ultimate',
+            evolved: true,
+            x: pt.x,
+            y: pt.y,
+            aimAngle: a,
+            damage: 44 * r.stats.dmgMult,
+            fireRate: 0.42,
+            fireTimer: 0.08,
+            range: 390 * r.stats.areaMult,
+            burst: 2,
+            pierce: 1,
+            auraFireBoost: 0.15,
+            life: 14.0,
+            maxLife: 14.0,
+            recoil: 0,
+            boosted: true,
+            pulsePhase: Math.random() * TAU
+          });
+          this._spawnPhysicalBurst(pt.x, pt.y, 'dust_puff', '#9effdf', 5, 95);
+          this._spawnBurst(pt.x, pt.y - 12, '#78f0a4', 12, 160);
+        }
         this._fireRoyalUltWave();
         u.wavesFired = 1;
         u.waveTimer = (u.activeDuration / Math.max(1, p.waves || 5));
+      } else if (foxId === 'badger') {
+        // Wielka Uczta Borsuka: potężny 360° BONK zmiatający pociski + 4 placki leczące + szał kuchni!
+        if (p.clearEnemyProjectiles) {
+          r.enemyProjectiles.length = 0;
+        }
+        const slamR = (p.slamRadius || 360) * r.stats.areaMult;
+        const slamDmg = (p.slamDamage || 245) * r.stats.dmgMult;
+        r.shockwaves.push({
+          kind: 'synergy_nova',
+          x: pl.x,
+          y: pl.y,
+          radius: slamR,
+          color: '#ffd066',
+          t: 0,
+          dur: 0.56
+        });
+        for (const e of r.enemies) {
+          if (e.hp <= 0) continue;
+          if (distSq(pl.x, pl.y, e.x, e.y) <= (slamR + e.radius) ** 2) {
+            if (!e.isBoss) {
+              e.stunTimer = Math.max(e.stunTimer || 0, p.stunDuration || 1.6);
+            }
+            this._hitEnemy(e, slamDmg, {
+              sourceId: 'ultimate',
+              color: '#ffd066',
+              forceCrit: true,
+              knockback: p.knockback || 440,
+              fromX: pl.x,
+              fromY: pl.y
+            });
+          }
+        }
+        const pancakeCnt = p.pancakes || 4;
+        const baseAng = Math.random() * TAU;
+        for (let pi = 0; pi < pancakeCnt; pi++) {
+          const a = baseAng + (pi / pancakeCnt) * TAU;
+          const dist = randRange(58, 108);
+          r.pancakes.push({
+            x: pl.x + Math.cos(a) * dist,
+            y: pl.y + Math.sin(a) * dist,
+            heal: p.pancakeHeal || 12,
+            life: 14.0,
+            bobPhase: Math.random() * TAU
+          });
+        }
+        this._spawnBurst(pl.x, pl.y, '#ffd066', 26, 260);
+        this._addFloatText(pl.x, pl.y - 46, '🍳 BONK! UCZTA!', '#ffe078', 1.35);
+        this._recomputeStats();
       }
 
       this._emit('onToast', `${def.icon} ${def.name}!`, 'gold');
@@ -2214,7 +2325,7 @@
       const pl = r.player;
       const p = r.ult.def.params || {};
       const rad = (p.waveRadius || 340) * r.stats.areaMult;
-      const dmg = (p.waveDamage || 120) * r.stats.dmgMult;
+      const dmg = (p.waveDamage || 118) * r.stats.dmgMult;
       r.shockwaves.push({
         kind: 'harp',
         evolved: true,
@@ -2245,8 +2356,8 @@
 
       u.activeTimeLeft -= dt;
 
-      if (foxId === 'autumn') {
-        // Ciągły wir liści tnący wrogów wokół i wciągający XP
+      if (foxId === 'lynx') {
+        // Ciągły wir pazurów i liści tnący wrogów wokół i wciągający XP
         const pullR2 = (p.pullXpRadius || 720) ** 2;
         for (const pk of r.pickups) {
           if ((pk.type === 'xp' || pk.type === 'stardust') && !pk.magnetized) {
@@ -2257,7 +2368,7 @@
         if (u.tickTimer <= 0) {
           u.tickTimer = p.tickInterval || 0.22;
           const vRad = (p.vortexRadius || 215) * r.stats.areaMult;
-          const dmg = (p.tickDamage || 48) * r.stats.dmgMult;
+          const dmg = (p.tickDamage || 52) * r.stats.dmgMult;
           for (const e of r.enemies) {
             if (e.hp <= 0) continue;
             if (distSq(pl.x, pl.y, e.x, e.y) <= (vRad + e.radius) ** 2) {
@@ -2271,8 +2382,8 @@
             }
           }
         }
-      } else if (foxId === 'frost') {
-        // Utrzymuj zamrożenie wrogów w zasięgu ekranu podczas Zatrzymania Czasu
+      } else if (foxId === 'bear') {
+        // Utrzymuj zamrożenie wrogów w zasięgu ekranu podczas Zatrzymania Czasu Mrozu
         for (const e of r.enemies) {
           if (e.hp <= 0) continue;
           if (distSq(pl.x, pl.y, e.x, e.y) <= 950 * 950) {
@@ -2284,7 +2395,7 @@
             }
           }
         }
-      } else if (foxId === 'flame') {
+      } else if (foxId === 'raccoon') {
         const totalWaves = p.waves || 3;
         if (u.wavesFired < totalWaves) {
           u.waveTimer -= dt;
@@ -2294,11 +2405,11 @@
             this._fireFlameUltWave();
           }
         }
-      } else if (foxId === 'moon') {
+      } else if (foxId === 'hare') {
         pl.invulnTimer = Math.max(pl.invulnTimer, 0.25);
-        u.orbitAngle += (p.orbitSpeed || 4.2) * dt;
-        const orbR = (p.orbitRadius || 115) * r.stats.areaMult;
-        const touchDmg = (p.cloneExplosionDamage || 165) * 0.42 * r.stats.dmgMult;
+        u.orbitAngle += (p.orbitSpeed || 4.4) * dt;
+        const orbR = (p.orbitRadius || 118) * r.stats.areaMult;
+        const touchDmg = (p.cloneExplosionDamage || 175) * 0.42 * r.stats.dmgMult;
         for (const cl of u.orbits) {
           const a = u.orbitAngle + cl.angleOffset;
           cl.x = pl.x + Math.cos(a) * orbR;
@@ -2313,7 +2424,7 @@
             }
           }
         }
-      } else if (foxId === 'royal') {
+      } else if (foxId === 'beaver') {
         const totalWaves = p.waves || 5;
         if (u.wavesFired < totalWaves) {
           u.waveTimer -= dt;
@@ -2327,9 +2438,9 @@
 
       if (u.activeTimeLeft <= 0) {
         // Zakończenie Wielkiego Czaru
-        if (foxId === 'moon' && u.orbits.length > 0) {
-          const expR = (p.cloneExplosionRadius || 145) * r.stats.areaMult;
-          const expDmg = (p.cloneExplosionDamage || 165) * r.stats.dmgMult;
+        if (foxId === 'hare' && u.orbits.length > 0) {
+          const expR = (p.cloneExplosionRadius || 150) * r.stats.areaMult;
+          const expDmg = (p.cloneExplosionDamage || 175) * r.stats.dmgMult;
           for (const cl of u.orbits) {
             r.shockwaves.push({ kind: 'moon_burst', x: cl.x, y: cl.y, radius: expR, t: 0, dur: 0.44 });
             this._spawnBurst(cl.x, cl.y, '#c2d8ff', 18, 220);
@@ -3747,7 +3858,8 @@
       const pl = r.player;
       if (pl.invulnTimer > 0 || this.modeState !== 'playing' || r.dyingAnim) return;
 
-      const dmg = Math.max(1, Math.round(amount));
+      const dmgMult = (r.stats && typeof r.stats.dmgTakenMult === 'number') ? r.stats.dmgTakenMult : 1.0;
+      const dmg = Math.max(1, Math.round(amount * dmgMult));
       pl.hp -= dmg;
       pl.invulnTimer = 0.50;
       pl.hitFlash = 1.0;
@@ -3759,8 +3871,8 @@
       this._addFloatText(pl.x, pl.y - 34, `-${dmg}`, '#ff6b7a', 1.15);
       this._spawnBurst(pl.x, pl.y, '#ff6b7a', 10, 140);
 
-      // Pasyw Liska Mroźnego: fala spowolnienia wokół liska po otrzymaniu obrażeń!
-      if (r.fox.id === 'frost' || (r.fox.bonuses && r.fox.bonuses.slowOnHit)) {
+      // Pasyw Misia Polarnego (slowOnHit): fala spowolnienia wokół po otrzymaniu obrażeń!
+      if (r.fox.id === 'bear' || (r.fox.bonuses && r.fox.bonuses.slowOnHit)) {
         const rad = 185 * r.stats.areaMult;
         r.shockwaves.push({
           kind: 'frost_pulse',
@@ -3817,15 +3929,24 @@
       if (pl.anim) {
         pl.anim.state = 'hurt';
         pl.anim.row = 3;
-        pl.anim.col = 0;
+        pl.anim.col = 2;
         pl.anim.hurtTimer = 2.2;
       }
+
+      const propKind = foxId === 'beaver'
+        ? 'fallen_mallet'
+        : foxId === 'badger'
+          ? 'fallen_toque'
+          : (foxId === 'star' && r.foxSkinId === 'royal')
+            ? 'fallen_crown'
+            : null;
 
       const fallDir = -(pl.facing || 1);
       r.dyingAnim = {
         t: 0,
         dur: 2.05,
         foxId,
+        propKind,
         cause,
         fallDir,
         landed: false,
@@ -3839,7 +3960,7 @@
         audioPlayed: true
       };
 
-      r.bannerText = `💔 ${r.fox ? r.fox.name : 'Lisek'} poległ! (${cause})`;
+      r.bannerText = `💔 ${r.fox ? r.fox.name : 'Bohater'} poległ! (${cause})`;
       r.bannerTimer = 2.2;
       this._addFloatText(pl.x, pl.y - 54, '💔 0 HP!', '#ff5c72', 1.38);
       this._addShake(0.32, 11);
@@ -3853,18 +3974,19 @@
         dur: 0.55
       });
 
-      // Unikalny początkowy rozbłysk pożegnalny dla każdego z 6 lisków
+      // Unikalny początkowy rozbłysk pożegnalny dla każdego z 7 bohaterów!
       const burstMap = {
         star: ['#ffe67a', 18, 165],
-        autumn: ['#f28c38', 14, 150],
-        frost: ['#9ef4ff', 18, 160],
-        flame: ['#ff7a34', 20, 175],
-        moon: ['#b8c8ff', 18, 155],
-        royal: ['#ffd858', 18, 165]
+        lynx: ['#f28c38', 14, 150],
+        bear: ['#9ef4ff', 18, 160],
+        raccoon: ['#ff8a34', 20, 175],
+        hare: ['#b8c8ff', 18, 155],
+        beaver: ['#78f0a4', 18, 165],
+        badger: ['#ffd066', 18, 165]
       };
       const bm = burstMap[foxId] || burstMap.star;
       this._spawnBurst(pl.x, pl.y - 12, bm[0], bm[1], bm[2]);
-      if (foxId === 'autumn') {
+      if (foxId === 'lynx') {
         this._spawnPhysicalBurst(pl.x, pl.y - 18, 'leaf_chip', '#e85a2a', 8, 145);
         this._spawnPhysicalBurst(pl.x, pl.y - 18, 'leaf_chip', '#f5b038', 6, 125);
       }
@@ -3884,7 +4006,7 @@
       if (pl.hitFlash > 0) pl.hitFlash = Math.max(0, pl.hitFlash - rawDt * 2.6);
       if (r.bannerTimer > 0) r.bannerTimer = Math.max(0, r.bannerTimer - rawDt);
 
-      // Spowolnione dryfowanie otoczenia — świat zamiera, a uwaga skupia się na poległym lisku
+      // Spowolnione dryfowanie otoczenia — świat zamiera, a uwaga skupia się na poległym bohaterze
       this._updateShockwaves(rawDt * 0.65);
       this._updateParticlesAndText(rawDt * 0.78);
       for (let i = 0; i < r.enemies.length; i++) {
@@ -3907,19 +4029,19 @@
         if (ep.life <= 0) r.enemyProjectiles.splice(i, 1);
       }
 
-      // Moment miękkiego upadku liska na ziemię (t = 0.44 s)
+      // Moment miękkiego upadku bohatera na ziemię (t = 0.44 s)
       if (!da.landed && da.t >= 0.44) {
         da.landed = true;
         this._spawnPhysicalBurst(pl.x + da.fallDir * 12, pl.y + 4, 'dust_puff', '#dfd2b8', 6, 85);
         this._addShake(0.10, 3.5);
-        if (da.foxId === 'autumn') {
+        if (da.foxId === 'lynx') {
           this._spawnPhysicalBurst(pl.x + da.fallDir * 10, pl.y - 8, 'leaf_chip', '#d94826', 6, 105);
           this._spawnPhysicalBurst(pl.x + da.fallDir * 10, pl.y - 8, 'leaf_chip', '#f2b840', 5, 95);
         }
       }
 
-      // Fizyka staczającej się złotej korony dla Liska Królewskiego!
-      if (da.foxId === 'royal') {
+      // Fizyka odbijającego się rekwizytu (młotek Bobra / czapka kucharska Borsuka / korona Królewskiej skórki Liska)!
+      if (da.propKind) {
         const groundY = pl.y + 6;
         da.crownVy += 540 * rawDt;
         da.crownX += da.crownVx * rawDt;
@@ -3938,7 +4060,7 @@
         da.crownRot += da.crownVx * rawDt * 0.045;
       }
 
-      // Ciągłe, unikalne bajkowe cząsteczki pożegnalne dla każdego z 6 lisków
+      // Ciągłe, unikalne bajkowe cząsteczki pożegnalne dla każdego z 7 bohaterów!
       da.emitTimer -= rawDt;
       if (da.emitTimer <= 0 && da.t < da.dur - 0.12) {
         da.emitTimer = 0.075;
@@ -3955,7 +4077,7 @@
             life: 0.95,
             maxLife: 0.95
           });
-        } else if (da.foxId === 'autumn') {
+        } else if (da.foxId === 'lynx') {
           r.particles.push({
             kind: 'leaf_chip',
             x: fx + randRange(-36, 36),
@@ -3969,7 +4091,7 @@
             life: 1.05,
             maxLife: 1.05
           });
-        } else if (da.foxId === 'frost') {
+        } else if (da.foxId === 'bear') {
           r.particles.push({
             x: fx + randRange(-28, 28),
             y: fy + randRange(-12, 10),
@@ -3980,14 +4102,14 @@
             life: 1.0,
             maxLife: 1.0
           });
-        } else if (da.foxId === 'flame') {
+        } else if (da.foxId === 'raccoon') {
           r.particles.push({
             x: fx + randRange(-20, 20),
             y: fy + randRange(-10, 6),
             vx: randRange(-16, 16),
             vy: randRange(-74, -40),
             size: randRange(3.0, 5.5),
-            color: Math.random() < 0.55 ? '#ff8834' : '#ffe066',
+            color: Math.random() < 0.45 ? '#ff8834' : (Math.random() < 0.5 ? '#ffe066' : '#74f5a8'),
             life: 0.85,
             maxLife: 0.85
           });
@@ -4004,7 +4126,7 @@
               maxLife: 0.85
             });
           }
-        } else if (da.foxId === 'moon') {
+        } else if (da.foxId === 'hare') {
           const ang = da.t * 4.5 + Math.random() * 1.2;
           r.particles.push({
             x: fx + Math.cos(ang) * 20,
@@ -4016,17 +4138,39 @@
             life: 1.0,
             maxLife: 1.0
           });
-        } else {
-          // royal
+        } else if (da.foxId === 'beaver') {
           r.particles.push({
             x: fx + randRange(-26, 26),
             y: fy + randRange(-14, 10),
             vx: randRange(-18, 18),
             vy: randRange(-60, -30),
             size: randRange(3.2, 5.6),
-            color: Math.random() < 0.55 ? '#ffd858' : '#74f5a8',
+            color: Math.random() < 0.55 ? '#74f5a8' : '#ffd858',
             life: 0.92,
             maxLife: 0.92
+          });
+        } else {
+          // badger: przytulna złocista para kuchenna i okruszki!
+          r.particles.push({
+            kind: 'dust_puff',
+            x: fx + randRange(-20, 20),
+            y: fy - 6,
+            vx: randRange(-14, 14),
+            vy: randRange(-44, -22),
+            size: randRange(10, 16),
+            color: '#fff2d2',
+            life: 0.88,
+            maxLife: 0.88
+          });
+          r.particles.push({
+            x: fx + randRange(-22, 22),
+            y: fy + randRange(-12, 8),
+            vx: randRange(-18, 18),
+            vy: randRange(-58, -28),
+            size: randRange(3.0, 5.0),
+            color: '#ffd66b',
+            life: 0.85,
+            maxLife: 0.85
           });
         }
       }
@@ -7157,7 +7301,7 @@
           }
           const touchR = pl.radius + 26;
           if (pl.hp < pl.maxHp && d2 <= touchR * touchR) {
-            const healAmt = Math.max(1, Math.round((pk.heal || 5) * (r.darkMoon.healMult || 1)));
+            const healAmt = Math.max(1, Math.round((pk.heal || 5) * (r.stats.healBonusMult || 1) * (r.darkMoon.healMult || 1)));
             pl.hp = Math.min(pl.maxHp, pl.hp + healAmt);
             this._audio('pickup');
             this._spawnBurst(pl.x, pl.y - 10, '#ffe484', 8, 120);
@@ -7182,9 +7326,9 @@
       let dmg = baseDmg;
       if (e.vulnTimer > 0 && e.vulnPct > 0) dmg *= (1 + e.vulnPct);
 
-      // Wielki Czar Liska Mroźnego: +50% szansy na kryty i bonus przeciw zamrożonym!
+      // Wielki Czar Misia Polarnego: +50% szansy na kryty i bonus przeciw zamrożonym!
       let frostCritBonus = 0;
-      if (r.ult && r.ult.active && r.fox.id === 'frost' && (e.freezeTimer > 0 || e.slowTimer > 0)) {
+      if (r.ult && r.ult.active && r.fox.id === 'bear' && (e.freezeTimer > 0 || e.slowTimer > 0)) {
         const up = r.ult.def.params || {};
         frostCritBonus = up.bonusCritOnFrozen || 0.50;
         if (up.shatterBonusMult && e.freezeTimer > 0) dmg *= up.shatterBonusMult;
@@ -7375,7 +7519,7 @@
       }
 
       // Wielki Czar Liska Królewskiego (Złoty Deszcz Pyłu): +1 Pyłu co 4 pokonanych (max +25/Ulta) + szansa na jagodę!
-      if (r.ult && r.ult.active && r.fox.id === 'royal') {
+      if (r.ult && r.ult.active && r.fox.id === 'beaver') {
         const up = r.ult.def.params || {};
         const kps = up.killsPerStardust || 4;
         const cap = up.maxStardustPerCast || 25;
@@ -7874,7 +8018,7 @@
       }
 
       // Zwykły ruch bossa ku graczowi (Zatrzymanie Czasu Liska Mroźnego może spowolnić do 0.20!)
-      const minBossSlow = (r.ult && r.ult.active && r.fox.id === 'frost') ? 0.20 : 0.75;
+      const minBossSlow = (r.ult && r.ult.active && r.fox.id === 'bear') ? 0.20 : 0.75;
       const spd = b.speed * (b.slowTimer > 0 ? Math.max(minBossSlow, b.slowFactor) : 1);
       if (dist > 110) {
         b.x += (dx / dist) * spd * dt;
@@ -8415,7 +8559,7 @@
       const pl = r.player;
 
       // Wielki Czar Liska Mroźnego: Zatrzymanie Czasu zamraża wrogie pociski w powietrzu!
-      if (r.ult && r.ult.active && r.fox.id === 'frost') {
+      if (r.ult && r.ult.active && r.fox.id === 'bear') {
         return;
       }
 
@@ -8533,7 +8677,7 @@
             this._gainXp(pk.value);
             this._audio('xp');
           } else if (pk.type === 'berry') {
-            const heal = Math.max(1, Math.round(pl.maxHp * 0.25 * (r.darkMoon.healMult || 1)));
+            const heal = Math.max(1, Math.round(pl.maxHp * 0.25 * (r.stats.healBonusMult || 1) * (r.darkMoon.healMult || 1)));
             pl.hp = Math.min(pl.maxHp, pl.hp + heal);
             this._addFloatText(pl.x, pl.y - 32, `+${heal} HP`, '#78f5ad', 1.1);
             this._audio('heal');
@@ -9103,6 +9247,8 @@
         phaseLabel: this._getPhaseLabel(),
         stage: r.stage,
         fox: r.fox,
+        foxSkinId: r.foxSkinId || null,
+        foxImgSrc: r.foxImgSrc || r.fox.imgSrc,
         mode: r.mode,
         dashCd: +pl.dashCd.toFixed(2),
         dashMaxCd: +pl.dashMaxCd.toFixed(2),
@@ -9447,7 +9593,7 @@
         x: pl.x,
         y: pl.y - 18,
         r: 185,
-        color: r.fox.palette.lightColor || '#ffe08a',
+        color: (r.foxPalette || r.fox.palette).lightColor || '#ffe08a',
         intensity: 1.05
       });
 
@@ -9543,7 +9689,7 @@
       if (r.hiveCompanion) {
         lights.push({ x: r.hiveCompanion.x, y: r.hiveCompanion.y, r: 115, color: '#ffd858', intensity: 0.82 });
       }
-      if (r.ult && r.ult.active && r.fox.id === 'moon' && r.ult.orbits.length > 0) {
+      if (r.ult && r.ult.active && r.fox.id === 'hare' && r.ult.orbits.length > 0) {
         for (let i = 0; i < r.ult.orbits.length; i++) {
           const cl = r.ult.orbits[i];
           ySorted.push({ kind: 'ult_clone', sortY: cl.y, cl });
@@ -9673,7 +9819,7 @@
         const p = clamp(1 - u.activeTimeLeft / Math.max(0.1, u.activeDuration), 0, 1);
         const ux = r.fox.id === 'star' ? u.originX : pl.x;
         const uy = r.fox.id === 'star' ? u.originY : pl.y;
-        const urad = r.fox.id === 'star' ? 460 : r.fox.id === 'frost' ? 440 : r.fox.id === 'autumn' ? (215 * r.stats.areaMult) : 340;
+        const urad = r.fox.id === 'star' ? 460 : r.fox.id === 'bear' ? 440 : r.fox.id === 'lynx' ? (215 * r.stats.areaMult) : r.fox.id === 'badger' ? (360 * r.stats.areaMult) : 340;
         vfx.drawUltimate(ctx, r.fox.id, ux, uy, urad, p, this.time);
         lights.push({ x: ux, y: uy, r: Math.min(420, urad), color: u.def.color || '#ffe484', intensity: 1.25 });
       }
@@ -9755,7 +9901,7 @@
             time: this.time
           });
         } else if (item.kind === 'ult_clone') {
-          const img = this.assets[r.fox.asset];
+          const img = this.assets[r.foxAsset || r.fox.asset];
           const sz = fitSpriteSize(img, 64);
           vfx.drawSpriteEntity(ctx, img, item.cl.x, item.cl.y, sz.w, sz.h, {
             facing: pl.facing,
@@ -9995,10 +10141,12 @@
       const r = this.run;
       const pl = r.player;
       const anim = pl.anim;
-      const atlasImg = this.assets[`${r.fox.asset}_anim`];
+      const heroAsset = r.foxAsset || r.fox.asset;
+      const heroPal = r.foxPalette || r.fox.palette;
+      const atlasImg = this.assets[`${heroAsset}_anim`];
       const useAtlas = !!(atlasImg && atlasImg.complete && atlasImg.naturalWidth >= 512 && anim);
-      const baseImg = this.assets[r.fox.asset];
-      const turnImg = this.assets[`${r.fox.asset}_turn`];
+      const baseImg = this.assets[heroAsset];
+      const turnImg = this.assets[`${heroAsset}_turn`];
 
       // Naturalna klatka obrotu frontowego (zastępuje kartonowy flip Paper-Mario!)
       const st = anim ? anim.state : 'idle';
@@ -10020,7 +10168,7 @@
       const sz = (useAtlas || inTurnPivot) ? { w: 96, h: 96 } : fitSpriteSize(baseImg, 76);
       const anchorY = (useAtlas || inTurnPivot) ? 0.9375 : 0.78;
 
-      // Subtelny złoty wskaźnik kierunku (ukryty gdy lisek poległ!)
+      // Subtelny złoty wskaźnik kierunku (ukryty gdy bohater poległ!)
       if (!r.dyingAnim) {
         const aimAng = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
         ctx.save();
@@ -10040,7 +10188,7 @@
         ctx.restore();
       }
 
-      // Kinowa animacja porażki Liska (3 fazy + unikalny motyw dla każdego z 6 lisków!)
+      // Kinowa animacja porażki bohatera (3 fazy + unikalny motyw dla każdego z 7 zwierząt!)
       if (r.dyingAnim) {
         const da = r.dyingAnim;
         const p = clamp(da.t / Math.max(0.1, da.dur || 2.05), 0, 1);
@@ -10070,13 +10218,13 @@
           dSY = 0.88 - pant * 0.025;
         }
         const fadeOut = p > 0.78 ? lerp(1, 0.72, (p - 0.78) / 0.22) : 1;
-        const hurtRect = useAtlas ? { sx: 0, sy: 3 * CELL, sw: CELL, sh: CELL } : null;
+        const hurtRect = useAtlas ? { sx: 2 * CELL, sy: 3 * CELL, sw: CELL, sh: CELL } : null;
         const foxImg = useAtlas ? atlasImg : baseImg;
 
-        // Miękka aureola pod poległym liskiem
+        // Miękka aureola pod poległym bohaterem
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        ctx.strokeStyle = r.fox.palette.accent || '#ff9eb8';
+        ctx.strokeStyle = heroPal.accent || '#ff9eb8';
         ctx.globalAlpha = (1 - p * 0.45) * 0.55;
         ctx.lineWidth = 2.6;
         ctx.beginPath();
@@ -10084,7 +10232,7 @@
         ctx.stroke();
         ctx.restore();
 
-        // Sam lisek (przewrotka + spoczynek na boku)
+        // Sam bohater (przewrotka + spoczynek na boku)
         vfx.drawSpriteEntity(ctx, foxImg, dX, dY, sz.w, sz.h, {
           srcRect: hurtRect,
           anchorY,
@@ -10097,16 +10245,16 @@
           flash: pl.hitFlash,
           shadowRadius: 30,
           shadowAlpha: 0.36 * fadeOut,
-          glowColor: r.fox.palette.lightColor,
+          glowColor: heroPal.lightColor,
           glowRadius: 32 * (1 - p * 0.4),
           alpha: fadeOut,
           time: this.time
         });
 
-        // Unikalny bajkowy motyw pożegnalny konkretnego Liska!
-        if (da.foxId === 'royal' && typeof vfx.drawSummonObject === 'function') {
-          vfx.drawSummonObject(ctx, 'fallen_crown', da.crownX, da.crownY, { rot: da.crownRot, time: this.time });
-        } else if (da.foxId === 'moon' && da.t > 0.35) {
+        // Unikalny bajkowy motyw pożegnalny konkretnego bohatera!
+        if (da.propKind && typeof vfx.drawSummonObject === 'function') {
+          vfx.drawSummonObject(ctx, da.propKind, da.crownX, da.crownY, { rot: da.crownRot, time: this.time });
+        } else if (da.foxId === 'hare' && da.t > 0.35) {
           const sp = clamp((da.t - 0.35) / 1.5, 0, 1);
           const spiritA = Math.sin(sp * Math.PI) * 0.48;
           vfx.drawSpriteEntity(ctx, foxImg, dX, dY - 10 - sp * 46, sz.w, sz.h, {
@@ -10135,7 +10283,7 @@
             ctx.fill();
           }
           ctx.restore();
-        } else if (da.foxId === 'frost' && da.t > 0.25) {
+        } else if (da.foxId === 'bear' && da.t > 0.25) {
           const sp = clamp((da.t - 0.25) / 1.5, 0, 1);
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
@@ -10148,7 +10296,7 @@
           ctx.restore();
         }
 
-        // Wirujące bajkowe gwiazdki oszołomienia nad głową poległego liska
+        // Wirujące bajkowe gwiazdki oszołomienia nad głową poległego bohatera
         if (da.t >= 0.32 && typeof vfx.drawJokeObject === 'function') {
           const headX = dX + fDir * 20;
           const headY = dY - 28;
@@ -10165,12 +10313,12 @@
         return;
       }
 
-      // Magiczny krąg lewitacji pod Liskiem podczas Wielkiego Czaru (Ultimate)
+      // Magiczny krąg lewitacji pod bohaterem podczas Wielkiego Czaru (Ultimate)
       if (r.ult && r.ult.active) {
         const pulse = 1 + 0.08 * Math.sin(this.time * 10);
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        ctx.strokeStyle = r.fox.palette.accent || '#ffe484';
+        ctx.strokeStyle = heroPal.accent || '#ffe484';
         ctx.globalAlpha = 0.58;
         ctx.lineWidth = 2.4;
         ctx.beginPath();
@@ -10193,7 +10341,7 @@
           facingScale: ai.facing,
           alpha: ai.alpha * 0.56,
           shadowAlpha: 0,
-          glowColor: r.fox.palette.accent,
+          glowColor: heroPal.accent,
           glowRadius: 36,
           time: this.time
         });
@@ -10290,7 +10438,7 @@
         tilt += Math.sin(sp * TAU) * 0.11;
       }
 
-      const invulnBlink = pl.invulnTimer > 0 && pl.dashTimer <= 0 && !(r.ult && r.ult.active && r.fox.id === 'moon') && Math.floor(this.time * 16) % 2 === 0;
+      const invulnBlink = pl.invulnTimer > 0 && pl.dashTimer <= 0 && !(r.ult && r.ult.active && r.fox.id === 'hare') && Math.floor(this.time * 16) % 2 === 0;
 
       vfx.drawSpriteEntity(ctx, img, drawX, drawY, sz.w, sz.h, {
         srcRect,
@@ -10304,18 +10452,19 @@
         flash: pl.hitFlash,
         shadowRadius: st === 'dash' ? 28 : 25,
         shadowAlpha: 0.42,
-        glowColor: r.fox.palette.lightColor,
+        glowColor: heroPal.lightColor,
         glowRadius: r.ult && r.ult.active ? 58 : (st === 'cast' ? 44 : 36),
-        alpha: invulnBlink ? 0.62 : (r.ult && r.ult.active && r.fox.id === 'moon' ? 0.82 : 1),
+        alpha: invulnBlink ? 0.62 : (r.ult && r.ult.active && r.fox.id === 'hare' ? 0.82 : 1),
         time: this.time
       });
     }
 
     _renderMoonClone(ctx, vfx, mc) {
       const r = this.run;
-      const atlasImg = this.assets[`${r.fox.asset}_anim`];
+      const heroAsset = r.foxAsset || r.fox.asset;
+      const atlasImg = this.assets[`${heroAsset}_anim`];
       const useAtlas = !!(atlasImg && atlasImg.complete && atlasImg.naturalWidth >= 512);
-      const img = useAtlas ? atlasImg : this.assets[r.fox.asset];
+      const img = useAtlas ? atlasImg : this.assets[heroAsset];
       const CELL = useAtlas ? (atlasImg.naturalWidth / 4) : 0;
       // Klon używa dynamicznej klatki ładowania zaklęcia (Cast Release) dla ekstra stylu!
       const srcRect = useAtlas ? { sx: 1 * CELL, sy: 2 * CELL, sw: CELL, sh: CELL } : null;

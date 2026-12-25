@@ -1022,11 +1022,16 @@
     flex-shrink: 0;
   }
 
-  /* 6 Fox Cards */
+  /* 7 Woodland Animal Hero Cards */
   .foxes-grid {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+  }
+  @media (max-width: 1200px) {
+    .foxes-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
   }
   .fox-card {
     position: relative;
@@ -1034,7 +1039,7 @@
     flex-direction: column;
     align-items: center;
     text-align: center;
-    padding: 10px 8px 9px;
+    padding: 9px 7px 8px;
     border-radius: 15px;
     background: linear-gradient(180deg, rgba(20, 35, 44, 0.88), rgba(11, 20, 27, 0.94));
     border: 1.5px solid rgba(246, 207, 120, 0.28);
@@ -1042,7 +1047,7 @@
     transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
     cursor: pointer;
     overflow: hidden;
-    min-height: 222px;
+    min-height: 236px;
   }
   .fox-card:hover:not(.locked) {
     transform: translateY(-3px);
@@ -1056,7 +1061,7 @@
       0 0 26px rgba(246, 207, 120, 0.38),
       inset 0 0 22px rgba(246, 207, 120, 0.14);
   }
-  /* Golden filigree corner frame for selected fox */
+  /* Golden filigree corner frame for selected hero */
   .fox-card.selected::before {
     content: '';
     position: absolute;
@@ -1072,12 +1077,12 @@
 
   .fox-portrait-box {
     position: relative;
-    width: 82px;
-    height: 82px;
+    width: 78px;
+    height: 78px;
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 5px;
+    margin-bottom: 4px;
   }
   .fox-portrait-glow {
     position: absolute;
@@ -1096,8 +1101,8 @@
     transition: transform 0.22s ease;
   }
   .fox-portrait-box .fox-sprite-anim {
-    width: 90px;
-    height: 90px;
+    width: 86px;
+    height: 86px;
     background-size: 400% 400%;
     background-repeat: no-repeat;
     background-position: 0% 33.333%;
@@ -1127,15 +1132,15 @@
 
   .fox-name {
     font-family: var(--font-display);
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 700;
     color: var(--gold-bright);
     line-height: 1.15;
   }
   .fox-title {
-    font-size: 10.5px;
+    font-size: 10px;
     color: var(--text-muted);
-    margin: 2px 0 6px;
+    margin: 2px 0 5px;
     line-height: 1.15;
   }
   .fox-weapon-pill {
@@ -1143,34 +1148,170 @@
     align-items: center;
     justify-content: center;
     gap: 4px;
-    padding: 3px 8px;
+    padding: 2.5px 7px;
     border-radius: 999px;
     background: rgba(9, 17, 23, 0.84);
     border: 1px solid rgba(246, 207, 120, 0.34);
-    font-size: 10.8px;
+    font-size: 10.3px;
     font-weight: 700;
     color: var(--gold-bright);
     max-width: 100%;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    margin-bottom: 5px;
+    margin-bottom: 4px;
+  }
+  .fox-stat-chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px;
+    margin: 3px 0 4px;
+  }
+  .fox-stat-chip {
+    padding: 1.5px 5px;
+    border-radius: 6px;
+    font-size: 9.4px;
+    font-weight: 700;
+    background: rgba(14, 28, 36, 0.86);
+    border: 1px solid rgba(154, 230, 198, 0.26);
+    color: #d7f5e8;
+    white-space: nowrap;
   }
   .fox-perk {
-    font-size: 10.8px;
-    line-height: 1.28;
+    font-size: 10.1px;
+    line-height: 1.24;
     color: var(--text-soft);
     margin-top: auto;
     padding: 0 2px;
   }
   .fox-unlock-wrap {
     width: 100%;
-    margin-top: 7px;
+    margin-top: 6px;
   }
   .fox-unlock-wrap .unlock-inline-btn {
     width: 100%;
     padding: 5px 6px;
     font-size: 11px;
+  }
+
+  /* Contextual Fox Skins Selector Bar (visible when Star Fox is selected) */
+  .fox-skins-panel {
+    display: none;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(24, 34, 48, 0.9), rgba(13, 22, 31, 0.94));
+    border: 1px solid rgba(246, 207, 120, 0.38);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.36);
+  }
+  .fox-skins-panel.visible {
+    display: block;
+  }
+  .fox-skins-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+  }
+  .fox-skins-title {
+    font-family: var(--font-display);
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--gold-bright);
+  }
+  .fox-skins-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .fox-skins-row {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
+  @media (max-width: 820px) {
+    .fox-skins-row {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .fox-skin-card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 7px;
+    border-radius: 10px;
+    background: rgba(10, 19, 27, 0.85);
+    border: 1px solid rgba(246, 207, 120, 0.24);
+    cursor: pointer;
+    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    text-align: left;
+  }
+  .fox-skin-card:hover:not(.locked) {
+    transform: translateY(-1px);
+    border-color: rgba(246, 207, 120, 0.72);
+  }
+  .fox-skin-card.equipped {
+    border: 1.5px solid var(--gold);
+    background: linear-gradient(135deg, rgba(58, 48, 22, 0.92), rgba(16, 28, 36, 0.95));
+    box-shadow: 0 0 14px rgba(246, 207, 120, 0.30);
+  }
+  .fox-skin-card.locked {
+    opacity: 0.86;
+  }
+  .fox-skin-thumb {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+    flex-shrink: 0;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
+  }
+  .fox-skin-card.locked .fox-skin-thumb {
+    filter: grayscale(0.55) brightness(0.76);
+  }
+  .fox-skin-info {
+    min-width: 0;
+    flex: 1;
+  }
+  .fox-skin-name {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--gold-bright);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fox-skin-status {
+    font-size: 9.8px;
+    color: #9beec6;
+    font-weight: 700;
+  }
+  .fox-skin-buy-btn {
+    margin-top: 2px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 9.8px;
+    font-weight: 800;
+    background: linear-gradient(180deg, #ffe7a0, #d49635);
+    color: #1c1203;
+    border: 1px solid #fff2c4;
+    cursor: pointer;
+  }
+  .fox-skin-buy-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  a.wiki-nav-btn {
+    text-decoration: none;
+    color: var(--gold-bright);
+    border-color: rgba(246, 207, 120, 0.45);
+    background: rgba(36, 48, 62, 0.72);
+  }
+  a.wiki-nav-btn:hover {
+    border-color: var(--gold);
+    background: rgba(58, 52, 28, 0.85);
   }
 
   /* Expedition Footer CTA */
@@ -3086,21 +3227,18 @@
 
   /* Fox Card Ultimate Line */
   .fox-ult-line {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    padding: 2px 7px;
-    border-radius: 999px;
+    display: block;
+    text-align: center;
+    padding: 3px 7px;
+    border-radius: 10px;
     background: rgba(18, 28, 42, 0.86);
     border: 1px solid rgba(197, 154, 255, 0.36);
-    font-size: 10.2px;
+    font-size: 9.8px;
+    line-height: 1.22;
     font-weight: 700;
     color: #e6d4ff;
     max-width: 100%;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
     margin-bottom: 4px;
   }
 
@@ -4473,6 +4611,7 @@
       <div id="hubDustPill" class="dust-pill" title="Twój Gwiezdny Pył">
         <span>✨</span><span id="hubDustVal">0</span>
       </div>
+      <a id="hubWikiBtn" href="wiki/index.html" target="_blank" rel="noopener" class="icon-toggle-btn wiki-nav-btn" title="Otwórz Encyklopedię i Przewodnik Gry (Wiki)">📖 Wiki</a>
       <button type="button" id="hubSfxBtn" class="icon-toggle-btn" title="Dźwięki SFX">🔊 SFX</button>
       <button type="button" id="hubMusicBtn" class="icon-toggle-btn" title="Muzyka">🎵 Muzyka</button>
       <button type="button" id="hubInstallBtn" class="icon-toggle-btn" title="Zainstaluj jako aplikację offline na pulpicie">📲 Zainstaluj</button>
@@ -4525,10 +4664,11 @@
 
       <div>
         <div class="section-label-row">
-          <div class="section-label">🦊 Wybierz Liska</div>
-          <div id="foxSelectionHint" class="section-hint">Każdy Lisek ma broń startową, talent oraz Wielki Czar (E / PPM)</div>
+          <div class="section-label">🐾 Wybierz Bohatera Polany (7 Zwierząt)</div>
+          <div id="foxSelectionHint" class="section-hint">Startujesz z Liskiem (6 skórek!) — odblokuj 6 unikalnych zwierząt z własnymi statystykami i Wielkim Czarem</div>
         </div>
         <div id="foxesGrid" class="foxes-grid"></div>
+        <div id="foxSkinsPanel" class="fox-skins-panel" aria-label="Skórki Liska"></div>
       </div>
 
       <div class="expedition-footer">
@@ -4579,18 +4719,18 @@
     <section id="pane-chronicle" class="hub-pane">
       <div class="subtabs-bar">
         <div class="subtabs-group">
-          <button type="button" id="subTabEvo" class="subtab-btn active">✨ Receptury Ewolucji (<span id="evoCountTxt">0/8</span>)</button>
-          <button type="button" id="subTabBestiary" class="subtab-btn">🐾 Bestiariusz (<span id="bestiaryCountTxt">0/16</span>)</button>
+          <button type="button" id="subTabEvo" class="subtab-btn active">✨ Receptury Ewolucji (<span id="evoCountTxt">0/21</span>)</button>
+          <button type="button" id="subTabBestiary" class="subtab-btn">🐾 Bestiariusz (<span id="bestiaryCountTxt">0/31</span>)</button>
         </div>
         <div class="section-hint">Rozwiń broń do Poz. 5 i zdobądź pasujący Relikt, aby odblokować Legendarną Ewolucję!</div>
       </div>
       <div class="hub-scroll-pane">
         <div id="chronicleEvoView">
-          <div class="bestiary-section-title">⚔️ Arsenał Zaklęć — Odblokowania za Wyzwania (<span id="weaponsUnlockCountTxt">4/12</span>)</div>
+          <div class="bestiary-section-title">⚔️ Arsenał Zaklęć — Odblokowania za Wyzwania (<span id="weaponsUnlockCountTxt">4/21</span>)</div>
           <div id="weaponsUnlockGrid" class="weapons-unlock-grid"></div>
-          <div class="bestiary-section-title">✨ Synergie Żywiołów (4 pary broni działające razem!)</div>
+          <div class="bestiary-section-title">✨ Synergie Żywiołów (11 par broni działających razem!)</div>
           <div id="synergiesGrid" class="synergies-grid"></div>
-          <div class="bestiary-section-title">🌟 Legendarne Ewolucje (<span id="evoCountTxt2">0/10</span>)</div>
+          <div class="bestiary-section-title">🌟 Legendarne Ewolucje (<span id="evoCountTxt2">0/21</span>)</div>
           <div id="evoRecipesGrid" class="evo-grid"></div>
         </div>
         <div id="chronicleBestiaryView" style="display:none;">
@@ -4989,7 +5129,7 @@
     <div class="settings-section">
       <div class="settings-section-title">
         <span>📱 Aplikacja PWA i Aktualizacje</span>
-        <span id="pwaVersionBadge" class="vfx-pct-pill">v4.4.0</span>
+        <span id="pwaVersionBadge" class="vfx-pct-pill">v5.0.0</span>
       </div>
       <div class="pwa-version-row">
         <span id="pwaOfflineStatus" class="pwa-status-pill">✨ Tryb lokalny</span>
@@ -5149,6 +5289,7 @@
     dailyChallengeSubTxt: document.getElementById('dailyChallengeSubTxt'),
     dailyChallengeBadge: document.getElementById('dailyChallengeBadge'),
     foxesGrid: document.getElementById('foxesGrid'),
+    foxSkinsPanel: document.getElementById('foxSkinsPanel'),
     resumeSessionCard: document.getElementById('resumeSessionCard'),
     resumeFoxImg: document.getElementById('resumeFoxImg'),
     resumeSessionTitle: document.getElementById('resumeSessionTitle'),
@@ -5768,17 +5909,27 @@
   function renderFoxes() {
     const state = Store.getState();
     const assetPaths = Data.ASSET_PATHS || {};
+    const activeSkin = (Data.getFoxSkin && state.selectedFoxSkin)
+      ? Data.getFoxSkin(state.selectedFoxSkin)
+      : null;
+
     el.foxesGrid.innerHTML = Data.FOXES.map((fox) => {
       const unlocked = state.unlockedFoxes.includes(fox.id);
       const selected = unlocked && ui.selectedFoxId === fox.id;
       const wDef = Data.getWeapon(fox.startWeapon);
       const ult = Data.getUltimate ? Data.getUltimate(fox.id) : null;
       const canBuy = state.stardust >= fox.cost;
-      const aura = (fox.palette && fox.palette.aura) || 'rgba(246, 207, 120, 0.25)';
-      const animSrc = assetPaths[fox.asset + '_anim'];
+      const useSkin = fox.id === 'star' && activeSkin;
+      const heroAsset = useSkin ? activeSkin.asset : fox.asset;
+      const heroImgSrc = useSkin ? activeSkin.imgSrc : fox.imgSrc;
+      const aura = (useSkin && activeSkin.palette && activeSkin.palette.aura) || (fox.palette && fox.palette.aura) || 'rgba(246, 207, 120, 0.25)';
+      const animSrc = assetPaths[heroAsset + '_anim'];
       const portraitHtml = (selected && animSrc)
         ? '<div class="fox-sprite-anim" role="img" aria-label="' + esc(fox.name) + '" style="background-image:url(\'' + animSrc.replace(/'/g, '%27') + '\');background-position:' + (performance.now() < hubFoxCelebrateUntil ? '100% 100%' : '0% 33.333%') + ';"></div>'
-        : '<img src="' + esc(fox.imgSrc) + '" alt="' + esc(fox.name) + '">';
+        : '<img src="' + esc(heroImgSrc) + '" alt="' + esc(fox.name) + '">';
+      const chipsHtml = Array.isArray(fox.statChips) && fox.statChips.length
+        ? '<div class="fox-stat-chips">' + fox.statChips.map((c) => '<span class="fox-stat-chip">' + esc(c) + '</span>').join('') + '</div>'
+        : '';
 
       return (
         '<div class="fox-card' + (selected ? ' selected' : '') + (!unlocked ? ' locked' : '') + '"' +
@@ -5792,6 +5943,7 @@
           '<div class="fox-name">' + esc(fox.name) + '</div>' +
           '<div class="fox-title">' + esc(fox.title) + '</div>' +
           '<div class="fox-weapon-pill">' + (wDef ? wDef.icon : '✨') + ' ' + esc(fox.startWeaponName) + '</div>' +
+          chipsHtml +
           (ult ? '<div class="fox-ult-line" title="Wielki Czar (E / PPM): ' + esc(ult.shortDesc) + '">' + esc(ult.icon) + ' ' + esc(ult.name) + '</div>' : '') +
           '<div class="fox-perk">' + esc(fox.perkShort) + '</div>' +
           (!unlocked
@@ -5804,7 +5956,47 @@
         '</div>'
       );
     }).join('');
+    renderFoxSkins();
     startHubFoxAnimLoop();
+  }
+
+  function renderFoxSkins() {
+    if (!el.foxSkinsPanel || !Array.isArray(Data.FOX_SKINS)) return;
+    const state = Store.getState();
+    const show = ui.selectedFoxId === 'star';
+    el.foxSkinsPanel.classList.toggle('visible', show);
+    if (!show) return;
+
+    const unlockedSkins = Array.isArray(state.unlockedFoxSkins) ? state.unlockedFoxSkins : ['star'];
+    const curSkinId = state.selectedFoxSkin || 'star';
+
+    el.foxSkinsPanel.innerHTML =
+      '<div class="fox-skins-head">' +
+        '<div class="fox-skins-title">🎨 Skórki Liska Gwiazdkowego (' + unlockedSkins.length + '/' + Data.FOX_SKINS.length + ')</div>' +
+        '<div class="fox-skins-sub">Kosmetyczne stroje Liska — pełna 16-klatkowa animacja i własna poświata!</div>' +
+      '</div>' +
+      '<div class="fox-skins-row">' +
+        Data.FOX_SKINS.map((sk) => {
+          const isUnlocked = unlockedSkins.includes(sk.id);
+          const isEquipped = isUnlocked && curSkinId === sk.id;
+          const canBuy = state.stardust >= sk.cost;
+          return (
+            '<div class="fox-skin-card' + (isEquipped ? ' equipped' : '') + (!isUnlocked ? ' locked' : '') + '"' +
+              ' data-select-fox-skin="' + esc(sk.id) + '"' +
+              ' title="' + esc(sk.name + ' — ' + sk.subtitle) + '">' +
+              '<img class="fox-skin-thumb" src="' + esc(sk.imgSrc) + '" alt="' + esc(sk.name) + '">' +
+              '<div class="fox-skin-info">' +
+                '<div class="fox-skin-name">' + esc(sk.icon + ' ' + sk.name) + '</div>' +
+                (isEquipped
+                  ? '<div class="fox-skin-status">✓ Założona</div>'
+                  : isUnlocked
+                    ? '<div class="fox-skin-status" style="color:var(--text-muted);">Kliknij, by założyć</div>'
+                    : '<button type="button" class="fox-skin-buy-btn" data-unlock-fox-skin="' + esc(sk.id) + '"' + (canBuy ? '' : ' disabled') + '>🔒 ' + sk.cost + ' ✨</button>') +
+              '</div>' +
+            '</div>'
+          );
+        }).join('') +
+      '</div>';
   }
 
   function renderShrine() {
@@ -6130,7 +6322,7 @@
     const stage = Data.getStage(summary.stageId);
     const mode = Data.getSessionMode(summary.modeId || 'classic');
     if (fox) {
-      el.hudFoxImg.src = fox.imgSrc;
+      el.hudFoxImg.src = summary.foxImgSrc || fox.imgSrc;
       el.hudFoxName.textContent = fox.name;
     }
     if (stage) {
@@ -6269,7 +6461,8 @@
     const ult = Data.getUltimate ? Data.getUltimate(fox.id) : null;
 
     // Pre-populate HUD identity
-    el.hudFoxImg.src = fox.imgSrc;
+    const startSkin = (fox.id === 'star' && Data.getFoxSkin) ? Data.getFoxSkin(state.selectedFoxSkin) : null;
+    el.hudFoxImg.src = (startSkin && startSkin.imgSrc) || fox.imgSrc;
     el.hudFoxName.textContent = fox.name;
     el.hudStageTxt.textContent = stage.name;
     el.hudTimeTxt.textContent = '00:00 / ' + formatTime(mode.durationSec);
@@ -6582,8 +6775,9 @@
 
     // Fox & HP
     if (h.fox) {
-      if (h.fox.imgSrc && el.hudFoxImg.getAttribute('src') !== h.fox.imgSrc) {
-        el.hudFoxImg.src = h.fox.imgSrc;
+      const targetSrc = h.foxImgSrc || h.fox.imgSrc;
+      if (targetSrc && el.hudFoxImg.getAttribute('src') !== targetSrc) {
+        el.hudFoxImg.src = targetSrc;
       }
       if (h.fox.name) el.hudFoxName.textContent = h.fox.name;
     }
@@ -7657,7 +7851,7 @@
           ui.selectedFoxId = foxId;
           Store.updateSelection({ foxId });
           const fox = Data.getFox(foxId);
-          showToast('🦊 Odblokowano: ' + fox.name + '!', 'gold');
+          showToast((fox.icon || '🐾') + ' Odblokowano: ' + fox.name + '!', 'gold');
           if (res.newlyUnlockedAchievements && res.newlyUnlockedAchievements.length > 0) {
             Audio.achievement();
             showToast('🏆 Nowe osiągnięcie do odbioru!', 'gold');
@@ -7679,6 +7873,39 @@
       Store.updateSelection({ foxId });
       renderFoxes();
     });
+
+    // Fox Skins selection & inline unlock
+    if (el.foxSkinsPanel) {
+      el.foxSkinsPanel.addEventListener('click', (e) => {
+        ensureAudioUnlocked();
+        const buyBtn = e.target.closest('[data-unlock-fox-skin]');
+        if (buyBtn) {
+          e.stopPropagation();
+          const skinId = buyBtn.dataset.unlockFoxSkin;
+          const res = Store.unlockFoxSkin(skinId);
+          if (res.ok) {
+            Audio.shopBuy();
+            const sk = Data.getFoxSkin ? Data.getFoxSkin(skinId) : null;
+            hubFoxCelebrateUntil = performance.now() + 680;
+            showToast('🎨 Odblokowano skórkę: ' + (sk ? sk.name : skinId) + '!', 'gold');
+            popDustPill();
+            renderAllHub();
+          } else {
+            showToast('Za mało Gwiezdnego Pyłu!', 'danger');
+          }
+          return;
+        }
+        const skinCard = e.target.closest('[data-select-fox-skin]');
+        if (!skinCard) return;
+        const skinId = skinCard.dataset.selectFoxSkin;
+        const unlocked = Store.getState().unlockedFoxSkins || ['star'];
+        if (!unlocked.includes(skinId)) return;
+        Audio.uiClick();
+        Store.selectFoxSkin(skinId);
+        hubFoxCelebrateUntil = performance.now() + 580;
+        renderFoxes();
+      });
+    }
 
     // Resume / Discard Interrupted Session
     if (el.resumeSessionBtn) {
@@ -8086,7 +8313,7 @@
         const rInfo = window.LisekGame.getRendererInfo();
         const badge = document.getElementById('pwaVersionBadge');
         if (badge && rInfo && rInfo.backend === 'webgl2') {
-          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '4.4.0') + ' • ⚡ WebGL2';
+          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '5.0.0') + ' • ⚡ WebGL2';
         }
       }
       refreshResumeSessionBanner();
@@ -8117,7 +8344,7 @@
 <script>
 (function(){
   'use strict';
-  var APP_VERSION = '4.4.0';
+  var APP_VERSION = '5.0.0';
   window.__LISEK_APP_VERSION__ = APP_VERSION;
 
   var versionBadge = document.getElementById('pwaVersionBadge');

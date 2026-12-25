@@ -1,11 +1,12 @@
 /* Lisek i Zaczarowana Polana — Kroniki | PWA Service Worker */
 /* Aby wysłać aktualizację graczom, podbij APP_VERSION poniżej (np. '1.2.1') i wgraj pliki na serwer! */
-const APP_VERSION = '4.4.0';
+const APP_VERSION = '5.0.0';
 const CACHE_NAME = 'lisek-kroniki-v' + APP_VERSION;
 
 const PRECACHE_URLS = [
   "./",
   "./index.html",
+  "./wiki/index.html",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -102,15 +103,33 @@ const PRECACHE_URLS = [
   "./assets/hero_autumn.webp",
   "./assets/hero_autumn_anim.webp",
   "./assets/hero_autumn_turn.webp",
+  "./assets/hero_badger.webp",
+  "./assets/hero_badger_anim.webp",
+  "./assets/hero_badger_turn.webp",
+  "./assets/hero_bear.webp",
+  "./assets/hero_bear_anim.webp",
+  "./assets/hero_bear_turn.webp",
+  "./assets/hero_beaver.webp",
+  "./assets/hero_beaver_anim.webp",
+  "./assets/hero_beaver_turn.webp",
   "./assets/hero_flame.webp",
   "./assets/hero_flame_anim.webp",
   "./assets/hero_flame_turn.webp",
   "./assets/hero_frost.webp",
   "./assets/hero_frost_anim.webp",
   "./assets/hero_frost_turn.webp",
+  "./assets/hero_hare.webp",
+  "./assets/hero_hare_anim.webp",
+  "./assets/hero_hare_turn.webp",
+  "./assets/hero_lynx.webp",
+  "./assets/hero_lynx_anim.webp",
+  "./assets/hero_lynx_turn.webp",
   "./assets/hero_moon.webp",
   "./assets/hero_moon_anim.webp",
   "./assets/hero_moon_turn.webp",
+  "./assets/hero_raccoon.webp",
+  "./assets/hero_raccoon_anim.webp",
+  "./assets/hero_raccoon_turn.webp",
   "./assets/hero_royal.webp",
   "./assets/hero_royal_anim.webp",
   "./assets/hero_royal_turn.webp",
