@@ -4513,7 +4513,7 @@
     left: 50%;
     bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     transform: translateX(-50%) translateY(120%);
-    z-index: 95;
+    z-index: 120;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -5263,12 +5263,13 @@
     <div class="settings-section">
       <div class="settings-section-title">
         <span>📱 Aplikacja PWA i Aktualizacje</span>
-        <span id="pwaVersionBadge" class="vfx-pct-pill">v5.2.0</span>
+        <span id="pwaVersionBadge" class="vfx-pct-pill">v5.2.1</span>
       </div>
       <div class="pwa-version-row">
         <span id="pwaOfflineStatus" class="pwa-status-pill">✨ Tryb lokalny</span>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" id="pwaCheckUpdateBtn" class="btn-secondary" style="padding:6px 12px;font-size:12px;">🔄 Sprawdź aktualizacje</button>
+          <button type="button" id="pwaForceRefreshBtn" class="btn-secondary" style="padding:6px 12px;font-size:12px;" title="Czyści pamięć podręczną PWA i pobiera najnowszą wersję (Twój zapis gry zostaje bezpieczny)">🧹 Wymuś odświeżenie</button>
           <button type="button" id="pwaSettingsInstallBtn" class="btn-primary-gold" style="display:none;padding:6px 14px;font-size:12px;">📲 Zainstaluj apkę</button>
         </div>
       </div>
@@ -8739,7 +8740,7 @@
         const rInfo = window.LisekGame.getRendererInfo();
         const badge = document.getElementById('pwaVersionBadge');
         if (badge && rInfo && rInfo.backend === 'webgl2') {
-          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '5.2.0') + ' • ⚡ WebGL2';
+          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '5.2.1') + ' • ⚡ WebGL2';
         }
       }
       refreshResumeSessionBanner();
@@ -8760,7 +8761,7 @@
 
 <!-- PWA Auto-Update Banner -->
 <div id="pwaUpdateBanner" role="status" aria-live="polite">
-  <span>✨ Dostępna nowa wersja gry! Twój zapis pozostanie bezpieczny.</span>
+  <span id="pwaUpdateBannerTxt">✨ Dostępna nowa wersja gry! Twój zapis pozostanie bezpieczny.</span>
   <div class="pwa-update-actions">
     <button type="button" id="pwaUpdateNowBtn" class="btn-primary-gold" style="padding:6px 14px;font-size:12.5px;">Zaktualizuj teraz</button>
     <button type="button" id="pwaUpdateLaterBtn" class="btn-secondary" style="padding:6px 11px;font-size:12px;">Później</button>
@@ -8770,14 +8771,25 @@
 <script>
 (function(){
   'use strict';
-  var APP_VERSION = '5.2.0';
+  var APP_VERSION = '5.2.1';
   window.__LISEK_APP_VERSION__ = APP_VERSION;
+
+  // Clean up one-shot cache-busting query param after a forced refresh
+  try {
+    if (window.location && window.location.search && window.location.search.indexOf('pwa_refresh=') !== -1) {
+      var cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('pwa_refresh');
+      window.history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+    }
+  } catch (_e) {}
 
   var versionBadge = document.getElementById('pwaVersionBadge');
   var offlineStatus = document.getElementById('pwaOfflineStatus');
   var updateStatus = document.getElementById('pwaUpdateStatus');
   var checkBtn = document.getElementById('pwaCheckUpdateBtn');
+  var forceRefreshBtn = document.getElementById('pwaForceRefreshBtn');
   var banner = document.getElementById('pwaUpdateBanner');
+  var bannerTxt = document.getElementById('pwaUpdateBannerTxt');
   var updateNowBtn = document.getElementById('pwaUpdateNowBtn');
   var updateLaterBtn = document.getElementById('pwaUpdateLaterBtn');
   var hubInstallBtn = document.getElementById('hubInstallBtn');
@@ -8792,27 +8804,150 @@
   var swRegistration = null;
   var waitingWorker = null;
   var reloadingForUpdate = false;
+  var applyingUpdate = false;
+  var trackedWorkers = typeof WeakSet === 'function' ? new WeakSet() : null;
+
+  function safeSaveSnapshot() {
+    try {
+      if (window.LisekGame && typeof window.LisekGame.saveSessionSnapshot === 'function') {
+        window.LisekGame.saveSessionSnapshot();
+      }
+    } catch (_e) {}
+  }
+
+  function reloadPageOnce(cacheBust) {
+    if (reloadingForUpdate) return;
+    reloadingForUpdate = true;
+    safeSaveSnapshot();
+    if (cacheBust) {
+      try {
+        var nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('pwa_refresh', String(Date.now()));
+        window.location.replace(nextUrl.toString());
+        return;
+      } catch (_e) {}
+    }
+    window.location.reload();
+  }
+
+  function getLiveWaitingWorker() {
+    if (swRegistration && swRegistration.waiting && swRegistration.waiting.state !== 'redundant') {
+      return swRegistration.waiting;
+    }
+    if (waitingWorker && waitingWorker.state === 'installed') {
+      return waitingWorker;
+    }
+    return null;
+  }
 
   function showUpdateBanner(worker) {
-    waitingWorker = worker;
+    if (worker && worker.state !== 'redundant') waitingWorker = worker;
+    applyingUpdate = false;
+    if (updateNowBtn) {
+      updateNowBtn.disabled = false;
+      updateNowBtn.textContent = 'Zaktualizuj teraz';
+    }
+    if (bannerTxt) bannerTxt.textContent = '✨ Dostępna nowa wersja gry! Twój zapis pozostanie bezpieczny.';
     if (banner) banner.classList.add('visible');
     if (updateStatus) updateStatus.textContent = '✨ Pobrano nową wersję w tle! Kliknij „Zaktualizuj teraz”, aby przeładować.';
   }
 
-  function applyWaitingUpdate() {
-    if (window.LisekGame && typeof window.LisekGame.saveSessionSnapshot === 'function') {
-      window.LisekGame.saveSessionSnapshot();
+  function trackInstallingWorker(nw) {
+    if (!nw) return;
+    if (trackedWorkers) {
+      if (trackedWorkers.has(nw)) return;
+      trackedWorkers.add(nw);
     }
-    if (waitingWorker) {
-      waitingWorker.postMessage({ type: 'SKIP_WAITING' });
-    } else if (swRegistration && swRegistration.waiting) {
-      swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
+    if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+      showUpdateBanner(nw);
+      return;
+    }
+    if (updateStatus && navigator.serviceWorker.controller) {
+      updateStatus.textContent = '⬇️ Pobieranie nowej wersji w tle…';
+    }
+    nw.addEventListener('statechange', function(){
+      if (nw.state === 'installed') {
+        if (navigator.serviceWorker.controller) {
+          showUpdateBanner(nw);
+        } else if (offlineStatus) {
+          offlineStatus.textContent = '✅ Gotowa do gry offline (PWA)';
+        }
+      } else if (nw.state === 'redundant' && !getLiveWaitingWorker() && !reloadingForUpdate) {
+        if (updateStatus) updateStatus.textContent = '⚠️ Pobieranie przerwane — spróbuj ponownie lub kliknij „Wymuś odświeżenie”.';
+      }
+    });
+  }
+
+  function applyWaitingUpdate() {
+    if (applyingUpdate) return;
+    applyingUpdate = true;
+    safeSaveSnapshot();
+    if (updateNowBtn) {
+      updateNowBtn.disabled = true;
+      updateNowBtn.textContent = '⏳ Aktualizowanie…';
+    }
+    if (bannerTxt) bannerTxt.textContent = '⏳ Instalowanie nowej wersji… zaraz odświeżę grę.';
+    if (updateStatus) updateStatus.textContent = '⏳ Aktywowanie nowej wersji i czyszczenie starej pamięci…';
+
+    var target = getLiveWaitingWorker();
+    if (target) {
+      target.addEventListener('statechange', function(){
+        if (target.state === 'activated' || target.state === 'redundant') {
+          reloadPageOnce(false);
+        }
+      });
+      try {
+        target.postMessage({ type: 'SKIP_WAITING' });
+      } catch (_e) {
+        reloadPageOnce(true);
+        return;
+      }
+      // Safety net for mobile PWAs where controllerchange occasionally does not fire
+      setTimeout(function(){
+        reloadPageOnce(true);
+      }, 2500);
     } else {
-      window.location.reload();
+      reloadPageOnce(true);
     }
   }
 
+  function forceCleanRefresh() {
+    if (applyingUpdate) return;
+    applyingUpdate = true;
+    safeSaveSnapshot();
+    if (forceRefreshBtn) {
+      forceRefreshBtn.disabled = true;
+      forceRefreshBtn.textContent = '⏳ Czyszczenie…';
+    }
+    if (updateStatus) updateStatus.textContent = '🧹 Czyszczę pamięć PWA i pobieram świeżą wersję (Twój zapis jest bezpieczny)…';
+
+    var jobs = [];
+    if ('caches' in window && typeof caches.keys === 'function') {
+      jobs.push(
+        caches.keys().then(function(keys){
+          return Promise.all(
+            keys
+              .filter(function(k){ return k.indexOf('lisek-kroniki') === 0; })
+              .map(function(k){ return caches.delete(k); })
+          );
+        }).catch(function(){})
+      );
+    }
+    if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
+      jobs.push(
+        navigator.serviceWorker.getRegistrations().then(function(regs){
+          return Promise.all(regs.map(function(r){ return r.unregister().catch(function(){}); }));
+        }).catch(function(){})
+      );
+    }
+    Promise.all(jobs).finally(function(){
+      reloadPageOnce(true);
+    });
+    setTimeout(function(){ reloadPageOnce(true); }, 3000);
+  }
+
   if (updateNowBtn) updateNowBtn.addEventListener('click', applyWaitingUpdate);
+  if (forceRefreshBtn) forceRefreshBtn.addEventListener('click', forceCleanRefresh);
   if (updateLaterBtn) {
     updateLaterBtn.addEventListener('click', function(){
       if (banner) banner.classList.remove('visible');
@@ -8852,22 +8987,19 @@
 
   if (canUseSW) {
     window.addEventListener('load', function(){
-      navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function(reg){
+      navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then(function(reg){
         swRegistration = reg;
         if (offlineStatus) offlineStatus.textContent = '✅ Gotowa do gry offline (PWA)';
 
         if (reg.waiting) {
           showUpdateBanner(reg.waiting);
         }
+        if (reg.installing) {
+          trackInstallingWorker(reg.installing);
+        }
 
         reg.addEventListener('updatefound', function(){
-          var nw = reg.installing;
-          if (!nw) return;
-          nw.addEventListener('statechange', function(){
-            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-              showUpdateBanner(nw);
-            }
-          });
+          if (reg.installing) trackInstallingWorker(reg.installing);
         });
 
         document.addEventListener('visibilitychange', function(){
@@ -8880,13 +9012,13 @@
       });
     });
 
+    var hadControllerOnLoad = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', function(){
-      if (reloadingForUpdate) return;
-      reloadingForUpdate = true;
-      if (window.LisekGame && typeof window.LisekGame.saveSessionSnapshot === 'function') {
-        window.LisekGame.saveSessionSnapshot();
+      if (!hadControllerOnLoad) {
+        hadControllerOnLoad = true;
+        return;
       }
-      window.location.reload();
+      reloadPageOnce(false);
     });
   } else {
     if (offlineStatus) offlineStatus.textContent = window.__LISEK_OFFLINE__ ? '📦 Plik offline (wszystko w jednym)' : '🌐 Tryb przeglądarki';
@@ -8895,7 +9027,7 @@
   if (checkBtn) {
     checkBtn.addEventListener('click', function(){
       if (!swRegistration) {
-        if (updateStatus) updateStatus.textContent = 'Aktualizacje w tle działają po zainstalowaniu jako PWA (HTTPS).';
+        if (updateStatus) updateStatus.textContent = 'Aktualizacje w tle działają po zainstalowaniu jako PWA (HTTPS). Możesz też kliknąć „Wymuś odświeżenie”.';
         return;
       }
       if (updateStatus) updateStatus.textContent = '🔍 Sprawdzanie nowych wersji…';
@@ -8903,7 +9035,7 @@
         if (swRegistration.waiting) {
           showUpdateBanner(swRegistration.waiting);
         } else if (swRegistration.installing) {
-          if (updateStatus) updateStatus.textContent = '⬇️ Pobieranie nowej wersji w tle…';
+          trackInstallingWorker(swRegistration.installing);
         } else {
           if (updateStatus) updateStatus.textContent = '✅ Masz już najnowszą wersję (v' + APP_VERSION + ')!';
         }

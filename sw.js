@@ -1,6 +1,6 @@
 /* Lisek i Zaczarowana Polana — Kroniki | PWA Service Worker */
 /* Aby wysłać aktualizację graczom, podbij APP_VERSION poniżej (np. '1.2.1') i wgraj pliki na serwer! */
-const APP_VERSION = '5.2.0';
+const APP_VERSION = '5.2.1';
 const CACHE_NAME = 'lisek-kroniki-v' + APP_VERSION;
 
 const PRECACHE_URLS = [
@@ -204,9 +204,35 @@ const PRECACHE_URLS = [
   "./assets/wpn_wok.webp"
 ];
 
+function isCoreUrl(u) {
+  return u === './' || u.endsWith('.html') || u.endsWith('.js') || u.endsWith('.webmanifest');
+}
+
+async function precacheBatched(cache, urls, batchSize) {
+  for (let i = 0; i < urls.length; i += batchSize) {
+    const slice = urls.slice(i, i + batchSize);
+    await Promise.all(slice.map(async (u) => {
+      const mode = isCoreUrl(u) ? 'reload' : 'no-cache';
+      let resp = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          resp = await fetch(new Request(u, { cache: attempt === 0 ? mode : 'reload' }));
+          if (resp && resp.ok) break;
+        } catch (_err) {
+          if (attempt === 1) throw _err;
+        }
+      }
+      if (!resp || !resp.ok) {
+        throw new Error('Precache failed: ' + u + ' (' + (resp ? resp.status : 'net') + ')');
+      }
+      await cache.put(u, resp);
+    }));
+  }
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
+    caches.open(CACHE_NAME).then((cache) => precacheBatched(cache, PRECACHE_URLS, 8))
   );
 });
 
@@ -235,27 +261,33 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigation requests: serve cached index.html offline reliably
+  // Navigation requests: serve cached game index.html or wiki/index.html strictly from current CACHE_NAME
   if (req.mode === 'navigate') {
+    const isWikiNav = /\/wiki(\/index\.html|\/)?$/.test(url.pathname);
+    const navTarget = isWikiNav ? './wiki/index.html' : './index.html';
     event.respondWith(
-      caches.match('./index.html').then((cached) =>
-        cached || fetch(req).catch(() => caches.match('./'))
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(navTarget).then((cached) =>
+          cached || fetch(req).catch(() => cache.match('./'))
+        )
       )
     );
     return;
   }
 
-  // Cache-first for all versioned game code & assets
+  // Cache-first strictly against current CACHE_NAME for all versioned game code & assets
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((resp) => {
-        if (resp && resp.status === 200 && resp.type === 'basic') {
-          const copy = resp.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-        }
-        return resp;
-      });
-    })
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(req, { ignoreSearch: true }).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((resp) => {
+          if (resp && resp.status === 200 && resp.type === 'basic') {
+            const copy = resp.clone();
+            cache.put(req, copy);
+          }
+          return resp;
+        });
+      })
+    )
   );
 });
