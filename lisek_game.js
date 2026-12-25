@@ -4053,7 +4053,7 @@
               cur = best;
             }
             if (!this.headless) {
-              r.lightningBolts.push({ points: pts, alpha: 1.0, life: 0.34, maxLife: 0.34 });
+              r.lightningBolts.push({ points: pts, evolved: isEvo, alpha: 1.0, life: 0.34, maxLife: 0.34 });
             }
           }
 
@@ -4190,6 +4190,33 @@
             hitIds: new Set(),
             magnetDone: false
           });
+        }
+        // Świecące, unoszące się nutki harfiarskie (♪ / ♫) w ślad za akordem Złotej Harfy!
+        if (!this.headless) {
+          const noteQty = isEvo ? 10 : 6;
+          const baseR = (st.radius || 160) * r.stats.areaMult * 0.42;
+          const notePalette = isEvo
+            ? ['#ffe878', '#9eeeff', '#d8a6ff', '#fff8d4']
+            : ['#ffe672', '#fff4bc', '#ffd15c'];
+          for (let k = 0; k < noteQty && r.particles.length < 195; k++) {
+            const ang = (k / noteQty) * TAU + randRange(-0.28, 0.28);
+            const dist = randRange(18, Math.max(36, baseR));
+            const spdOut = randRange(24, 58);
+            const life = randRange(0.95, 1.32);
+            r.particles.push({
+              kind: 'note',
+              noteType: k % 2,
+              phase: randRange(0, TAU),
+              x: pl.x + Math.cos(ang) * dist,
+              y: pl.y + Math.sin(ang) * dist - 10,
+              vx: Math.cos(ang) * spdOut,
+              vy: Math.sin(ang) * spdOut * 0.35 - randRange(44, 76),
+              size: isEvo ? randRange(19, 25) : randRange(16, 22),
+              color: notePalette[k % notePalette.length],
+              life,
+              maxLife: life
+            });
+          }
         }
         // Synergia Księżycowa Ballada (Harfa + Sierpy): każda fala muzyczna wysyła 2 echa srebrnych sierpów!
         if (r.activeSynergyIds && r.activeSynergyIds.has('lunar_ballad')) {
@@ -6214,6 +6241,7 @@
       if (this.headless) return;
       const r = this.run;
       const dampP = Math.pow(0.08, dt);
+      const dampNote = Math.pow(0.45, dt);
       const dampT = Math.pow(0.25, dt);
       const parts = r.particles;
       for (let i = parts.length - 1; i >= 0; i--) {
@@ -6224,10 +6252,17 @@
           parts.pop();
           continue;
         }
-        pt.x += pt.vx * dt;
-        pt.y += pt.vy * dt;
-        pt.vx *= dampP;
-        pt.vy *= dampP;
+        if (pt.kind === 'note') {
+          pt.x += (pt.vx + Math.sin(this.time * 5.2 + (pt.phase || 0)) * 22) * dt;
+          pt.y += pt.vy * dt;
+          pt.vx *= dampNote;
+          pt.vy = pt.vy * dampNote - 16 * dt;
+        } else {
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vx *= dampP;
+          pt.vy *= dampP;
+        }
       }
       const fts = r.floatTexts;
       for (let i = fts.length - 1; i >= 0; i--) {
@@ -7331,9 +7366,18 @@
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = a;
         ctx.fillStyle = pt.color;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.size * (0.4 + 0.6 * a), 0, TAU);
-        ctx.fill();
+        if (pt.kind === 'note') {
+          ctx.translate(pt.x, pt.y);
+          ctx.rotate(Math.sin(this.time * 5.2 + (pt.phase || 0)) * 0.24);
+          ctx.font = `700 ${Math.round(pt.size * (0.85 + 0.25 * a))}px Georgia, "Times New Roman", serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(pt.noteType ? '♫' : '♪', 0, 0);
+        } else {
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size * (0.4 + 0.6 * a), 0, TAU);
+          ctx.fill();
+        }
         ctx.restore();
       }
 

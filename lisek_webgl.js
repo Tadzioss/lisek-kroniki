@@ -308,12 +308,12 @@ void main() {
         float dd = length(sf - so);
         float angPhase = dot(u_camPos, vec2(0.014, 0.011)) + u_time * 2.1 + sr * 40.0;
         float tw = pow(max(0.0, sin(angPhase)), 6.0);
-        ground += vec3(0.75, 0.95, 1.0) * exp(-dd * dd * 110.0) * tw * (u_quality >= 2 ? 0.55 : 0.34);
+        ground += vec3(0.75, 0.95, 1.0) * exp(-dd * dd * 110.0) * tw * (u_quality >= 2 ? 0.34 : 0.22);
       }
     } else if (u_biome == 2) {
       // Crystal: subtle wet-mineral floor sheen
       float sh = 0.5 + 0.5 * sin(world.x * 0.012 + world.y * 0.009 + u_time * 0.9);
-      ground += vec3(0.04, 0.16, 0.19) * sh * (u_quality >= 2 ? 0.10 : 0.05);
+      ground += vec3(0.04, 0.16, 0.19) * sh * (u_quality >= 2 ? 0.09 : 0.05);
     }
   }
 
@@ -347,51 +347,62 @@ void main() {
         // Live GPU water refraction ripple distortion
         float w1 = sin(world.x * 0.055 + world.y * 0.042 + u_time * 2.3);
         float w2 = cos(world.x * 0.048 - world.y * 0.063 - u_time * 1.8);
-        vec2 refractOff = vec2(w1, w2) * 3.6;
+        vec2 refractOff = vec2(w1, w2) * 3.4;
 
         // Layer 1: Submerged painted mossy riverbed pebbles with gentle refraction
         vec2 bedUv = (world + refractOff) / 272.0;
         vec3 bedCol = texture(u_subTex, bedUv).rgb;
 
-        // Layer 2: Flowing sunlit current drifting smoothly along stream tangent
-        vec2 flowWorld = world - tanDir * (u_time * 24.0) + nrm * sin(u_time * 1.25 + world.x * 0.018 + world.y * 0.015) * 4.5;
-        vec3 flowCol = texture(u_subTex, flowWorld / 256.0).rgb;
+        // Layer 2: Bounded dual-phase current flow along stream tangent (zero curve-stretching even after 30 min!)
+        float phA = fract(u_time * 0.22);
+        float phB = fract(phA + 0.5);
+        float blendAB = abs(phA * 2.0 - 1.0);
+        vec2 swSway = nrm * sin(u_time * 1.25 + world.x * 0.018 + world.y * 0.015) * 3.8;
+        vec3 flowA = texture(u_subTex, (world - tanDir * (phA * 44.0) + swSway) / 256.0).rgb;
+        vec3 flowB = texture(u_subTex, (world - tanDir * (phB * 44.0) + swSway) / 256.0).rgb;
+        vec3 flowCol = mix(flowA, flowB, blendAB);
         vec3 waterCol = mix(bedCol, flowCol, 0.28);
 
         // Rich Studio Ghibli emerald-turquoise deep center channel
         float centerDepth = 1.0 - smoothstep(0.0, 44.0, dist);
         waterCol = mix(waterCol, vec3(0.11, 0.58, 0.64), centerDepth * 0.26);
 
-        // Animated sparkling watercolor surface caustic glints
-        float caust1 = sin(dot(world, tanDir) * 0.052 - u_time * 2.3 + sin(dot(world, nrm) * 0.082) * 1.8);
-        float caust2 = cos(world.x * 0.046 - world.y * 0.051 + u_time * 1.80);
-        float glint = smoothstep(0.64, 0.97, caust1 * caust2) * (1.0 - smoothstep(32.0, 56.0, dist));
-        waterCol += vec3(0.78, 0.98, 0.96) * glint * (u_quality >= 2 ? 0.30 : 0.24);
+        // Animated sparkling watercolor surface caustics (translation-invariant everywhere in the world!)
+        vec2 cw = world * 0.042;
+        float caust1 = sin(cw.x + cw.y * 0.65 - u_time * 1.85 + sin(cw.y * 1.25 - cw.x * 0.72 + u_time * 1.0) * 1.35);
+        float caust2 = cos(cw.x * 0.82 - cw.y * 1.12 + u_time * 1.35 + sin(sd * 0.082) * 1.1);
+        float glint = smoothstep(0.68, 0.98, caust1 * caust2) * (1.0 - smoothstep(30.0, 55.0, dist));
+        waterCol += vec3(0.76, 0.96, 0.94) * glint * (u_quality >= 2 ? 0.19 : 0.16);
 
-        // Ultra: crisp sunlit / moonlit sparkling specular pinpoints dancing down the stream!
+        // Ultra: subtle sunlit / moonlit pinpoint glints dancing gently on the water (never harsh stripes!)
         if (u_quality >= 2) {
-          float sp1 = sin(dot(world, tanDir) * 0.11 - u_time * 3.4 + sin(dot(world, nrm) * 0.14) * 2.2);
-          float sp2 = cos(dot(world, tanDir) * 0.08 + u_time * 2.7 - dot(world, nrm) * 0.09);
-          float spark = pow(max(0.0, sp1 * sp2), 5.0) * (1.0 - smoothstep(26.0, 52.0, dist));
-          vec3 spCol = mix(vec3(1.0, 0.97, 0.82), vec3(0.76, 0.90, 1.0), smoothstep(0.62, 0.88, u_dayProgress));
-          waterCol += spCol * spark * 0.52;
+          vec2 sw = world * 0.072;
+          float sp1 = sin(sw.x * 1.05 + sw.y * 0.78 - u_time * 2.5 + sin(sw.y * 1.35 - sw.x * 0.85 + u_time * 1.15) * 1.45);
+          float sp2 = cos(sw.x * 0.88 - sw.y * 1.18 + u_time * 1.95 + sin(sd * 0.095) * 1.2);
+          float spark = pow(max(0.0, sp1 * sp2), 7.0) * (1.0 - smoothstep(24.0, 50.0, dist));
+          vec3 spCol = mix(vec3(1.0, 0.96, 0.82), vec3(0.76, 0.90, 1.0), smoothstep(0.62, 0.88, u_dayProgress));
+          waterCol += spCol * spark * 0.24;
         }
 
-        // Medium & Ultra: Dynamic rippling reflections from nearby lanterns, fireflies & spells!
+        // Medium & Ultra: Soft rippling watercolor reflections from lanterns, fireflies & spells (soft-knee capped!)
         if (u_quality >= 1 && u_wLightCount > 0) {
-          float ripBand = 0.52 + 0.48 * sin(dot(world, nrm) * 0.17 + sin(dot(world, tanDir) * 0.09 - u_time * 3.1) * 2.1);
-          vec2 refP = world + refractOff * 3.4;
-          float refScale = (u_quality >= 2 ? 0.62 : 0.40);
+          float ripBand = 0.64 + 0.36 * sin(sd * 0.15 + sin(world.x * 0.052 + world.y * 0.044 - u_time * 2.4) * 1.45);
+          vec2 refP = world + refractOff * 2.6;
+          vec3 refAccum = vec3(0.0);
+          float refScale = (u_quality >= 2 ? 0.24 : 0.17);
           for (int i = 0; i < 12; i++) {
             if (i >= u_wLightCount) break;
             vec4 lp = u_wLightPos[i];
             float ld = length(refP - lp.xy);
-            float lr = lp.z * 1.45;
+            float lr = lp.z * 1.20;
             if (ld < lr) {
-              float fall = pow(1.0 - ld / lr, 1.65);
-              waterCol += u_wLightCol[i] * fall * lp.w * ripBand * refScale;
+              float fall = pow(1.0 - ld / lr, 1.90);
+              refAccum += u_wLightCol[i] * fall * lp.w * ripBand * refScale;
             }
           }
+          // Soft knee & highlight protection prevent bright white glare patches or bloom blowout!
+          refAccum = refAccum / (vec3(1.0) + refAccum * 1.65);
+          waterCol += refAccum * (vec3(1.0) - waterCol * 0.52);
         }
 
         // Directional top-left overhanging grassy bank shadow + warm translucent sunlit opposite shallows!
@@ -405,10 +416,10 @@ void main() {
         float shallowSun = (1.0 - shadeSide) * (1.0 - smoothstep(0.0, 14.0, inFromBank));
         waterCol = mix(waterCol, vec3(0.38, 0.56, 0.44), shallowSun * 0.34);
 
-        // Delicate moving frothy shoreline hairline (brighter on sunlit edge)
-        float foamWave = sin(dot(world, tanDir) * 0.085 - u_time * 2.9) * 1.2;
+        // Delicate moving frothy shoreline hairline (translation-invariant!)
+        float foamWave = sin(world.x * 0.062 + world.y * 0.054 - u_time * 2.4 + sd * 0.05) * 1.1;
         float foam = exp(-pow((inFromBank - 2.8 + foamWave) * 0.68, 2.0));
-        waterCol = mix(waterCol, vec3(0.86, 0.98, 0.96), foam * (0.24 + 0.18 * (1.0 - shadeSide)));
+        waterCol = mix(waterCol, vec3(0.86, 0.98, 0.96), foam * (0.22 + 0.16 * (1.0 - shadeSide)));
 
         float waterMask = 1.0 - smoothstep(halfW - 2.6, halfW + 1.8, dist);
         col = mix(col, waterCol, waterMask);
@@ -757,12 +768,25 @@ void main() {
     // Prismatic Spectral Beam Shader (v_uv.x along beam [0..1], v_uv.y across [-1..1])
     float ay = abs(v_uv.y);
     if (ay > 1.0) discard;
-    float core = exp(-ay * ay * 16.0);
-    float aura = pow(clamp(1.0 - ay, 0.0, 1.0), 1.8);
-    float wave = 0.82 + 0.18 * sin(v_uv.x * 26.0 - u_time * 18.0);
-    vec3 prism = 0.58 + 0.42 * cos(u_time * 5.2 + v_uv.x * 9.0 + ay * 3.8 + vec3(0.0, 2.094, 4.188));
-    vec3 col = mix(mix(v_color.rgb, prism, 0.55), vec3(1.0), core * 0.92);
-    float finalA = clamp(aura * 0.78 + core * 0.95, 0.0, 1.0) * wave * v_color.a;
+    float core = exp(-ay * ay * 18.0);
+    float aura = pow(clamp(1.0 - ay, 0.0, 1.0), 1.65);
+    float wave = 0.84 + 0.16 * sin(v_uv.x * 26.0 - u_time * 18.0);
+    vec3 prism = 0.54 + 0.46 * cos(u_time * 5.2 + v_uv.x * 11.0 + ay * 4.5 + vec3(0.0, 2.094, 4.188));
+    vec3 col = mix(mix(v_color.rgb, prism, 0.78), vec3(1.0), core * 0.88);
+    float finalA = clamp(aura * 0.86 + core * 0.98, 0.0, 1.0) * wave * v_color.a;
+    if (finalA <= 0.003) discard;
+    outColor = vec4(col * finalA, finalA);
+    return;
+  }
+
+  if (mode == 8) {
+    // Soft Feathered Electric / Comet Energy Beam (v_uv.y across [-1..1], zero boxy edges!)
+    float ay = abs(v_uv.y);
+    if (ay > 1.0) discard;
+    float core = exp(-ay * ay * 22.0);
+    float aura = pow(clamp(1.0 - ay, 0.0, 1.0), 2.1);
+    vec3 col = mix(v_color.rgb, vec3(1.0), core * 0.92);
+    float finalA = clamp(aura * 0.68 + core * 0.98, 0.0, 1.0) * v_color.a;
     if (finalA <= 0.003) discard;
     outColor = vec4(col * finalA, finalA);
     return;
@@ -831,9 +855,9 @@ vec3 extractBright(vec2 uv) {
   float luma = dot(c, vec3(0.299, 0.587, 0.114));
   float maxC = max(c.r, max(c.g, c.b));
   float sat = maxC - min(c.r, min(c.g, c.b));
-  // Favor glowing spells, fireflies, runes & bright highlights without washing out flat grass or pale fox faces!
-  float w = smoothstep(0.72, 1.04, maxC + sat * 0.22) * smoothstep(0.46, 0.90, luma + sat * 0.34);
-  vec3 bLight = texture(u_auxTex, uv).rgb * 0.52;
+  // Favor true light sources, firepools, lanterns & magic orbs without causing glare on slimes or river ripples!
+  float w = smoothstep(0.78, 1.08, maxC + sat * 0.18) * smoothstep(0.54, 0.94, luma + sat * 0.28);
+  vec3 bLight = texture(u_auxTex, uv).rgb * 0.40;
   return c * w + bLight;
 }
 
@@ -905,9 +929,9 @@ void main() {
     col = texture(u_sceneTex, sampleUv).rgb;
   }
 
-  // 2. Soft Velvety Studio Ghibli Bloom Composite (screen-style highlight protection keeps pale sprites crisp!)
+  // 2. Soft Velvety Studio Ghibli Bloom Composite (screen-style highlight protection keeps sprites & water natural!)
   vec3 bloom = texture(u_bloomTex, sampleUv).rgb;
-  col += bloom * 0.36 * (1.0 - col * 0.50);
+  col += bloom * 0.27 * (1.0 - col * 0.55);
 
   // 3. Studio Ghibli Day-Cycle Split Toning & Gentle Filmic Highlight Roll-Off
   float golden = smoothstep(0.32, 0.54, u_dayProgress) * (1.0 - smoothstep(0.62, 0.80, u_dayProgress));
@@ -1353,6 +1377,289 @@ void main() {
         lon.addColorStop(1, 'rgba(255,255,255,0)');
         g.fillStyle = lon;
         g.fillRect(0, 0, 256, 128);
+      });
+
+      // Glowing Musical Note ♪ (tintable white-core vector stamp for Golden Harp / Astral Symphony!)
+      this.stamps.note_eighth = this._bakeStamp(64, 64, (g) => {
+        const aura = g.createRadialGradient(32, 34, 2, 32, 34, 28);
+        aura.addColorStop(0, 'rgba(255,255,255,0.85)');
+        aura.addColorStop(0.45, 'rgba(255,255,255,0.28)');
+        aura.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = aura;
+        g.fillRect(0, 0, 64, 64);
+        g.fillStyle = '#ffffff';
+        g.strokeStyle = '#ffffff';
+        g.lineCap = 'round';
+        // Tilted oval notehead
+        g.save();
+        g.translate(25, 45);
+        g.rotate(-0.34);
+        g.beginPath();
+        g.ellipse(0, 0, 9.2, 6.6, 0, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+        // Vertical stem
+        g.lineWidth = 4.2;
+        g.beginPath();
+        g.moveTo(32.5, 43);
+        g.lineTo(32.5, 13);
+        g.stroke();
+        // Graceful curved eighth-note flag
+        g.lineWidth = 4.0;
+        g.beginPath();
+        g.moveTo(32.5, 13);
+        g.bezierCurveTo(46, 15, 50, 26, 43, 35);
+        g.stroke();
+      });
+
+      // Glowing Beamed Double Note ♫ (tintable vector stamp for Harp / Symphony!)
+      this.stamps.note_beamed = this._bakeStamp(64, 64, (g) => {
+        const aura = g.createRadialGradient(32, 34, 2, 32, 34, 29);
+        aura.addColorStop(0, 'rgba(255,255,255,0.82)');
+        aura.addColorStop(0.48, 'rgba(255,255,255,0.26)');
+        aura.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = aura;
+        g.fillRect(0, 0, 64, 64);
+        g.fillStyle = '#ffffff';
+        g.strokeStyle = '#ffffff';
+        g.lineCap = 'round';
+        // Left & right noteheads
+        for (const [nx, ny] of [[18, 46], [42, 42]]) {
+          g.save();
+          g.translate(nx, ny);
+          g.rotate(-0.32);
+          g.beginPath();
+          g.ellipse(0, 0, 7.6, 5.4, 0, 0, Math.PI * 2);
+          g.fill();
+          g.restore();
+        }
+        // Twin stems
+        g.lineWidth = 3.6;
+        g.beginPath();
+        g.moveTo(24.5, 44); g.lineTo(24.5, 17);
+        g.moveTo(48.5, 40); g.lineTo(48.5, 13);
+        g.stroke();
+        // Angled double beam bar
+        g.beginPath();
+        g.moveTo(23.5, 16); g.lineTo(49.5, 12);
+        g.lineTo(49.5, 18.5); g.lineTo(23.5, 22.5);
+        g.closePath();
+        g.fill();
+      });
+
+      // Luminous Golden Celtic Harp Emblem (flashes softly around fox on Harp pluck!)
+      this.stamps.harp_emblem = this._bakeStamp(96, 96, (g) => {
+        const aura = g.createRadialGradient(48, 48, 4, 48, 48, 44);
+        aura.addColorStop(0, 'rgba(255,248,200,0.48)');
+        aura.addColorStop(0.55, 'rgba(255,220,120,0.16)');
+        aura.addColorStop(1, 'rgba(255,220,120,0)');
+        g.fillStyle = aura;
+        g.fillRect(0, 0, 96, 96);
+        g.strokeStyle = '#ffffff';
+        g.lineCap = 'round';
+        g.lineJoin = 'round';
+        // Shimmering vertical strings inside frame
+        g.lineWidth = 1.6;
+        g.globalAlpha = 0.82;
+        for (let s = 0; s < 5; s++) {
+          const sx = 35 + s * 6.5;
+          const topY = 23 + Math.sin(s * 0.7) * 5 + s * 2.2;
+          const botY = 74 - s * 4.8;
+          g.beginPath();
+          g.moveTo(sx, topY);
+          g.lineTo(sx, botY);
+          g.stroke();
+        }
+        // Ornate curved golden harp frame (pillar + sweeping harmonic neck + soundboard)
+        g.globalAlpha = 1.0;
+        g.lineWidth = 4.2;
+        g.beginPath();
+        g.moveTo(29, 78);
+        g.quadraticCurveTo(25, 46, 30, 17);
+        g.bezierCurveTo(44, 15, 58, 30, 72, 23);
+        g.quadraticCurveTo(64, 56, 35, 78);
+        g.closePath();
+        g.stroke();
+        // Base pedestal
+        g.lineWidth = 4.5;
+        g.beginPath();
+        g.moveTo(23, 79);
+        g.lineTo(42, 79);
+        g.stroke();
+      });
+
+      // Iridescent Translucent Dew Bubble (for Bańka Rosy!)
+      this.stamps.dew_bubble = this._bakeStamp(64, 64, (g) => {
+        const bg = g.createRadialGradient(26, 24, 3, 32, 32, 25);
+        bg.addColorStop(0, 'rgba(235, 255, 255, 0.25)');
+        bg.addColorStop(0.68, 'rgba(115, 236, 255, 0.28)');
+        bg.addColorStop(0.90, 'rgba(180, 250, 255, 0.85)');
+        bg.addColorStop(1, 'rgba(120, 235, 255, 0)');
+        g.fillStyle = bg;
+        g.beginPath();
+        g.arc(32, 32, 25, 0, Math.PI * 2);
+        g.fill();
+        // Crisp glossy crescent highlight
+        g.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+        g.lineWidth = 3.2;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.arc(32, 32, 18.5, Math.PI * 1.12, Math.PI * 1.56);
+        g.stroke();
+        // Small secondary bounce sparkle
+        g.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        g.beginPath();
+        g.arc(41, 41, 2.8, 0, Math.PI * 2);
+        g.fill();
+      });
+
+      // 6-Pointed Crystalline Ice Snowflake (for Pałac Wiecznego Szronu / Frost Pulse!)
+      this.stamps.snowflake = this._bakeStamp(64, 64, (g) => {
+        const aura = g.createRadialGradient(32, 32, 2, 32, 32, 28);
+        aura.addColorStop(0, 'rgba(255,255,255,0.85)');
+        aura.addColorStop(0.5, 'rgba(140,238,255,0.28)');
+        aura.addColorStop(1, 'rgba(140,238,255,0)');
+        g.fillStyle = aura;
+        g.fillRect(0, 0, 64, 64);
+        g.save();
+        g.translate(32, 32);
+        g.strokeStyle = '#ffffff';
+        g.lineCap = 'round';
+        for (let k = 0; k < 6; k++) {
+          g.save();
+          g.rotate((k * Math.PI) / 3);
+          g.lineWidth = 2.6;
+          g.beginPath();
+          g.moveTo(0, 0); g.lineTo(0, -23);
+          g.stroke();
+          g.lineWidth = 2.0;
+          g.beginPath();
+          g.moveTo(-5.5, -13); g.lineTo(0, -18.5); g.lineTo(5.5, -13);
+          g.moveTo(-4, -7.5); g.lineTo(0, -11.5); g.lineTo(4, -7.5);
+          g.stroke();
+          g.restore();
+        }
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.arc(0, 0, 3.6, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      });
+
+      // Radiant 5-Pointed Fairytale Star (for Deszcz Gwiazdek / Deszcz Supernowych / Star Shards!)
+      this.stamps.star5 = this._bakeStamp(64, 64, (g) => {
+        const aura = g.createRadialGradient(32, 32, 2, 32, 32, 29);
+        aura.addColorStop(0, 'rgba(255,255,255,0.95)');
+        aura.addColorStop(0.45, 'rgba(255,232,140,0.42)');
+        aura.addColorStop(1, 'rgba(255,220,100,0)');
+        g.fillStyle = aura;
+        g.fillRect(0, 0, 64, 64);
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const rad = i % 2 === 0 ? 23 : 9.8;
+          const a = -Math.PI * 0.5 + (i * Math.PI) / 5;
+          const px = 32 + Math.cos(a) * rad;
+          const py = 32 + Math.sin(a) * rad;
+          if (i === 0) g.moveTo(px, py);
+          else g.lineTo(px, py);
+        }
+        g.closePath();
+        g.fill();
+      });
+
+      // Luminous Emerald-Gold Ancient Oak Spirit Acorn (for Gniew Pradawnego Dębu!)
+      this.stamps.acorn_evo = this._bakeStamp(64, 64, (g) => {
+        const aura = g.createRadialGradient(32, 32, 3, 32, 32, 29);
+        aura.addColorStop(0, 'rgba(190, 255, 130, 0.72)');
+        aura.addColorStop(0.55, 'rgba(110, 230, 90, 0.28)');
+        aura.addColorStop(1, 'rgba(90, 210, 75, 0)');
+        g.fillStyle = aura;
+        g.fillRect(0, 0, 64, 64);
+        // Sprouting luminous oak leaves behind cap
+        g.fillStyle = '#8ef56a';
+        for (const sgn of [-1, 1]) {
+          g.save();
+          g.translate(22, 32 + sgn * 8);
+          g.rotate(sgn * 0.75);
+          g.beginPath();
+          g.ellipse(0, 0, 11, 5.5, 0, 0, Math.PI * 2);
+          g.fill();
+          g.restore();
+        }
+        // Glowing emerald-gold nut body (oriented along +X for pr.angle!)
+        const nutG = g.createRadialGradient(39, 29, 2, 37, 32, 16);
+        nutG.addColorStop(0, '#f4ffd6');
+        nutG.addColorStop(0.55, '#96e868');
+        nutG.addColorStop(1, '#3e8e38');
+        g.fillStyle = nutG;
+        g.beginPath();
+        g.ellipse(38, 32, 14, 11.5, 0, 0, Math.PI * 2);
+        g.fill();
+        // Ornate golden-brown cap
+        g.fillStyle = '#c98e3a';
+        g.beginPath();
+        g.ellipse(25, 32, 8.5, 13.5, 0, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = '#ffe696';
+        g.lineWidth = 2;
+        g.stroke();
+        // Stem
+        g.strokeStyle = '#ffe082';
+        g.lineWidth = 3.2;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(17, 32); g.lineTo(10, 32);
+        g.stroke();
+      });
+
+      // Fairytale Glowing Firefly with Translucent Wings (for Krążące Świetliki / Korona Słońca!)
+      this.stamps.firefly_bug = this._bakeStamp(64, 64, (g) => {
+        const aura = g.createRadialGradient(32, 32, 2, 32, 32, 28);
+        aura.addColorStop(0, 'rgba(255,255,235,0.92)');
+        aura.addColorStop(0.45, 'rgba(255,235,140,0.34)');
+        aura.addColorStop(1, 'rgba(255,220,100,0)');
+        g.fillStyle = aura;
+        g.fillRect(0, 0, 64, 64);
+        // Translucent fairy wings
+        g.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        g.save(); g.translate(23, 25); g.rotate(-0.55);
+        g.beginPath(); g.ellipse(0, 0, 12, 5.5, 0, 0, Math.PI * 2); g.fill();
+        g.restore();
+        g.save(); g.translate(41, 25); g.rotate(0.55);
+        g.beginPath(); g.ellipse(0, 0, 12, 5.5, 0, 0, Math.PI * 2); g.fill();
+        g.restore();
+        // Radiant firefly body + glowing lantern tail
+        g.fillStyle = '#fffef0';
+        g.beginPath();
+        g.ellipse(32, 35, 6.2, 10.5, 0, 0, Math.PI * 2);
+        g.fill();
+      });
+
+      // Blazing Fiery Meteor / Solar Flare Head (for Spadająca Kometa & Korona Słońca!)
+      this.stamps.comet_head = this._bakeStamp(64, 64, (g) => {
+        const aura = g.createRadialGradient(36, 32, 3, 32, 32, 28);
+        aura.addColorStop(0, 'rgba(255,255,255,1.0)');
+        aura.addColorStop(0.32, 'rgba(255,230,130,0.88)');
+        aura.addColorStop(0.68, 'rgba(255,120,45,0.42)');
+        aura.addColorStop(1, 'rgba(255,80,20,0)');
+        g.fillStyle = aura;
+        g.fillRect(0, 0, 64, 64);
+        // Sweeping flame collar pointing backward (-X)
+        g.fillStyle = 'rgba(255, 165, 70, 0.85)';
+        g.beginPath();
+        g.moveTo(49, 32);
+        g.quadraticCurveTo(36, 17, 10, 24);
+        g.lineTo(21, 32);
+        g.lineTo(10, 40);
+        g.quadraticCurveTo(36, 47, 49, 32);
+        g.closePath();
+        g.fill();
+        // White-hot core
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.arc(38, 32, 8.5, 0, Math.PI * 2);
+        g.fill();
       });
 
       // Pre-bake crisp pickup stamps using existing LisekVFX art (100% identical visuals, 20x faster!)
@@ -1824,6 +2131,59 @@ void main() {
       }
     }
 
+    _drawEnergyLine(x1, y1, x2, y2, width, r, g, b, a) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 0.5 || a <= 0.003) return;
+      this._setBlend('additive');
+      const nx = (-dy / len) * (width * 0.5);
+      const ny = (dx / len) * (width * 0.5);
+      this._pushQuadRaw(
+        x1 + nx, y1 + ny, x2 + nx, y2 + ny,
+        x1 - nx, y1 - ny, x2 - nx, y2 - ny,
+        0, -1, 1, 1, r, g, b, a, 0, 0, 8
+      );
+    }
+
+    _drawJaggedBolt(x1, y1, x2, y2, width, r, g, b, a, seed, forked) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 2 || a <= 0.01) return;
+      const nx = -dy / len;
+      const ny = dx / len;
+      const segs = len > 110 ? 5 : 4;
+      const amp = Math.min(26, Math.max(7, len * 0.14));
+      const tAnim = Math.floor((this._frameTime || 0) * 24) * 1.73 + (seed || 0);
+      let px = x1;
+      let py = y1;
+      for (let k = 1; k <= segs; k++) {
+        const t = k / segs;
+        let tx = x1 + dx * t;
+        let ty = y1 + dy * t;
+        if (k < segs) {
+          const jitter = (Math.sin(tAnim + k * 5.17) * 0.72 + Math.cos(tAnim * 1.6 + k * 9.31) * 0.42) * amp * Math.sin(t * Math.PI);
+          tx += nx * jitter;
+          ty += ny * jitter;
+        }
+        this._drawEnergyLine(px, py, tx, ty, width * 1.9, r, g, b, a * 0.96);
+        if (forked && len > 65 && (k === 2 || (segs >= 5 && k === 3))) {
+          const side = ((k + Math.floor(seed || 0)) & 1) ? 1 : -1;
+          const fLen = len * (0.20 + 0.08 * Math.abs(Math.sin(tAnim + k * 3.1)));
+          const fAng = Math.atan2(dy, dx) + side * (0.58 + 0.25 * Math.sin(tAnim + k));
+          const mx = tx + Math.cos(fAng) * fLen * 0.55;
+          const my = ty + Math.sin(fAng) * fLen * 0.55;
+          const ex = mx + Math.cos(fAng + side * 0.35) * fLen * 0.55;
+          const ey = my + Math.sin(fAng + side * 0.35) * fLen * 0.55;
+          this._drawEnergyLine(tx, ty, mx, my, width * 1.05, r, g, b, a * 0.80);
+          this._drawEnergyLine(mx, my, ex, ey, width * 0.72, r, g, b, a * 0.58);
+        }
+        px = tx;
+        py = ty;
+      }
+    }
+
     // Update per-frame sun rim light & cast shadow vector based on dayProgress & biome
     _computeDayLighting(dayProgress, biome, bossActive) {
       const dp = clamp(dayProgress || 0, 0, 1);
@@ -1838,28 +2198,28 @@ void main() {
       const golden = clamp((dp - 0.34) / 0.22, 0, 1) * clamp((0.78 - dp) / 0.20, 0, 1);
       const night = clamp((dp - 0.66) / 0.26, 0, 1);
 
-      let rr = 1.0, rg = 0.96, rb = 0.78, ra = 0.30;
+      let rr = 1.0, rg = 0.96, rb = 0.78, ra = 0.23;
       if (biome === 'crystal') {
-        rr = 0.48; rg = 0.96; rb = 1.0; ra = 0.34;
+        rr = 0.48; rg = 0.96; rb = 1.0; ra = 0.27;
       } else if (biome === 'frost') {
-        rr = 0.80; rg = 0.94; rb = 1.0; ra = 0.32;
+        rr = 0.80; rg = 0.94; rb = 1.0; ra = 0.24;
       } else if (biome === 'sky') {
-        rr = 1.0; rg = 0.90; rb = 0.62; ra = 0.36;
+        rr = 1.0; rg = 0.90; rb = 0.62; ra = 0.28;
       } else if (biome === 'autumn') {
-        rr = 1.0; rg = 0.80; rb = 0.46; ra = 0.34;
+        rr = 1.0; rg = 0.80; rb = 0.46; ra = 0.26;
       } else {
         // Meadow: crisp warm morning -> rich golden sunset -> cool silvery moonlight
         rr = 1.0 + golden * 0.04 - night * 0.30;
         rg = 0.95 - golden * 0.14 - night * 0.08;
         rb = 0.74 - golden * 0.28 + night * 0.26;
-        ra = 0.28 + golden * 0.10 - night * 0.04;
+        ra = 0.21 + golden * 0.08 - night * 0.03;
       }
-      if (bossActive) ra += 0.05;
-      if (this.qLevel >= 2) ra *= 1.24;
-      this._rimColor[0] = clamp(rr, 0, 1.15);
-      this._rimColor[1] = clamp(rg, 0, 1.15);
-      this._rimColor[2] = clamp(rb, 0, 1.15);
-      this._rimColor[3] = clamp(ra, 0, 0.52);
+      if (bossActive) ra += 0.04;
+      if (this.qLevel >= 2) ra *= 1.12;
+      this._rimColor[0] = clamp(rr, 0, 1.12);
+      this._rimColor[1] = clamp(rg, 0, 1.12);
+      this._rimColor[2] = clamp(rb, 0, 1.12);
+      this._rimColor[3] = clamp(ra, 0, 0.42);
 
       // Cast shadow points opposite sun X, gently downward in 3/4 top-down view
       const shLen = 14 + Math.abs(sx) * 18;
@@ -2245,6 +2605,18 @@ void main() {
           this._drawCircleSDF(fp.x, fp.y, fp.radius * pulse, fp.radius * 0.82 * pulse, col[0], col[1], col[2], a * 0.48, -1.4, true);
           this._drawCircleSDF(fp.x, fp.y, fp.radius * 0.96, fp.radius * 0.78, 1.0, 0.86, 0.45, a * 0.55, 0.88, true);
         }
+        // Rising phoenix ember sparks swirling over fire pools
+        const emberCount = fp.evolved ? 5 : 3;
+        this._setBlend('additive');
+        for (let k = 0; k < emberCount; k++) {
+          const ep = mod(time * (1.25 + k * 0.18) + k * 0.31 + fp.x * 0.01, 1.0);
+          const ang = k * (TAU / emberCount) + time * 1.8 + fp.y * 0.02;
+          const dist = fp.radius * (0.28 + 0.52 * Math.sin(ep * Math.PI));
+          const ex = fp.x + Math.cos(ang) * dist;
+          const ey = fp.y + Math.sin(ang) * dist * 0.72 - ep * (fp.evolved ? 38 : 24);
+          const esz = (fp.evolved ? 15 : 11) * (1 - ep * 0.5);
+          this._drawTexRect(this.stamps.sparkle, ex, ey, esz, esz, 0.5, time * 4 + k, false, 1.0, fp.evolved ? 0.74 : 0.88, 0.36, (1 - ep) * a * 0.85, 0, 0, 0, 1, 1);
+        }
         lights.push({ x: fp.x, y: fp.y, r: fp.radius * 1.45, color: fp.evolved ? '#ff6452' : '#ff8c3b', intensity: 0.85 * a });
       }
 
@@ -2252,8 +2624,12 @@ void main() {
         const sf = r.starfalls[i];
         if (!sf.impacted) {
           const p = clamp(sf.t / sf.delay, 0, 1);
-          this._drawCircleSDF(sf.x, sf.y, sf.radius, sf.radius, 1.0, 0.88, 0.44, (0.35 + 0.45 * p) * spellAlpha, 0.92, true);
-          this._drawCircleSDF(sf.x, sf.y, sf.radius * p, sf.radius * p, 1.0, 0.94, 0.65, 0.22 * spellAlpha, -1.3, true);
+          const sc = sf.evolved ? [0.92, 0.76, 1.0] : [1.0, 0.88, 0.44];
+          this._drawCircleSDF(sf.x, sf.y, sf.radius, sf.radius, sc[0], sc[1], sc[2], (0.38 + 0.45 * p) * spellAlpha, 0.92, true);
+          this._drawCircleSDF(sf.x, sf.y, sf.radius * p, sf.radius * p, 1.0, 0.95, 0.72, 0.24 * spellAlpha, -1.3, true);
+          this._setBlend('additive');
+          const retSz = sf.radius * (0.58 + 0.24 * (1 - p));
+          this._drawTexRect(this.stamps.star5, sf.x, sf.y, retSz, retSz, 0.5, time * 2.2 + i, false, sc[0], sc[1], sc[2], (0.32 + 0.48 * p) * spellAlpha, 0, 0, 0, 1, 1);
         }
       }
 
@@ -2326,17 +2702,138 @@ void main() {
         const p = clamp(sw.t / sw.dur, 0, 1);
         const inv = 1 - p;
         const rad = sw.radius * (0.22 + 0.78 * p);
-        const col = sw.kind === 'harp' ? (sw.evolved ? [1.0, 0.86, 0.38] : [1.0, 0.92, 0.56])
-          : sw.kind === 'oak_root' ? [0.55, 1.0, 0.44]
-          : sw.kind === 'synergy_nova' ? getColorRGB(sw.color || '#ffe28c')
-          : [0.52, 0.92, 1.0];
-        this._drawCircleSDF(sw.x, sw.y, rad, rad, col[0], col[1], col[2], inv * 0.78 * spellAlpha, clamp(0.84 + p * 0.10, 0.75, 0.96), true);
-        this._drawCircleSDF(sw.x, sw.y, rad * 0.92, rad * 0.92, col[0], col[1], col[2], inv * 0.18 * spellAlpha, -1.5, true);
-        if (sw.kind === 'synergy_nova') {
-          lights.push({ x: sw.x, y: sw.y, r: sw.radius * 1.3, color: sw.color || '#ffe28c', intensity: 0.9 * inv });
-          pushWave(sw.x, sw.y, rad, 0.018 * inv);
+
+        if (sw.kind === 'harp') {
+          // Złota Harfa / Astralna Symfonia: potrójna pięciolinia, złoty emblemat harfy, drgające struny i spirala świecących nut!
+          const evo = Boolean(sw.evolved);
+          const rCol = evo ? [0.84, 0.64, 1.0] : [1.0, 0.88, 0.44];
+          const rCol2 = evo ? [0.54, 0.94, 1.0] : [1.0, 0.96, 0.74];
+          // Soft musical aura fill + triple concentric golden stave rings
+          this._drawCircleSDF(sw.x, sw.y, rad * 0.96, rad * 0.96, rCol[0], rCol[1], rCol[2], inv * 0.14 * spellAlpha, -1.5, true);
+          this._drawCircleSDF(sw.x, sw.y, rad, rad, 1.0, 0.90, 0.48, inv * 0.78 * spellAlpha, clamp(0.89 + p * 0.06, 0.82, 0.965), true);
+          this._drawCircleSDF(sw.x, sw.y, rad * 0.87, rad * 0.87, rCol[0], rCol[1], rCol[2], inv * 0.56 * spellAlpha, clamp(0.91 + p * 0.05, 0.85, 0.97), true);
+          this._drawCircleSDF(sw.x, sw.y, rad * 0.74, rad * 0.74, rCol2[0], rCol2[1], rCol2[2], inv * 0.38 * spellAlpha, clamp(0.92 + p * 0.04, 0.86, 0.975), true);
+
+          // Luminous Golden Harp Emblem & Vibrating Harp Strings during initial pluck!
+          if (p < 0.66) {
+            const hFade = clamp(Math.min(p * 6.5, (0.66 - p) / 0.36), 0, 1) * spellAlpha;
+            const hy = sw.y - 14 - p * 14;
+            const hSz = (evo ? 96 : 82) * (0.82 + p * 0.42);
+            this._drawGlow(sw.x, hy, hSz * 0.72, evo ? '#b88aff' : '#ffd866', hFade * 0.30);
+            this._setBlend('additive');
+            this._drawTexRect(this.stamps.harp_emblem, sw.x, hy, hSz, hSz, 0.5, Math.sin(time * 7 + i) * 0.06, false, 1.0, evo ? 0.90 : 0.98, evo ? 1.0 : 0.78, hFade * 0.80, 0, 0, 0, 1, 1);
+            // 6 vibrating golden harp strings fanning across the chord origin
+            if (p < 0.48) {
+              const sFade = clamp((0.48 - p) / 0.32, 0, 1) * spellAlpha;
+              for (let s = 0; s < 6; s++) {
+                const frac = (s - 2.5) / 2.5;
+                const sx = sw.x + frac * (evo ? 32 : 25);
+                const sH = (evo ? 42 : 34) - Math.abs(frac) * 12;
+                const vib = Math.sin(time * 52 + s * 1.65) * (1 - p * 1.9) * 5.2;
+                const sr = evo && (s & 1) ? 0.72 : 1.0;
+                const sg = evo && (s & 1) ? 0.86 : 0.92;
+                const sb = evo && (s & 1) ? 1.0 : 0.55;
+                this._drawLineQuad(sx, hy - sH * 0.5, sx + vib, hy, 2.0, sr, sg, sb, sFade * 0.58, true);
+                this._drawLineQuad(sx + vib, hy, sx, hy + sH * 0.5, 2.0, sr, sg, sb, sFade * 0.58, true);
+              }
+            }
+          }
+
+          // Spiraling glowing musical notes (♪ & ♫) riding the expanding chord crest!
+          const noteCount = evo ? 12 : 8;
+          this._setBlend('additive');
+          for (let k = 0; k < noteCount; k++) {
+            const ang = (k / noteCount) * TAU + p * (evo ? 1.55 : 1.20) + i * 0.45;
+            const nRad = rad * (k % 2 === 0 ? 0.96 : 0.80);
+            const nx = sw.x + Math.cos(ang) * nRad;
+            const ny = sw.y + Math.sin(ang) * nRad - p * 22 - Math.sin(time * 7 + k * 1.4) * 4.5;
+            const nTex = (k % 2 === 0) ? this.stamps.note_beamed : this.stamps.note_eighth;
+            const nSz = (evo ? 31 : 26) * (0.78 + 0.34 * Math.sin(p * Math.PI));
+            const nRot = Math.sin(time * 6 + k * 1.7) * 0.24;
+            let nr = 1.0, ng = 0.94, nb = 0.62;
+            if (evo) {
+              if (k % 3 === 1) { nr = 0.66; ng = 0.96; nb = 1.0; }
+              else if (k % 3 === 2) { nr = 0.90; ng = 0.72; nb = 1.0; }
+            } else if (k % 2 === 1) {
+              nr = 1.0; ng = 0.98; nb = 0.84;
+            }
+            this._drawTexRect(nTex, nx, ny, nSz, nSz, 0.5, nRot, false, nr, ng, nb, inv * 0.96 * spellAlpha, 0, 0, 0, 1, 1);
+            // Tiny golden harmonic glint between notes
+            const sAng = ang + (TAU / noteCount) * 0.5;
+            const sx = sw.x + Math.cos(sAng) * (rad * 0.91);
+            const sy = sw.y + Math.sin(sAng) * (rad * 0.91) - p * 12;
+            this._drawTexRect(this.stamps.sparkle, sx, sy, 13 * inv + 4, 13 * inv + 4, 0.5, time * 5 + k, false, nr, ng, nb, inv * 0.72 * spellAlpha, 0, 0, 0, 1, 1);
+          }
+          lights.push({ x: sw.x, y: sw.y, r: rad * 1.25, color: evo ? '#d4a6ff' : '#ffe278', intensity: 0.72 * inv });
+          pushWave(sw.x, sw.y, rad, (evo ? 0.014 : 0.010) * inv);
+
+        } else if (sw.kind === 'dewnova' || sw.kind === 'frost_pulse') {
+          // Bańka Rosy / Pałac Wiecznego Szronu: migocząca fala wody + bąbelki rosy + wirujące płatki śniegu!
+          const isFrost = Boolean(sw.evolved || sw.kind === 'frost_pulse');
+          const c1 = isFrost ? [0.72, 0.96, 1.0] : [0.46, 0.92, 1.0];
+          this._drawCircleSDF(sw.x, sw.y, rad, rad, c1[0], c1[1], c1[2], inv * 0.84 * spellAlpha, clamp(0.84 + p * 0.10, 0.78, 0.96), true);
+          this._drawCircleSDF(sw.x, sw.y, rad * 0.90, rad * 0.90, c1[0], c1[1], c1[2], inv * 0.24 * spellAlpha, -1.5, true);
+          if (isFrost) {
+            this._drawCircleSDF(sw.x, sw.y, rad * 0.68, rad * 0.68, 0.92, 0.99, 1.0, inv * 0.60 * spellAlpha, 0.90, true);
+          }
+          // Rising iridescent dew bubbles riding the wave crest
+          const bCount = isFrost ? 10 : 8;
+          this._setBlend('additive');
+          for (let k = 0; k < bCount; k++) {
+            const ang = (k / bCount) * TAU + p * 0.55 + i * 0.6;
+            const bRad = rad * (0.86 + (k % 2) * 0.12);
+            const bx = sw.x + Math.cos(ang) * bRad;
+            const by = sw.y + Math.sin(ang) * bRad - p * 18;
+            const bSz = (20 + (k % 3) * 6) * (0.76 + 0.34 * inv);
+            this._drawTexRect(this.stamps.dew_bubble, bx, by, bSz, bSz, 0.5, 0, false, 0.88, 0.99, 1.0, inv * 0.98 * spellAlpha, 0, 0, 0, 1, 1);
+          }
+          if (isFrost) {
+            for (let k = 0; k < 8; k++) {
+              const ang = (k / 8) * TAU - p * 1.1;
+              const fx = sw.x + Math.cos(ang) * rad * 0.95;
+              const fy = sw.y + Math.sin(ang) * rad * 0.95;
+              const fSz = 32 * (0.70 + 0.40 * Math.sin(p * Math.PI));
+              this._drawTexRect(this.stamps.snowflake, fx, fy, fSz, fSz, 0.5, time * 3.8 + k, false, 0.92, 0.98, 1.0, inv * 0.98 * spellAlpha, 0, 0, 0, 1, 1);
+            }
+          }
+          lights.push({ x: sw.x, y: sw.y, r: rad * 1.35, color: isFrost ? '#b6f2ff' : '#7aeaff', intensity: 0.78 * inv });
+          pushWave(sw.x, sw.y, rad, (isFrost ? 0.015 : 0.011) * inv);
+
+        } else if (sw.kind === 'oak_root') {
+          // Gniew Pradawnego Dębu: szmaragdowo-złota fala + rozgałęzione korzenie i fruwające liście!
+          this._drawCircleSDF(sw.x, sw.y, rad, rad, 0.52, 0.98, 0.44, inv * 0.78 * spellAlpha, clamp(0.84 + p * 0.10, 0.78, 0.96), true);
+          this._drawCircleSDF(sw.x, sw.y, rad * 0.88, rad * 0.88, 0.76, 1.0, 0.50, inv * 0.24 * spellAlpha, -1.5, true);
+          for (let k = 0; k < 6; k++) {
+            const ang = (k / 6) * TAU + i * 0.52;
+            const rx = sw.x + Math.cos(ang) * rad * 1.06;
+            const ry = sw.y + Math.sin(ang) * rad * 1.06;
+            this._drawJaggedBolt(sw.x, sw.y, rx, ry, 5.5, 0.48, 0.96, 0.42, inv * 0.86 * spellAlpha, i * 13 + k * 7, true);
+            const lx = sw.x + Math.cos(ang + 0.28) * rad * 0.92;
+            const ly = sw.y + Math.sin(ang + 0.28) * rad * 0.92 - p * 16;
+            this._setBlend('additive');
+            this._drawTexRect(this.stamps.leaf, lx, ly, 24, 20, 0.5, ang + p * 3.2, false, k % 2 ? 0.96 : 0.58, 0.96, k % 2 ? 0.42 : 0.46, inv * 0.92 * spellAlpha, 0, 0, 0, 1, 1);
+          }
+          lights.push({ x: sw.x, y: sw.y, r: rad * 1.3, color: '#7ef268', intensity: 0.75 * inv });
+          pushWave(sw.x, sw.y, rad, 0.013 * inv);
+
         } else {
-          pushWave(sw.x, sw.y, rad, 0.011 * inv);
+          // moon_burst / synergy_nova
+          const col = sw.kind === 'synergy_nova' ? getColorRGB(sw.color || '#ffe28c') : [0.76, 0.88, 1.0];
+          this._drawCircleSDF(sw.x, sw.y, rad, rad, col[0], col[1], col[2], inv * 0.80 * spellAlpha, clamp(0.84 + p * 0.10, 0.75, 0.96), true);
+          this._drawCircleSDF(sw.x, sw.y, rad * 0.92, rad * 0.92, col[0], col[1], col[2], inv * 0.20 * spellAlpha, -1.5, true);
+          this._setBlend('additive');
+          for (let k = 0; k < 6; k++) {
+            const ang = (k / 6) * TAU + p * 1.2;
+            const sx = sw.x + Math.cos(ang) * rad * 0.94;
+            const sy = sw.y + Math.sin(ang) * rad * 0.94;
+            this._drawTexRect(this.stamps.sparkle, sx, sy, 18 * inv + 6, 18 * inv + 6, 0.5, time * 5 + k, false, col[0], col[1], col[2], inv * 0.85 * spellAlpha, 0, 0, 0, 1, 1);
+          }
+          if (sw.kind === 'synergy_nova') {
+            lights.push({ x: sw.x, y: sw.y, r: sw.radius * 1.3, color: sw.color || '#ffe28c', intensity: 0.9 * inv });
+            pushWave(sw.x, sw.y, rad, 0.018 * inv);
+          } else {
+            pushWave(sw.x, sw.y, rad, 0.012 * inv);
+          }
         }
       }
 
@@ -2411,70 +2908,170 @@ void main() {
       if (r._currentFireflyOrbs && r.weapons.fireflies > 0) {
         const lvl = r.evolutions.fireflies ? 6 : r.weapons.fireflies;
         const col = lvl >= 6 ? '#ffb84d' : '#ffe066';
+        // Korona Słońca (ewolucja Świetlików): delikatny świetlisty pierścień łączący słoneczne świetliki wokół Liska!
+        if (lvl >= 6 && r._currentFireflyOrbs.length > 0) {
+          const orb0 = r._currentFireflyOrbs[0];
+          const crownR = Math.hypot(orb0.x - pl.x, orb0.y - pl.y);
+          if (crownR > 16) {
+            this._drawCircleSDF(pl.x, pl.y, crownR, crownR, 1.0, 0.80, 0.34, 0.28 * spellAlpha, 0.94, true);
+          }
+        }
         for (let i = 0; i < r._currentFireflyOrbs.length; i++) {
           const orb = r._currentFireflyOrbs[i];
+          const orbAng = Math.atan2(orb.y - pl.y, orb.x - pl.x) + Math.PI * 0.5;
+          const buzz = 0.88 + 0.22 * Math.sin(time * 42 + i * 2.1);
+          const fSz = (lvl >= 6 ? 32 : 26);
           this._drawRibbon(r.fireflyTrails[i], orb.x, orb.y, lvl >= 6 ? 12 : 9, col, '#ffffff', 0.85 * spellAlpha);
-          this._drawGlow(orb.x, orb.y, lvl >= 6 ? 26 : 20, col, 0.72 * spellAlpha);
+          this._drawGlow(orb.x, orb.y, lvl >= 6 ? 28 : 21, col, 0.72 * spellAlpha);
           this._setBlend('additive');
-          this._drawTexRect(this.stamps.sparkle, orb.x, orb.y, 18, 18, 0.5, time * 4 + i, false, 1, 0.98, 0.86, 0.95 * spellAlpha, 0, 0, 0, 1, 1);
-          lights.push({ x: orb.x, y: orb.y, r: 75, color: col, intensity: 0.75 });
+          this._drawTexRect(this.stamps.firefly_bug, orb.x, orb.y, fSz * buzz, fSz, 0.5, orbAng, false, 1.0, lvl >= 6 ? 0.84 : 0.98, lvl >= 6 ? 0.50 : 0.78, 0.96 * spellAlpha, 0, 0, 0, 1, 1);
+          this._drawTexRect(this.stamps.sparkle, orb.x, orb.y, lvl >= 6 ? 19 : 14, lvl >= 6 ? 19 : 14, 0.5, time * 5 + i, false, 1, 0.98, 0.86, 0.88 * spellAlpha, 0, 0, 0, 1, 1);
+          lights.push({ x: orb.x, y: orb.y, r: 78, color: col, intensity: 0.78 });
         }
       }
 
       for (let i = 0; i < r.bees.length; i++) {
         const bee = r.bees[i];
-        this._drawRibbon(bee.trail, bee.x, bee.y, 6, '#ffd858', '#fff8d4', 0.65 * spellAlpha);
+        const bSz = 36 + Math.sin(time * 48 + i * 1.9) * 3.2;
+        this._drawRibbon(bee.trail, bee.x, bee.y, 7, '#ffd858', '#fff8d4', 0.72 * spellAlpha);
+        this._drawGlow(bee.x, bee.y, 20, '#ffd858', 0.42 * spellAlpha);
         this._setBlend('normal');
-        this._drawTexRect(this.stamps.bee, bee.x, bee.y, 34, 34, 0.5, bee.angle, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1);
+        this._drawTexRect(this.stamps.bee, bee.x, bee.y, bSz, bSz, 0.5, bee.angle, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1);
       }
 
       for (let i = 0; i < r.playerProjectiles.length; i++) {
         const pr = r.playerProjectiles[i];
         if (pr.kind === 'boomerang') {
           const evo = pr.level >= 6;
-          this._drawRibbon(pr.trail, pr.x, pr.y, evo ? 14 : 10, evo ? '#ff9d3b' : '#7ae8ff', '#ffffff', 0.7 * spellAlpha);
+          this._drawRibbon(pr.trail, pr.x, pr.y, evo ? 15 : 10, evo ? '#ff9d3b' : '#7ae8ff', '#ffffff', 0.75 * spellAlpha);
+          this._drawGlow(pr.x, pr.y, evo ? 32 : 22, evo ? '#ff9d3b' : '#7ae8ff', 0.42 * spellAlpha);
           this._setBlend('normal');
           const bt = evo ? this.stamps.boomerang_evo : this.stamps.boomerang;
           this._drawTexRect(bt, pr.x, pr.y, evo ? 56 : 48, evo ? 56 : 48, 0.5, pr.spin, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1);
         } else if (pr.kind === 'acorn') {
-          this._drawRibbon(pr.trail, pr.x, pr.y, 6, '#d9984a', '#ffe8b4', 0.55 * spellAlpha);
-          this._setBlend('normal');
-          this._drawTexRect(this.stamps.acorn, pr.x, pr.y, 30, 30, 0.5, pr.angle, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1);
+          if (pr.evolved) {
+            // Gniew Pradawnego Dębu: szmaragdowo-złoty żołędź z liśćmi dębu i magicznym szlakiem!
+            this._drawRibbon(pr.trail, pr.x, pr.y, 10, '#78ee5e', '#f0ffc6', 0.74 * spellAlpha);
+            this._drawGlow(pr.x, pr.y, 28, '#80f566', 0.56 * spellAlpha);
+            this._setBlend('normal');
+            this._drawTexRect(this.stamps.acorn_evo, pr.x, pr.y, 44, 44, 0.5, pr.angle, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1);
+            lights.push({ x: pr.x, y: pr.y, r: 80, color: '#80f566', intensity: 0.70 });
+          } else {
+            this._drawRibbon(pr.trail, pr.x, pr.y, 6, '#d9984a', '#ffe8b4', 0.58 * spellAlpha);
+            this._setBlend('normal');
+            this._drawTexRect(this.stamps.acorn, pr.x, pr.y, 32, 32, 0.5, pr.angle, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1);
+          }
         } else if (pr.kind === 'lantern') {
+          // Rzut paraboliczny Lampionu: miękki cień na ziemi podkreśla wysokość lotu w 3D!
+          const lp = clamp((pr.t || 0) / Math.max(0.01, pr.dur || 0.52), 0, 1);
+          const groundY = (pr.startY !== undefined && pr.targetY !== undefined)
+            ? (pr.startY + (pr.targetY - pr.startY) * lp)
+            : (pr.y + 18);
+          const arcScale = 1 - Math.sin(lp * Math.PI) * 0.35;
+          this._setBlend('normal');
+          this._drawShadow(pr.x, groundY + 4, 18 * arcScale, 10 * arcScale, 0.36 * spellAlpha);
+          this._drawGlow(pr.x, pr.y, pr.evolved ? 34 : 26, pr.evolved ? '#ff6a42' : '#ff9a44', 0.58 * spellAlpha);
           this._setBlend('normal');
           const lt = pr.evolved ? this.stamps.lantern_evo : this.stamps.lantern;
-          this._drawTexRect(lt, pr.x, pr.y, pr.evolved ? 48 : 42, pr.evolved ? 48 : 42, 0.5, pr.angle * 0.25, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1);
+          const lSz = pr.evolved ? 50 : 44;
+          this._drawTexRect(lt, pr.x, pr.y, lSz, lSz, 0.5, pr.angle * 0.25 + Math.sin(time * 12 + i) * 0.14, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1);
+          this._setBlend('additive');
+          this._drawTexRect(this.stamps.sparkle, pr.x, pr.y - 4, 16, 16, 0.5, time * 7 + i, false, 1.0, 0.90, 0.55, 0.72 * spellAlpha, 0, 0, 0, 1, 1);
           lights.push({ x: pr.x, y: pr.y, r: 95, color: '#ff9642', intensity: 0.85 });
         } else if (pr.kind === 'crescent') {
           const lifeA = clamp(pr.life / pr.maxLife, 0, 1) * spellAlpha;
+          const sz = Math.max(52, (pr.radius || 32) * 2.55);
           this._setBlend('additive');
-          const sz = Math.max(48, (pr.radius || 32) * 2.5);
-          this._drawTexRect(this.stamps.crescent, pr.x, pr.y, sz, sz, 0.5, pr.angle, false, 1, 1, 1, lifeA, 0, 0, 0, 1, 1);
+          // Srebrno-księżycowa poświata echa za pędzącym Sierpem
+          const bx = pr.x - (pr.vx || 0) * 0.032;
+          const by = pr.y - (pr.vy || 0) * 0.032;
+          this._drawTexRect(this.stamps.crescent, bx, by, sz * 0.94, sz * 0.94, 0.5, pr.angle, false, 0.56, 0.78, 1.0, lifeA * 0.42, 0, 0, 0, 1, 1);
+          this._drawTexRect(this.stamps.crescent, pr.x, pr.y, sz, sz, 0.5, pr.angle, false, 0.82, 0.93, 1.0, lifeA, 0, 0, 0, 1, 1);
+          const gx = pr.x + Math.cos(pr.angle) * (sz * 0.26);
+          const gy = pr.y + Math.sin(pr.angle) * (sz * 0.26);
+          this._drawTexRect(this.stamps.sparkle, gx, gy, 20, 20, 0.5, time * 6 + i, false, 0.86, 0.96, 1.0, lifeA * 0.92, 0, 0, 0, 1, 1);
+          lights.push({ x: pr.x, y: pr.y, r: 80, color: '#9ed2ff', intensity: 0.65 * lifeA });
         } else if (pr.kind === 'comet') {
-          const col = pr.evolved ? '#ff6238' : '#ff9852';
-          this._drawRibbon(pr.trail, pr.x, pr.y, (pr.radius || 18) * 1.15, col, '#fff4b8', 0.85 * spellAlpha);
-          this._drawGlow(pr.x, pr.y, (pr.radius || 18) * (pr.evolved ? 2.8 : 2.2), col, 0.72 * spellAlpha);
+          const col = pr.evolved ? '#ff5c30' : '#ff9848';
+          const cRad = pr.radius || 18;
+          this._drawRibbon(pr.trail, pr.x, pr.y, cRad * 1.25, col, '#fff4b8', 0.88 * spellAlpha);
+          this._drawGlow(pr.x, pr.y, cRad * (pr.evolved ? 3.0 : 2.3), col, 0.72 * spellAlpha);
           this._setBlend('additive');
-          this._drawTexRect(this.stamps.sparkle, pr.x, pr.y, (pr.radius || 18) * 2.4, (pr.radius || 18) * 2.4, 0.5, time * 5.2, false, 1, 0.96, 0.82, 0.9 * spellAlpha, 0, 0, 0, 1, 1);
-          lights.push({ x: pr.x, y: pr.y, r: pr.evolved ? 130 : 100, color: '#ff9648', intensity: 0.95 });
+          const cSz = cRad * (pr.evolved ? 3.2 : 2.6);
+          this._drawTexRect(this.stamps.comet_head, pr.x, pr.y, cSz, cSz, 0.5, pr.angle || 0, false, 1.0, pr.evolved ? 0.82 : 0.95, pr.evolved ? 0.68 : 0.82, 0.98 * spellAlpha, 0, 0, 0, 1, 1);
+          this._drawTexRect(this.stamps.sparkle, pr.x, pr.y, cRad * 1.9, cRad * 1.9, 0.5, time * 6.5 + i, false, 1, 0.98, 0.86, 0.82 * spellAlpha, 0, 0, 0, 1, 1);
+          lights.push({ x: pr.x, y: pr.y, r: pr.evolved ? 135 : 105, color: '#ff9648', intensity: 0.95 });
+        } else if (pr.kind === 'solarFlare') {
+          // Rozbłysk Korony Słońca: ognista złota kula słoneczna z ogonem!
+          const sRad = pr.radius || 16;
+          this._drawRibbon(pr.trail, pr.x, pr.y, sRad * 0.95, '#ffbe3b', '#fff9d6', 0.85 * spellAlpha);
+          this._drawGlow(pr.x, pr.y, sRad * 2.4, '#ffc848', 0.72 * spellAlpha);
+          this._setBlend('additive');
+          const sAng = pr.angle !== undefined ? pr.angle : Math.atan2(pr.vy || 0, pr.vx || 1);
+          this._drawTexRect(this.stamps.comet_head, pr.x, pr.y, sRad * 2.8, sRad * 2.8, 0.5, sAng, false, 1.0, 0.92, 0.52, 0.96 * spellAlpha, 0, 0, 0, 1, 1);
+          lights.push({ x: pr.x, y: pr.y, r: 95, color: '#ffd25a', intensity: 0.85 });
+        } else if (pr.kind === 'starShard') {
+          // Odłamki Supernowej Gwiazd: wirujące złote pięcioramienne gwiazdki!
+          const stSz = Math.max(26, (pr.radius || 12) * 2.3);
+          this._drawGlow(pr.x, pr.y, stSz * 0.85, '#ffe47a', 0.56 * spellAlpha);
+          this._setBlend('additive');
+          this._drawTexRect(this.stamps.star5, pr.x, pr.y, stSz, stSz, 0.5, time * 7.5 + i * 1.3, false, 1.0, 0.95, 0.70, 0.96 * spellAlpha, 0, 0, 0, 1, 1);
+        } else if (pr.kind === 'cyclonePetal') {
+          // Cyklon Czterech Pór Roku: nasycone liście w barwach 4 pór roku (wiosna, lato, jesień, zima)!
+          const seasonIdx = (Math.abs(Math.round((pr.angle || i) * 7)) + i) & 3;
+          const sCols = [
+            [1.0, 0.48, 0.72], // wiosna (róż wiśni)
+            [0.34, 0.94, 0.46], // lato (szmaragd)
+            [1.0, 0.58, 0.16], // jesień (bursztyn)
+            [0.44, 0.88, 1.0]  // zima (lodowy błękit)
+          ];
+          const sc = sCols[seasonIdx];
+          this._drawGlow(pr.x, pr.y, 20, seasonIdx === 0 ? '#ff88b8' : seasonIdx === 1 ? '#68f080' : seasonIdx === 2 ? '#ffa040' : '#7ae8ff', 0.36 * spellAlpha);
+          this._setBlend('normal');
+          this._drawTexRect(this.stamps.leaf, pr.x, pr.y, 34, 26, 0.5, time * 9.5 + i * 1.4, false, sc[0], sc[1], sc[2], 0.98 * spellAlpha, 0, 0, 0, 1, 1);
         } else {
-          const col = pr.kind === 'cyclonePetal' ? [1.0, 0.61, 0.26] : [1.0, 0.91, 0.47];
-          this._drawCircleSDF(pr.x, pr.y, pr.radius * 0.72, pr.radius * 0.72, col[0], col[1], col[2], spellAlpha, 0, true);
+          this._drawCircleSDF(pr.x, pr.y, pr.radius * 0.72, pr.radius * 0.72, 1.0, 0.91, 0.47, spellAlpha, 0, true);
           this._drawCircleSDF(pr.x, pr.y, pr.radius * 0.34, pr.radius * 0.34, 1, 1, 1, spellAlpha, 0, true);
         }
       }
 
       for (let i = 0; i < r.starfalls.length; i++) {
         const sf = r.starfalls[i];
-        if (sf.impacted) {
+        if (!sf.impacted) {
+          // Spadająca Gwiazda: płonąca pięcioramienna gwiazda z ogonem komety lecąca z nieba prosto w cel!
+          const p = clamp(sf.t / Math.max(0.01, sf.delay || 0.65), 0, 1);
+          const ease = p * p;
+          const sx = sf.x + 215 * (1 - ease);
+          const sy = sf.y - 375 * (1 - ease);
+          const tailX = sx + 66;
+          const tailY = sy - 115;
+          const sc = sf.evolved ? [0.90, 0.66, 1.0] : [1.0, 0.86, 0.42];
+          this._drawEnergyLine(tailX, tailY, sx, sy, sf.evolved ? 28 : 22, sc[0], sc[1], sc[2], (0.72 + 0.26 * p) * spellAlpha);
+          this._drawGlow(sx, sy, sf.evolved ? 48 : 38, sf.evolved ? '#d4a6ff' : '#ffe47a', 0.62 * spellAlpha);
+          this._setBlend('additive');
+          const headSz = (sf.evolved ? 56 : 46) * (0.85 + 0.25 * p);
+          this._drawTexRect(this.stamps.star5, sx, sy, headSz, headSz, 0.5, time * 8.5 + i, false, 1.0, 0.96, sf.evolved ? 1.0 : 0.78, 0.96 * spellAlpha, 0, 0, 0, 1, 1);
+          lights.push({ x: sx, y: sy, r: 120, color: sf.evolved ? '#d4a6ff' : '#ffe47a', intensity: 0.95 });
+        } else {
+          // Uderzenie Spadającej Gwiazdy / Deszczu Supernowej: złota fala + wyraźna pięcioramienna gwiazda + rozbłysk 6 gwiazdek!
           const p = clamp(sf.t / sf.impactDur, 0, 1);
           const inv = 1 - p;
           const rad = sf.radius * (0.35 + 0.75 * p);
-          this._drawGlow(sf.x, sf.y, rad * 1.35, '#ffe47a', inv * 0.78 * spellAlpha);
-          this._drawCircleSDF(sf.x, sf.y, rad, rad, 1.0, 0.94, 0.65, inv * 0.88 * spellAlpha, 0.82, true);
+          this._drawGlow(sf.x, sf.y, rad * 1.25, sf.evolved ? '#c892ff' : '#ffd866', inv * 0.46 * spellAlpha);
+          this._drawCircleSDF(sf.x, sf.y, rad, rad, 1.0, 0.92, 0.56, inv * 0.86 * spellAlpha, 0.86, true);
+          if (sf.evolved) {
+            this._drawCircleSDF(sf.x, sf.y, rad * 0.76, rad * 0.76, 0.84, 0.62, 1.0, inv * 0.72 * spellAlpha, 0.88, true);
+          }
           this._setBlend('additive');
-          this._drawTexRect(this.stamps.sparkle, sf.x, sf.y, rad * 1.4, rad * 1.4, 0.5, p * 2.5, false, 1, 0.98, 0.86, inv * 0.9 * spellAlpha, 0, 0, 0, 1, 1);
-          lights.push({ x: sf.x, y: sf.y, r: sf.radius * 1.5, color: '#ffe47a', intensity: 1.1 * inv });
+          this._drawTexRect(this.stamps.star5, sf.x, sf.y, rad * 1.32, rad * 1.32, 0.5, p * 3.4 + i, false, 1.0, 0.94, sf.evolved ? 0.92 : 0.70, inv * 0.88 * spellAlpha, 0, 0, 0, 1, 1);
+          for (let k = 0; k < 6; k++) {
+            const ang = (k / 6) * TAU + p * 1.1 + i * 0.4;
+            const gx = sf.x + Math.cos(ang) * rad * (0.58 + 0.62 * p);
+            const gy = sf.y + Math.sin(ang) * rad * (0.58 + 0.62 * p) - p * 18;
+            const gSz = (sf.evolved ? 28 : 23) * inv + 7;
+            this._drawTexRect(this.stamps.star5, gx, gy, gSz, gSz, 0.5, -time * 6 + k, false, 1.0, k % 2 && sf.evolved ? 0.76 : 0.94, sf.evolved ? 1.0 : 0.68, inv * 0.92 * spellAlpha, 0, 0, 0, 1, 1);
+          }
+          lights.push({ x: sf.x, y: sf.y, r: sf.radius * 1.55, color: sf.evolved ? '#d8a8ff' : '#ffe47a', intensity: 1.05 * inv });
           pushWave(sf.x, sf.y, rad, 0.015 * inv);
         }
       }
@@ -2484,10 +3081,24 @@ void main() {
         const pts = b.points;
         if (!pts || pts.length < 2) continue;
         const a = clamp(b.alpha || 0, 0, 1) * spellAlpha;
+        const evo = Boolean(b.evolved);
+        const br = evo ? 0.76 : 0.36;
+        const bg = evo ? 0.48 : 0.88;
+        const bb = 1.0;
+        const lCol = evo ? '#c88cff' : '#6ae8ff';
+        const bw = (qL >= 2 ? 11.5 : 9.5) * (evo ? 1.15 : 1.0);
         for (let k = 0; k < pts.length - 1; k++) {
-          this._drawLineQuad(pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y, qL >= 2 ? 14 : 11, 0.44, 0.88, 1.0, a * 0.46, true);
-          this._drawLineQuad(pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y, 3.6, 0.94, 0.99, 1.0, a * 0.96, true);
+          this._drawJaggedBolt(pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y, bw, br, bg, bb, a, i * 19 + k * 7, true);
+          // Electric impact flash + dynamic light at each chained target node so bolts blaze at night!
+          const nx = pts[k + 1].x;
+          const ny = pts[k + 1].y;
+          this._drawGlow(nx, ny, evo ? 38 : 30, lCol, a * 0.52);
+          this._setBlend('additive');
+          const fSz = (evo ? 40 : 32) * (0.7 + 0.3 * a);
+          this._drawTexRect(this.stamps.sparkle, nx, ny, fSz, fSz, 0.5, time * 14 + k, false, evo ? 0.92 : 0.76, evo ? 0.80 : 0.96, 1.0, a * 0.96, 0, 0, 0, 1, 1);
+          lights.push({ x: nx, y: ny, r: 155, color: lCol, intensity: 1.15 * a });
         }
+        lights.push({ x: pts[0].x, y: pts[0].y, r: 120, color: lCol, intensity: 0.95 * a });
       }
 
       if (r.prismBeams) {
@@ -2495,15 +3106,22 @@ void main() {
           const pb = r.prismBeams[i];
           const a = clamp(pb.alpha || 0, 0, 1) * spellAlpha;
           const w = Math.max(6, pb.width || 22) * (0.65 + 0.35 * a);
-          const col = pb.evolved ? [0.82, 0.62, 1.0] : [0.55, 0.96, 1.0];
+          const col = pb.evolved ? [0.84, 0.58, 1.0] : [0.50, 0.96, 1.0];
           if (qL >= 1) {
-            this._drawPrismaticBeamQuad(pb.x1, pb.y1, pb.x2, pb.y2, w * 1.9, col[0], col[1], col[2], a * 0.95);
+            this._drawPrismaticBeamQuad(pb.x1, pb.y1, pb.x2, pb.y2, w * 2.0, col[0], col[1], col[2], a * 0.98);
           } else {
-            this._drawLineQuad(pb.x1, pb.y1, pb.x2, pb.y2, w * 1.6, col[0], col[1], col[2], a * 0.42, true);
-            this._drawLineQuad(pb.x1, pb.y1, pb.x2, pb.y2, w * 0.45, 1, 1, 1, a * 0.94, true);
+            this._drawEnergyLine(pb.x1, pb.y1, pb.x2, pb.y2, w * 1.9, col[0], col[1], col[2], a * 0.96);
           }
           this._setBlend('additive');
-          this._drawTexRect(this.stamps.sparkle, pb.x2, pb.y2, w * 2.1, w * 2.1, 0.5, -time * 4, false, 0.72, 0.98, 1, a * 0.85, 0, 0, 0, 1, 1);
+          // Dual crystal prism flares + dynamic spectral lights along the beam!
+          this._drawTexRect(this.stamps.sparkle, pb.x1, pb.y1, w * 1.9, w * 1.9, 0.5, time * 5.2 + i, false, 1.0, 0.92, 1.0, a * 0.92, 0, 0, 0, 1, 1);
+          this._drawTexRect(this.stamps.sparkle, pb.x2, pb.y2, w * 2.35, w * 2.35, 0.5, -time * 4.5 + i, false, 0.72, 0.98, 1, a * 0.95, 0, 0, 0, 1, 1);
+          const mx = (pb.x1 + pb.x2) * 0.5;
+          const my = (pb.y1 + pb.y2) * 0.5;
+          const pCol = pb.evolved ? '#d4a6ff' : '#80f4ff';
+          lights.push({ x: pb.x1, y: pb.y1, r: 135, color: pCol, intensity: 1.05 * a });
+          lights.push({ x: mx, y: my, r: 160, color: '#ffe4a8', intensity: 1.05 * a });
+          lights.push({ x: pb.x2, y: pb.y2, r: 145, color: pCol, intensity: 1.15 * a });
         }
       }
 
@@ -2532,14 +3150,22 @@ void main() {
         pushWave(r.phoenixAnim.x, r.phoenixAnim.y, 60 + p * 260, 0.024 * inv);
       }
 
-      // ALL particles in ONE additive WebGL2 batch!
+      // ALL particles (incl. buoyant glowing Harp musical notes!) in ONE additive WebGL2 batch!
       this._setBlend('additive');
       for (let i = 0; i < r.particles.length; i++) {
         const pt = r.particles[i];
         const a = clamp(pt.life / pt.maxLife, 0, 1);
-        const rad = pt.size * (0.4 + 0.6 * a) * 1.35;
         const rgb = getColorRGB(pt.color);
-        this._drawCircleSDF(pt.x, pt.y, rad, rad, rgb[0], rgb[1], rgb[2], a * 0.92, -1.6, true);
+        if (pt.kind === 'note') {
+          const nTex = pt.noteType ? this.stamps.note_beamed : this.stamps.note_eighth;
+          const nSz = pt.size * (0.76 + 0.34 * Math.sin(a * Math.PI));
+          const nRot = Math.sin(time * 5.2 + (pt.phase || 0)) * 0.24;
+          const fade = Math.min(1, a * 2.2) * spellAlpha;
+          this._drawTexRect(nTex, pt.x, pt.y, nSz, nSz, 0.5, nRot, false, rgb[0], rgb[1], rgb[2], fade * 0.95, 0, 0, 0, 1, 1);
+        } else {
+          const rad = pt.size * (0.4 + 0.6 * a) * 1.35;
+          this._drawCircleSDF(pt.x, pt.y, rad, rad, rgb[0], rgb[1], rgb[2], a * 0.92, -1.6, true);
+        }
       }
 
       // ---- PASS 5: GPU 1/3-SCALE MULTIPLY LIGHTING + BLOOM FBO + GOD RAYS + MOTES ----
