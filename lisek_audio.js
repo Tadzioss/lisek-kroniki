@@ -1736,6 +1736,56 @@
           break;
         }
 
+        // Sharp tactile fox-claw slash rip
+        case 'claws':
+        case 'feral_claws': {
+          this._playNoise({
+            startTime: t,
+            dur: 0.11,
+            vol: 0.082,
+            attack: 0.004,
+            filterType: 'bandpass',
+            freqStart: 2800,
+            freqEnd: 920,
+            q: 2.1
+          });
+          this._playTone({
+            freq: 520,
+            freqEnd: 170,
+            dur: 0.09,
+            type: 'sawtooth',
+            vol: 0.036,
+            attack: 0.003,
+            time: t
+          });
+          break;
+        }
+
+        // Heavy sweeping fluffy fox-tail whip whoosh + soft thump
+        case 'tailwhip':
+        case 'nine_tails': {
+          this._playNoise({
+            startTime: t,
+            dur: 0.21,
+            vol: 0.088,
+            attack: 0.015,
+            filterType: 'bandpass',
+            freqStart: 420,
+            freqEnd: 1380,
+            q: 1.4
+          });
+          this._playTone({
+            freq: 190,
+            freqEnd: 74,
+            dur: 0.17,
+            type: 'triangle',
+            vol: 0.068,
+            attack: 0.008,
+            time: t
+          });
+          break;
+        }
+
         // Cute, soft fairy-bee buzz (warm modulated hum)
         case 'bees':
         case 'bee':

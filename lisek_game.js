@@ -208,15 +208,38 @@
       this.chunkCache = new Map();
       this.chunkBiome = 'meadow';
 
-      // Stan rundy
+      // Stan rundy i pamięć sesji
       this.modeState = 'hub'; // 'hub' | 'playing' | 'paused' | 'levelup' | 'chest' | 'merchant' | 'pact' | 'victory' | 'gameover'
       this.run = null;
+      this._sessionStorage = null;
 
       // Handlery zdarzeń (aby nie podpinać wielokrotnie)
       this._boundResize = () => this._handleResize();
       this._boundKeyDown = (e) => this._handleKeyDown(e);
       this._boundKeyUp = (e) => this._handleKeyUp(e);
-      this._boundBlur = () => { this.keys = Object.create(null); this._resetPointer(); };
+      this._boundBlur = () => {
+        this.keys = Object.create(null);
+        this._resetPointer();
+        if (this.run && this._isSaveableState()) {
+          this.saveSessionSnapshot();
+        }
+      };
+      this._boundVisibility = () => {
+        if (typeof document !== 'undefined' && document.hidden) {
+          this.keys = Object.create(null);
+          this._resetPointer();
+          if (this.run && this.modeState === 'playing') {
+            this.setPaused(true);
+          } else if (this.run && this._isSaveableState()) {
+            this.saveSessionSnapshot();
+          }
+        }
+      };
+      this._boundPageHide = () => {
+        if (this.run && this._isSaveableState()) {
+          this.saveSessionSnapshot();
+        }
+      };
       this._boundPointerDown = (e) => this._handlePointerDown(e);
       this._boundPointerMove = (e) => this._handlePointerMove(e);
       this._boundPointerUp = (e) => this._handlePointerUp(e);
@@ -228,6 +251,28 @@
       if (this.customMetaStore) return this.customMetaStore;
       const data = getData();
       return data ? data.MetaStore : null;
+    }
+
+    _getSessionStorage() {
+      if (this._sessionStorage) return this._sessionStorage;
+      if (this.headless) return null;
+      try {
+        if (typeof localStorage !== 'undefined') return localStorage;
+      } catch (_) {}
+      return null;
+    }
+
+    setSessionStorage(storage) {
+      this._sessionStorage = storage || null;
+    }
+
+    _isSaveableState() {
+      return this.modeState === 'playing' ||
+        this.modeState === 'paused' ||
+        this.modeState === 'levelup' ||
+        this.modeState === 'chest' ||
+        this.modeState === 'merchant' ||
+        this.modeState === 'pact';
     }
 
     _audio(fnName, ...args) {
@@ -274,6 +319,11 @@
         window.addEventListener('keydown', this._boundKeyDown);
         window.addEventListener('keyup', this._boundKeyUp);
         window.addEventListener('blur', this._boundBlur);
+        window.addEventListener('pagehide', this._boundPageHide);
+        window.addEventListener('beforeunload', this._boundPageHide);
+        if (typeof document !== 'undefined') {
+          document.addEventListener('visibilitychange', this._boundVisibility);
+        }
         this.initialized = true;
       }
 
@@ -845,6 +895,10 @@
             castTimer: 0,
             castDuration: 0.24,
             castThrottle: 0,
+            lungeTimer: 0,
+            lungeDirX: 1,
+            lungeDirY: 0,
+            spinTimer: 0,
             dashLandTimer: 0,
             hurtTimer: 0,
             celebrateTimer: 0,
@@ -949,6 +1003,7 @@
         shockwaves: [], // dewnova, harp, frost_pulse, oak_root, moon_burst, synergy_nova
         lightningBolts: [],
         prismBeams: [],
+        meleeSlashes: [], // physical animated melee frames: claw, tail
         moonClones: [],
         bossTelegraphs: [],
         pickups: [],
@@ -1005,6 +1060,7 @@
 
         phoenixAnim: null,
         evoBannerAnim: null,
+        autoSaveTimer: 0,
 
         // Bufor przeliczonych statystyk
         stats: null
@@ -1020,6 +1076,7 @@
 
       // Początkowa lekka grupka przyjaznych celów na start
       this._spawnInitialWave();
+      this.saveSessionSnapshot();
       this._pushHudUpdate(true);
       this._emit('onToast',
         mode.isBossRush
@@ -1241,6 +1298,7 @@
         this.modeState = 'paused';
         this._resetPointer();
         this.keys = Object.create(null);
+        this.saveSessionSnapshot();
         this._emit('onPauseChange', true, this._buildPauseSummary());
       } else if (!paused && this.modeState === 'paused') {
         this.modeState = 'playing';
@@ -1283,18 +1341,18 @@
       this.modeState = 'playing';
       this._audio('setBiome', this.run.stage.biomeStyle || 'meadow');
       this._emit('onToast', '∞ Wkraczasz w Tryb Nieskończony! Fale rosną w siłę!', 'gold');
+      this.saveSessionSnapshot();
       this._pushHudUpdate(true);
     }
 
     quitToHub() {
-      if (this.run && (this.modeState === 'playing' || this.modeState === 'paused' ||
-          this.modeState === 'levelup' || this.modeState === 'chest' ||
-          this.modeState === 'merchant' || this.modeState === 'pact')) {
+      if (this.run && this._isSaveableState()) {
         // Zapisz częściowe postępy przy wyjściu po co najmniej 20s lub 5 zabójstwach
         if (!this.run.victoryRecorded && (this.run.elapsed >= 20 || this.run.kills >= 5)) {
           this._recordMetaProgress(false);
         }
       }
+      this.clearSavedSession();
       this.modeState = 'hub';
       this.run = null;
       this._resetPointer();
@@ -1302,7 +1360,603 @@
       this._audio('stopMusic');
     }
 
-    _triggerFoxAnim(kind) {
+    /* ------------------------------------------------------------------------
+       1B. AUTO-ZAPIS I WZNAWIANIE PRZERWANEJ WYPRAWY (lisek_active_run_v1)
+    ------------------------------------------------------------------------ */
+
+    saveSessionSnapshot() {
+      const storage = this._getSessionStorage();
+      const r = this.run;
+      if (!storage || !r || !this._isSaveableState()) return false;
+      try {
+        const pl = r.player;
+        const enemiesOut = [];
+        // Zachowaj wszystkich bossów/elity oraz do 120 najbliższych wrogów
+        const sortedEnemies = r.enemies
+          .filter((e) => e && e.hp > 0)
+          .slice()
+          .sort((a, b) => {
+            if (a.isBoss !== b.isBoss) return a.isBoss ? -1 : 1;
+            if (a.isElite !== b.isElite) return a.isElite ? -1 : 1;
+            return distSq(a.x, a.y, pl.x, pl.y) - distSq(b.x, b.y, pl.x, pl.y);
+          });
+        for (let i = 0; i < Math.min(120, sortedEnemies.length); i++) {
+          const e = sortedEnemies[i];
+          enemiesOut.push({
+            id: e.id,
+            isBoss: Boolean(e.isBoss),
+            isFinalBoss: Boolean(e.isFinalBoss),
+            isElite: Boolean(e.isElite),
+            eliteDropsChest: Boolean(e.eliteDropsChest),
+            isSplitShard: Boolean(e.isSplitShard),
+            phase: e.phase || 1,
+            x: Math.round(e.x),
+            y: Math.round(e.y),
+            facing: e.facing || 1,
+            hp: Math.round(e.hp),
+            maxHp: Math.round(e.maxHp),
+            speed: +Number(e.speed || 60).toFixed(1),
+            dmg: Math.round(e.dmg || 8),
+            radius: Math.round(e.radius || 18),
+            spriteSize: Math.round(e.spriteSize || 52),
+            slowTimer: +(e.slowTimer || 0).toFixed(2),
+            slowFactor: +(e.slowFactor || 1).toFixed(2),
+            freezeTimer: +(e.freezeTimer || 0).toFixed(2),
+            burnTimer: +(e.burnTimer || 0).toFixed(2),
+            burnDps: +(e.burnDps || 0).toFixed(1),
+            bleedTimer: +(e.bleedTimer || 0).toFixed(2),
+            bleedDps: +(e.bleedDps || 0).toFixed(1),
+            vulnTimer: +(e.vulnTimer || 0).toFixed(2),
+            vulnPct: +(e.vulnPct || 0).toFixed(2),
+            patternIdx: e.patternIdx || 0,
+            patternTimer: +(e.patternTimer || 1.6).toFixed(2)
+          });
+        }
+
+        const sortedPickups = r.pickups
+          .slice()
+          .sort((a, b) => distSq(a.x, a.y, pl.x, pl.y) - distSq(b.x, b.y, pl.x, pl.y));
+        const pickupsOut = [];
+        for (let i = 0; i < Math.min(240, sortedPickups.length); i++) {
+          const pk = sortedPickups[i];
+          pickupsOut.push({
+            type: pk.type,
+            tier: pk.tier || 0,
+            x: Math.round(pk.x),
+            y: Math.round(pk.y),
+            value: pk.value || 1,
+            magnetized: Boolean(pk.magnetized),
+            life: +(pk.life || 30).toFixed(1)
+          });
+        }
+
+        const snap = {
+          v: 1,
+          savedAt: Date.now(),
+          modeState: this.modeState,
+          summary: {
+            foxId: r.fox.id,
+            foxName: r.fox.name,
+            foxImgSrc: r.fox.imgSrc,
+            stageId: r.stage.id,
+            stageName: r.stage.name,
+            stageRoman: r.stage.roman || '',
+            modeId: r.mode.id,
+            modeName: r.mode.name,
+            elapsed: Math.round(r.elapsed),
+            targetDuration: r.targetDuration,
+            endless: Boolean(r.endless),
+            level: pl.level,
+            hp: Math.max(1, Math.round(pl.hp)),
+            maxHp: Math.round(pl.maxHp),
+            kills: r.kills,
+            stardustInRun: Math.round(r.stardustInRun),
+            darkMoonLevel: r.darkMoon ? (r.darkMoon.level || 0) : 0,
+            isDaily: Boolean(r.dailyChallenge)
+          },
+          foxId: r.fox.id,
+          stageId: r.stage.id,
+          modeId: r.mode.id,
+          darkMoonIds: Array.isArray(r.darkMoonIds) ? r.darkMoonIds.slice() : [],
+          dailyChallenge: r.dailyChallenge ? { ...r.dailyChallenge } : null,
+          elapsed: +r.elapsed.toFixed(2),
+          targetDuration: r.targetDuration,
+          endless: Boolean(r.endless),
+          victory: Boolean(r.victory),
+          victoryRecorded: Boolean(r.victoryRecorded),
+          camX: Math.round(r.camX),
+          camY: Math.round(r.camY),
+          score: Math.round(r.score),
+          kills: r.kills,
+          killsByType: { ...r.killsByType },
+          bossesDefeated: r.bossesDefeated.slice(),
+          stardustInRun: +r.stardustInRun.toFixed(1),
+          shrinesCleared: r.shrinesCleared,
+          merchantPurchases: r.merchantPurchases,
+          pactsAccepted: r.pactsAccepted,
+          ultimatesUsed: r.ultimatesUsed,
+          chestsOpened: r.chestsOpened,
+          newlyUnlockedWeaponsInRun: (r.newlyUnlockedWeaponsInRun || []).slice(),
+          weaponDamageMap: { ...r.weaponDamageMap },
+          weaponKillsMap: { ...r.weaponKillsMap },
+          combo: r.combo,
+          comboTimer: +(r.comboTimer || 0).toFixed(2),
+          maxCombo: r.maxCombo,
+          lastComboTier: r.lastComboTier,
+          player: {
+            x: +pl.x.toFixed(1),
+            y: +pl.y.toFixed(1),
+            facing: pl.facing || 1,
+            lastDirX: +(pl.lastDirX || 1).toFixed(3),
+            lastDirY: +(pl.lastDirY || 0).toFixed(3),
+            hp: +pl.hp.toFixed(1),
+            maxHp: Math.round(pl.maxHp),
+            xp: +pl.xp.toFixed(1),
+            xpNeed: Math.round(pl.xpNeed),
+            level: pl.level,
+            dashCd: +(pl.dashCd || 0).toFixed(2),
+            revivesLeft: pl.revivesLeft || 0,
+            harpSpeedTimer: +(pl.harpSpeedTimer || 0).toFixed(2),
+            shieldPulseTimer: +(pl.shieldPulseTimer || 0).toFixed(2)
+          },
+          ult: {
+            charge: r.ult.charge,
+            maxCharge: r.ult.maxCharge,
+            ready: Boolean(r.ult.ready),
+            active: Boolean(r.ult.active),
+            activeTimeLeft: +(r.ult.activeTimeLeft || 0).toFixed(2),
+            originX: Math.round(r.ult.originX || 0),
+            originY: Math.round(r.ult.originY || 0),
+            royalKillsAccum: r.ult.royalKillsAccum || 0,
+            royalDustEarned: r.ult.royalDustEarned || 0
+          },
+          runBonuses: { ...r.runBonuses },
+          weapons: { ...r.weapons },
+          weaponOrder: r.weaponOrder.slice(),
+          passives: { ...r.passives },
+          passiveOrder: r.passiveOrder.slice(),
+          evolutions: { ...r.evolutions },
+          evolutionIds: r.evolutionIds.slice(),
+          banishedWeapons: Array.from(r.banishedWeapons || []),
+          banishedPassives: Array.from(r.banishedPassives || []),
+          rerollsLeft: r.rerollsLeft,
+          banishesLeft: r.banishesLeft,
+          pendingLevelUps: r.pendingLevelUps || 0,
+          currentCards: r.currentCards || null,
+          pendingChest: r.pendingChest || null,
+          queuedChests: r.queuedChests || 0,
+          weaponTimers: { ...r.weaponTimers },
+          spawnTimer: +(r.spawnTimer || 1).toFixed(2),
+          rareScarabTimer: +(r.rareScarabTimer || 30).toFixed(2),
+          waveEventTimer: +(r.waveEventTimer || 45).toFixed(2),
+          waveEventIdx: r.waveEventIdx || 0,
+          waveEliteTimer: +(r.waveEliteTimer || 35).toFixed(2),
+          waveEliteCount: r.waveEliteCount || 0,
+          miniBoss1Spawned: Boolean(r.miniBoss1Spawned),
+          miniBoss2Spawned: Boolean(r.miniBoss2Spawned),
+          finalBossSpawned: Boolean(r.finalBossSpawned),
+          nextEndlessBossAt: Math.round(r.nextEndlessBossAt || (r.targetDuration + 140)),
+          bossRush: r.bossRush ? { ...r.bossRush, queue: r.bossRush.queue.slice() } : null,
+          shrine: r.shrine ? { ...r.shrine } : null,
+          nextShrineAt: Math.round(r.nextShrineAt || 60),
+          merchant: r.merchant ? { ...r.merchant, items: (r.merchant.items || []).map((it) => ({ ...it })) } : null,
+          merchant1Spawned: Boolean(r.merchant1Spawned),
+          merchant2Spawned: Boolean(r.merchant2Spawned),
+          nextEndlessMerchantAt: Math.round(r.nextEndlessMerchantAt || (r.targetDuration + 180)),
+          pactAltar: r.pactAltar ? { ...r.pactAltar, offers: (r.pactAltar.offers || []).map((of) => ({ ...of })) } : null,
+          pact1Spawned: Boolean(r.pact1Spawned),
+          pact2Spawned: Boolean(r.pact2Spawned),
+          nextEndlessPactAt: Math.round(r.nextEndlessPactAt || (r.targetDuration + 220)),
+          activeBuffs: (r.activeBuffs || []).map((b) => ({ ...b })),
+          enemies: enemiesOut,
+          pickups: pickupsOut,
+          chests: (r.chests || []).map((c) => ({ ...c })),
+          firePools: (r.firePools || []).map((fp) => ({ ...fp }))
+        };
+
+        storage.setItem('lisek_active_run_v1', JSON.stringify(snap));
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    getSavedSessionSummary() {
+      const storage = this._getSessionStorage();
+      if (!storage) return null;
+      try {
+        const raw = storage.getItem('lisek_active_run_v1');
+        if (!raw) return null;
+        const snap = JSON.parse(raw);
+        if (!snap || snap.v !== 1 || !snap.summary || !snap.foxId || !snap.stageId) return null;
+        const data = getData();
+        if (data && (!data.getFox(snap.foxId) || !data.getStage(snap.stageId))) return null;
+        return { ...snap.summary, savedAt: snap.savedAt || 0, modeState: snap.modeState || 'paused' };
+      } catch (_) {
+        return null;
+      }
+    }
+
+    clearSavedSession() {
+      const storage = this._getSessionStorage();
+      if (!storage) return;
+      try {
+        storage.removeItem('lisek_active_run_v1');
+      } catch (_) {}
+    }
+
+    resumeSavedSession() {
+      const storage = this._getSessionStorage();
+      const data = getData();
+      if (!storage || !data) return null;
+      let snap = null;
+      try {
+        const raw = storage.getItem('lisek_active_run_v1');
+        if (!raw) return null;
+        snap = JSON.parse(raw);
+      } catch (_) {
+        this.clearSavedSession();
+        return null;
+      }
+      if (!snap || snap.v !== 1 || !snap.foxId || !snap.stageId) {
+        this.clearSavedSession();
+        return null;
+      }
+
+      const fox = data.getFox(snap.foxId);
+      const stage = data.getStage(snap.stageId);
+      const mode = data.getSessionMode(snap.modeId || 'classic');
+      const ms = this._getMetaStore();
+      const meta = ms && typeof ms.getMetaBonuses === 'function' ? ms.getMetaBonuses() : {};
+      const rawDarkMoonIds = Array.isArray(snap.darkMoonIds) ? snap.darkMoonIds.slice() : [];
+      const darkMoon = typeof data.computeDarkMoonTotals === 'function'
+        ? data.computeDarkMoonTotals(rawDarkMoonIds)
+        : { level: 0, stardustBonusPct: 0, stardustMult: 1, enemySpeedMult: 1, enemyHpMult: 1, bossHpMult: 1, bossSpeedMult: 1, spawnRateMult: 1, healMult: 1, enemyDmgMult: 1 };
+      const daily = snap.dailyChallenge || null;
+      let dailyMods = {};
+      if (daily) {
+        if (daily.specialRuleModifiers && typeof daily.specialRuleModifiers === 'object') {
+          dailyMods = { ...daily.specialRuleModifiers };
+        } else if (daily.specialRuleId && data.DAILY_SPECIAL_RULES_BY_ID && data.DAILY_SPECIAL_RULES_BY_ID[daily.specialRuleId]) {
+          dailyMods = { ...data.DAILY_SPECIAL_RULES_BY_ID[daily.specialRuleId].modifiers };
+        }
+      }
+      const ultDef = typeof data.getUltimate === 'function'
+        ? data.getUltimate(fox.id)
+        : { id: 'star_supernova', foxId: fox.id, name: 'Supernowa Gwiazd', icon: '🌟', color: '#ffe484', chargeKills: 38, duration: 1.8, params: {} };
+
+      this.chunkCache.clear();
+      this.chunkBiome = stage.biomeStyle || 'meadow';
+      this.keys = Object.create(null);
+      this._resetPointer();
+
+      const sp = snap.player || {};
+      const su = snap.ult || {};
+      const restoredEnemies = [];
+      let activeBoss = null;
+      for (const se of (snap.enemies || [])) {
+        const def = se.isBoss
+          ? (data.BOSSES[se.id] || data.BOSSES.mushroom_king)
+          : (data.ENEMIES[se.id] || data.ENEMIES.slime);
+        const e = {
+          id: def.id,
+          def,
+          isBoss: Boolean(se.isBoss),
+          isFinalBoss: Boolean(se.isFinalBoss),
+          isElite: Boolean(se.isElite),
+          eliteDropsChest: Boolean(se.eliteDropsChest),
+          isSplitShard: Boolean(se.isSplitShard),
+          phase: se.phase || 1,
+          x: Number(se.x) || 0,
+          y: Number(se.y) || 0,
+          vx: 0,
+          vy: 0,
+          knockVx: 0,
+          knockVy: 0,
+          facing: se.facing || 1,
+          hp: Math.max(1, Number(se.hp) || def.hp),
+          maxHp: Math.max(1, Number(se.maxHp) || def.hp),
+          speed: Number(se.speed) || def.speed,
+          dmg: Math.max(3, Number(se.dmg) || def.dmg),
+          radius: Number(se.radius) || def.size,
+          spriteSize: Number(se.spriteSize) || def.spriteSize,
+          hitFlash: 0,
+          slowTimer: Number(se.slowTimer) || 0,
+          slowFactor: Number(se.slowFactor) || 1,
+          freezeTimer: Number(se.freezeTimer) || 0,
+          burnTimer: Number(se.burnTimer) || 0,
+          burnDps: Number(se.burnDps) || 0,
+          burnTick: 0,
+          burnSourceId: null,
+          bleedTimer: Number(se.bleedTimer) || 0,
+          bleedDps: Number(se.bleedDps) || 0,
+          bleedTick: 0,
+          bleedSourceId: 'claws',
+          vulnTimer: Number(se.vulnTimer) || 0,
+          vulnPct: Number(se.vulnPct) || 0,
+          animPhase: Math.random() * TAU,
+          actionTimer: randRange(1.2, 2.8),
+          chargeTimer: 0,
+          chargeDirX: 0,
+          chargeDirY: 0,
+          patternIdx: se.patternIdx || 0,
+          patternTimer: Number(se.patternTimer) || 1.6,
+          leapState: null,
+          dashState: null,
+          fireflyHitCd: 0
+        };
+        restoredEnemies.push(e);
+        if (e.isBoss && (!activeBoss || e.isFinalBoss)) activeBoss = e;
+      }
+
+      const startWeaponId = fox.startWeapon || 'fireflies';
+      const weaponsObj = Object.assign(Object.create(null), snap.weapons || { [startWeaponId]: 1 });
+      const passivesObj = Object.assign(Object.create(null), snap.passives || {});
+      const evosObj = Object.assign(Object.create(null), snap.evolutions || {});
+
+      this.run = {
+        fox,
+        stage,
+        mode,
+        meta,
+        darkMoonIds: rawDarkMoonIds,
+        darkMoon,
+        dailyChallenge: daily,
+        dailyMods,
+
+        elapsed: Number(snap.elapsed) || 0,
+        targetDuration: Number(snap.targetDuration) || mode.durationSec,
+        endless: Boolean(snap.endless),
+        victory: Boolean(snap.victory),
+        victoryRecorded: Boolean(snap.victoryRecorded),
+        recordedSnapshot: null,
+        hudTimer: 0,
+        musicIntensityTimer: 0,
+        hitStopTimer: 0,
+        hitStopCd: 0,
+        bannerText: `▶ Wznowiono wyprawę: ${stage.name}`,
+        bannerTimer: 2.6,
+
+        player: {
+          x: Number(sp.x) || 0,
+          y: Number(sp.y) || 0,
+          vx: 0,
+          vy: 0,
+          facing: sp.facing || 1,
+          lastDirX: Number(sp.lastDirX) || 1,
+          lastDirY: Number(sp.lastDirY) || 0,
+          hp: Math.max(1, Number(sp.hp) || 100),
+          maxHp: Math.max(25, Number(sp.maxHp) || 100),
+          radius: 17,
+          xp: Number(sp.xp) || 0,
+          xpNeed: Math.max(10, Number(sp.xpNeed) || 18),
+          level: Math.max(1, Number(sp.level) || 1),
+          invulnTimer: 1.25, // Bezpieczna nietykalność po wznowieniu sesji!
+          hitFlash: 0,
+          walkPhase: 0,
+          pawDistAccum: 0,
+          dashCd: Number(sp.dashCd) || 0,
+          dashMaxCd: 2.8,
+          dashTimer: 0,
+          dashDirX: 1,
+          dashDirY: 0,
+          afterimages: [],
+          revivesLeft: Number(sp.revivesLeft) || 0,
+          harpSpeedTimer: Number(sp.harpSpeedTimer) || 0,
+          shieldPulseTimer: Number(sp.shieldPulseTimer) || 0,
+          regenAccum: 0,
+          anim: {
+            state: 'idle',
+            facingScale: sp.facing || 1,
+            turnTimer: 0,
+            turnDur: 0.18,
+            turnFromFacing: sp.facing || 1,
+            runDist: 0,
+            runFrame: 0,
+            moveBlend: 0,
+            idleTime: 0,
+            blinkCd: 3.0,
+            blinkTimer: 0,
+            doubleBlinkQueued: false,
+            castTimer: 0,
+            castDuration: 0.24,
+            castThrottle: 0,
+            lungeTimer: 0,
+            lungeDirX: 1,
+            lungeDirY: 0,
+            spinTimer: 0,
+            dashLandTimer: 0,
+            hurtTimer: 0,
+            celebrateTimer: 0,
+            ultTime: 0,
+            springS: 0,
+            springVel: 0,
+            col: 0,
+            row: 1
+          }
+        },
+
+        ult: {
+          def: ultDef,
+          charge: Number(su.charge) || 0,
+          maxCharge: Number(su.maxCharge) || Math.round((ultDef.chargeKills || 38) * (1 + (darkMoon.level || 0) * 0.16)),
+          ready: Boolean(su.ready),
+          active: Boolean(su.active),
+          activeTimeLeft: Number(su.activeTimeLeft) || 0,
+          activeDuration: ultDef.duration || 2.0,
+          originX: Number(su.originX) || 0,
+          originY: Number(su.originY) || 0,
+          tickTimer: 0,
+          waveTimer: 0,
+          wavesFired: 0,
+          orbits: [],
+          orbitAngle: 0,
+          royalKillsAccum: Number(su.royalKillsAccum) || 0,
+          royalDustEarned: Number(su.royalDustEarned) || 0
+        },
+
+        runBonuses: Object.assign({
+          dmgPct: 0, speedPct: 0, cdReductionPct: 0, pickupRadiusPct: 0, stardustPct: 0,
+          maxHpMult: 1.0, pactEnemySpeedMult: 1.0, pactEnemyDmgMult: 1.0,
+          eliteChestDrop: false, eliteStardustDrop: 0
+        }, snap.runBonuses || {}),
+
+        camX: Number(snap.camX) || Number(sp.x) || 0,
+        camY: Number(snap.camY) || Number(sp.y) || 0,
+        shakeTime: 0,
+        shakeMag: 0,
+
+        score: Number(snap.score) || 0,
+        kills: Number(snap.kills) || 0,
+        killsByType: Object.assign(Object.create(null), snap.killsByType || {}),
+        bossesDefeated: Array.isArray(snap.bossesDefeated) ? snap.bossesDefeated.slice() : [],
+        stardustInRun: Number(snap.stardustInRun) || 0,
+        shrinesCleared: Number(snap.shrinesCleared) || 0,
+        merchantPurchases: Number(snap.merchantPurchases) || 0,
+        pactsAccepted: Number(snap.pactsAccepted) || 0,
+        ultimatesUsed: Number(snap.ultimatesUsed) || 0,
+        chestsOpened: Number(snap.chestsOpened) || 0,
+        newlyUnlockedWeaponsInRun: Array.isArray(snap.newlyUnlockedWeaponsInRun) ? snap.newlyUnlockedWeaponsInRun.slice() : [],
+        activeSynergies: [],
+        activeSynergyIds: new Set(),
+        weaponDamageMap: Object.assign(Object.create(null), snap.weaponDamageMap || {}),
+        weaponKillsMap: Object.assign(Object.create(null), snap.weaponKillsMap || {}),
+        lastDamageSource: null,
+        causeOfDeath: null,
+
+        weapons: weaponsObj,
+        weaponOrder: Array.isArray(snap.weaponOrder) && snap.weaponOrder.length > 0 ? snap.weaponOrder.slice() : Object.keys(weaponsObj),
+        passives: passivesObj,
+        passiveOrder: Array.isArray(snap.passiveOrder) ? snap.passiveOrder.slice() : Object.keys(passivesObj),
+        evolutions: evosObj,
+        evolutionIds: Array.isArray(snap.evolutionIds) ? snap.evolutionIds.slice() : Object.values(evosObj),
+        banishedWeapons: new Set(Array.isArray(snap.banishedWeapons) ? snap.banishedWeapons : []),
+        banishedPassives: new Set(Array.isArray(snap.banishedPassives) ? snap.banishedPassives : []),
+        rerollsLeft: Number(snap.rerollsLeft) || 0,
+        banishesLeft: Number(snap.banishesLeft) || 0,
+
+        pendingLevelUps: Number(snap.pendingLevelUps) || 0,
+        currentCards: snap.currentCards || null,
+        pendingChest: snap.pendingChest || null,
+        queuedChests: Number(snap.queuedChests) || 0,
+
+        weaponTimers: Object.assign(Object.create(null), snap.weaponTimers || {}),
+        fireflyAngle: 0,
+        fireflyTrails: [],
+        sunFlareTimer: 0,
+        bees: [],
+
+        enemies: restoredEnemies,
+        enemyProjectiles: [],
+        playerProjectiles: [],
+        starfalls: [],
+        firePools: Array.isArray(snap.firePools) ? snap.firePools.map((fp) => ({ ...fp })) : [],
+        shockwaves: [],
+        lightningBolts: [],
+        prismBeams: [],
+        meleeSlashes: [],
+        moonClones: [],
+        bossTelegraphs: [],
+        pickups: Array.isArray(snap.pickups) ? snap.pickups.map((pk) => ({ ...pk })) : [],
+        chests: Array.isArray(snap.chests) ? snap.chests.map((c) => ({ ...c })) : [],
+        particles: [],
+        floatTexts: [],
+        pawprints: [],
+        coverSparks: [],
+        flashingProps: [],
+        waterRipples: [],
+        rustlingProps: [],
+
+        slowMoTimer: 0,
+        slowMoDur: 0.45,
+        combo: Number(snap.combo) || 0,
+        comboTimer: Number(snap.comboTimer) || 0,
+        maxCombo: Number(snap.maxCombo) || 0,
+        lastComboTier: Number(snap.lastComboTier) || 0,
+        bossRush: snap.bossRush ? { ...snap.bossRush, queue: (snap.bossRush.queue || []).slice() } : null,
+
+        spawnTimer: Number(snap.spawnTimer) || 1.2,
+        rareScarabTimer: Number(snap.rareScarabTimer) || 40,
+        waveEventTimer: Number(snap.waveEventTimer) || 50,
+        waveEventIdx: Number(snap.waveEventIdx) || 0,
+        waveEliteTimer: Number(snap.waveEliteTimer) || 40,
+        waveEliteCount: Number(snap.waveEliteCount) || 0,
+        miniBoss1Spawned: Boolean(snap.miniBoss1Spawned),
+        miniBoss2Spawned: Boolean(snap.miniBoss2Spawned),
+        finalBossSpawned: Boolean(snap.finalBossSpawned),
+        nextEndlessBossAt: Number(snap.nextEndlessBossAt) || (mode.durationSec + 140),
+        activeBoss,
+
+        shrine: snap.shrine ? { ...snap.shrine } : null,
+        nextShrineAt: Number(snap.nextShrineAt) || 60,
+        merchant: snap.merchant ? { ...snap.merchant, items: (snap.merchant.items || []).map((it) => ({ ...it })) } : null,
+        merchant1Spawned: Boolean(snap.merchant1Spawned),
+        merchant2Spawned: Boolean(snap.merchant2Spawned),
+        nextEndlessMerchantAt: Number(snap.nextEndlessMerchantAt) || (mode.durationSec + 180),
+        pactAltar: snap.pactAltar ? { ...snap.pactAltar, offers: (snap.pactAltar.offers || []).map((of) => ({ ...of })) } : null,
+        pact1Spawned: Boolean(snap.pact1Spawned),
+        pact2Spawned: Boolean(snap.pact2Spawned),
+        nextEndlessPactAt: Number(snap.nextEndlessPactAt) || (mode.durationSec + 220),
+
+        activeBuffs: Array.isArray(snap.activeBuffs) ? snap.activeBuffs.map((b) => ({ ...b })) : [],
+
+        phoenixAnim: null,
+        evoBannerAnim: null,
+        autoSaveTimer: 0,
+        stats: null
+      };
+
+      this._recomputeStats();
+      this.run.player.hp = clamp(Number(sp.hp) || this.run.player.maxHp, 1, this.run.player.maxHp);
+
+      this._audio('unlock');
+      this._audio('startMusic', mode.isBossRush ? 'boss' : (stage.biomeStyle || 'meadow'));
+      this._audio('setIntensity', activeBoss ? 0.55 : 0.25);
+
+      const savedMode = snap.modeState || 'paused';
+      if (savedMode === 'levelup' && Array.isArray(this.run.currentCards) && this.run.currentCards.length > 0) {
+        this.modeState = 'levelup';
+        this._pushHudUpdate(true);
+        this._emit('onLevelUp', {
+          level: this.run.player.level,
+          cards: this.run.currentCards,
+          rerollsLeft: this.run.rerollsLeft,
+          banishesLeft: this.run.banishesLeft
+        });
+      } else if (savedMode === 'chest' && this.run.pendingChest) {
+        this.modeState = 'chest';
+        this._pushHudUpdate(true);
+        this._emit('onChestOpen', this.run.pendingChest);
+      } else if (savedMode === 'merchant' && this.run.merchant) {
+        this.modeState = 'merchant';
+        this._pushHudUpdate(true);
+        this._emit('onMerchantOpen', this._buildMerchantPayload());
+      } else if (savedMode === 'pact' && this.run.pactAltar) {
+        this.modeState = 'pact';
+        this._pushHudUpdate(true);
+        this._emit('onPactOpen', {
+          hp: Math.max(0, Math.round(this.run.player.hp)),
+          maxHp: this.run.player.maxHp,
+          offers: this.run.pactAltar.offers
+        });
+      } else {
+        // Bezpiecznie otwórz z pauzą, aby gracz zdążył złapać joystick po powrocie!
+        this.modeState = 'paused';
+        this._pushHudUpdate(true);
+        this._emit('onPauseChange', true, this._buildPauseSummary());
+      }
+
+      this._emit('onToast', `▶ Wznowiono wyprawę (${stage.name}, ${Math.floor(this.run.elapsed / 60)}:${String(Math.floor(this.run.elapsed % 60)).padStart(2, '0')})!`, 'gold');
+      return {
+        foxId: fox.id,
+        stageId: stage.id,
+        modeId: mode.id,
+        darkMoonIds: rawDarkMoonIds,
+        dailyChallenge: daily
+      };
+    }
+
+    _triggerFoxAnim(kind, dirX, dirY) {
       const r = this.run;
       if (!r || !r.player || !r.player.anim) return;
       const a = r.player.anim;
@@ -1313,6 +1967,14 @@
         a.castTimer = a.castDuration;
         a.castThrottle = moving ? 1.05 : 0.56;
         a.springVel = Math.max(a.springVel, 1.5);
+      } else if (kind === 'claw_lunge') {
+        a.lungeTimer = 0.18;
+        a.lungeDirX = dirX || r.player.facing || 1;
+        a.lungeDirY = dirY || 0;
+        a.springVel = Math.max(a.springVel, 3.2);
+      } else if (kind === 'tail_spin') {
+        a.spinTimer = 0.28;
+        a.springVel = Math.max(a.springVel, 3.4);
       } else if (kind === 'dash') {
         a.dashLandTimer = 0;
         a.springVel = 3.8;
@@ -1810,6 +2472,7 @@
         this.modeState = 'playing';
       }
       this._pushHudUpdate(true);
+      this.saveSessionSnapshot();
       return true;
     }
 
@@ -1882,6 +2545,7 @@
         this.modeState = 'playing';
       }
       this._pushHudUpdate(true);
+      this.saveSessionSnapshot();
       return true;
     }
 
@@ -1895,6 +2559,7 @@
         this.modeState = 'playing';
       }
       this._pushHudUpdate(true);
+      this.saveSessionSnapshot();
       return true;
     }
 
@@ -2144,6 +2809,7 @@
         this.modeState = 'playing';
         this._triggerFoxAnim('celebrate');
       }
+      this.saveSessionSnapshot();
       this._pushHudUpdate(true);
       return true;
     }
@@ -2466,6 +3132,7 @@
         this.modeState = 'playing';
         this._triggerFoxAnim('celebrate');
       }
+      this.saveSessionSnapshot();
       this._pushHudUpdate(true);
       return true;
     }
@@ -2619,6 +3286,7 @@
       this._updateFirePools(safeDt);
       this._updateShockwaves(safeDt);
       this._updateLightning(safeDt);
+      this._updateMeleeSlashes(safeDt);
       this._updateBossTelegraphs(safeDt);
       if (this.modeState !== 'playing') return;
       this._updateEnemies(safeDt);
@@ -2644,6 +3312,12 @@
           const bossBoost = (r.activeBoss && r.activeBoss.hp > 0) ? 0.45 : 0;
           const comboBoost = r.combo >= 15 ? clamp((r.combo - 10) / 80, 0, 0.28) : 0;
           this._audio('setIntensity', clamp(enemyPressure + lowHpBoost + bossBoost + comboBoost, 0, 1));
+        }
+        // Okresowy auto-zapis sesji co 4 sekundy (ochrona przed zamknięciem karty / uśpieniem telefonu!)
+        r.autoSaveTimer = (r.autoSaveTimer || 0) + safeDt;
+        if (r.autoSaveTimer >= 4.0) {
+          r.autoSaveTimer = 0;
+          this.saveSessionSnapshot();
         }
       }
 
@@ -2876,6 +3550,8 @@
         // Liczniki stanów
         if (anim.castTimer > 0) anim.castTimer = Math.max(0, anim.castTimer - dt);
         if (anim.castThrottle > 0) anim.castThrottle = Math.max(0, anim.castThrottle - dt);
+        if (anim.lungeTimer > 0) anim.lungeTimer = Math.max(0, anim.lungeTimer - dt);
+        if (anim.spinTimer > 0) anim.spinTimer = Math.max(0, anim.spinTimer - dt);
         if (anim.dashLandTimer > 0) anim.dashLandTimer = Math.max(0, anim.dashLandTimer - dt);
         if (anim.hurtTimer > 0) anim.hurtTimer = Math.max(0, anim.hurtTimer - dt);
         if (anim.celebrateTimer > 0) anim.celebrateTimer = Math.max(0, anim.celebrateTimer - dt);
@@ -4294,6 +4970,80 @@
           this._firePrismBeam(pl.x, pl.y - 10, ang, range, width, dmg, srcId, isEvo);
         }
         this._audio('prismBeam');
+      } else if (wId === 'claws') {
+        const isEvo = evoId === 'feral_claws';
+        const srcId = isEvo ? 'feral_claws' : 'claws';
+        const slashes = st.slashes || 1;
+        const range = (st.range || 124) * r.stats.areaMult;
+        const arcWidth = st.arcWidth || 1.65;
+        const nearest = this._findNearestEnemies(pl.x, pl.y, range + 140, 1)[0];
+        const baseAng = nearest
+          ? Math.atan2(nearest.y - pl.y, nearest.x - pl.x)
+          : Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
+        for (let k = 0; k < slashes; k++) {
+          let ang = baseAng;
+          if (isEvo) {
+            ang = baseAng + (k / slashes) * TAU;
+          } else if (slashes === 2) {
+            ang = baseAng + (k === 0 ? -0.18 : 0.18);
+          } else if (slashes >= 3) {
+            ang = baseAng + (k === 0 ? 0 : k === 1 ? 0.55 : -0.55);
+          }
+          r.meleeSlashes.push({
+            kind: 'claw',
+            sourceId: srcId,
+            evolved: isEvo,
+            x: pl.x,
+            y: pl.y,
+            angle: ang,
+            flip: (k & 1) === 1,
+            range,
+            arcWidth,
+            damage: dmg,
+            critBonus: st.critBonus || 0.15,
+            bleedDps: (st.bleedDps || 0) * r.stats.dmgMult,
+            critHeal: st.critHeal || 0,
+            t: -k * 0.085,
+            dur: isEvo ? 0.25 : 0.22,
+            hitDone: false
+          });
+        }
+        this._triggerFoxAnim('claw_lunge', Math.cos(baseAng), Math.sin(baseAng));
+        this._audio('spell', srcId);
+      } else if (wId === 'tailwhip') {
+        const isEvo = evoId === 'nine_tails';
+        const srcId = isEvo ? 'nine_tails' : 'tailwhip';
+        const sweeps = st.sweeps || 1;
+        const radius = (st.radius || 128) * r.stats.areaMult;
+        const arcRad = Math.min(TAU, st.arcRad || 3.6);
+        const nearest = this._findNearestEnemies(pl.x, pl.y, radius + 120, 1)[0];
+        const baseAng = nearest
+          ? Math.atan2(nearest.y - pl.y, nearest.x - pl.x)
+          : Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
+        const hasSyn = Boolean(r.activeSynergyIds && r.activeSynergyIds.has('wild_instinct'));
+        const kb = (st.knockback || 240) * (hasSyn ? 1.30 : 1.0);
+        for (let k = 0; k < sweeps; k++) {
+          r.meleeSlashes.push({
+            kind: 'tail',
+            sourceId: srcId,
+            evolved: isEvo,
+            x: pl.x,
+            y: pl.y,
+            angle: baseAng + (k * Math.PI),
+            flip: (k & 1) === 1,
+            radius,
+            arcRad,
+            damage: dmg,
+            knockback: kb,
+            synergyClaw: hasSyn,
+            t: -k * 0.14,
+            dur: isEvo ? 0.32 : 0.28,
+            hitIds: new Set(),
+            dustSpawned: false
+          });
+        }
+        this._triggerFoxAnim('tail_spin');
+        this._audio('spell', srcId);
       }
     }
 
@@ -4500,7 +5250,8 @@
             if (pr.evolved) {
               r.shockwaves.push({ kind: 'oak_root', x: pr.x, y: pr.y, radius: expR, t: 0, dur: 0.4 });
             }
-            this._spawnBurst(pr.x, pr.y, pr.evolved ? '#80ff66' : '#b8f288', pr.evolved ? 14 : 8, 150);
+            this._spawnPhysicalBurst(pr.x, pr.y, 'shell_chip', '#7a4a24', pr.evolved ? 6 : 4, 155);
+            this._spawnBurst(pr.x, pr.y, pr.evolved ? '#80ff66' : '#b8f288', pr.evolved ? 10 : 5, 130);
             r.playerProjectiles.splice(i, 1);
           }
         } else if (pr.kind === 'lantern') {
@@ -4834,6 +5585,130 @@
       }
     }
 
+    _spawnPhysicalBurst(x, y, kind, color, count, speed) {
+      if (this.headless || !this.run) return;
+      const r = this.run;
+      const n = Math.min(count || 5, 16);
+      for (let i = 0; i < n && r.particles.length < 195; i++) {
+        const a = Math.random() * TAU;
+        const spd = randRange(speed * 0.45, speed);
+        const life = kind === 'dust_puff' ? randRange(0.42, 0.72) : randRange(0.32, 0.58);
+        r.particles.push({
+          kind,
+          x: x + randRange(-8, 8),
+          y: y + randRange(-8, 8),
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd - (kind === 'dust_puff' ? 18 : 26),
+          rot: Math.random() * TAU,
+          vrot: randRange(-10, 10),
+          size: kind === 'dust_puff' ? randRange(12, 22) : kind === 'leaf_chip' ? randRange(14, 21) : randRange(7, 13),
+          color,
+          life,
+          maxLife: life
+        });
+      }
+    }
+
+    _updateMeleeSlashes(dt) {
+      const r = this.run;
+      if (!r || !r.meleeSlashes || r.meleeSlashes.length === 0) return;
+      const pl = r.player;
+
+      const angleDiff = (a, b) => {
+        let d = (a - b) % TAU;
+        if (d > Math.PI) d -= TAU;
+        if (d < -Math.PI) d += TAU;
+        return Math.abs(d);
+      };
+
+      for (let i = r.meleeSlashes.length - 1; i >= 0; i--) {
+        const ms = r.meleeSlashes[i];
+        ms.t += dt;
+        ms.x = pl.x;
+        ms.y = pl.y;
+        if (ms.t < 0) continue;
+
+        const p = clamp(ms.t / Math.max(0.05, ms.dur), 0, 1);
+        if (ms.kind === 'claw') {
+          if (!ms.hitDone && p >= 0.18) {
+            ms.hitDone = true;
+            const halfArc = (ms.arcWidth || 1.65) * 0.5;
+            const reach = ms.range || 128;
+            for (const e of r.enemies) {
+              if (e.hp <= 0) continue;
+              const dx = e.x - ms.x;
+              const dy = e.y - ms.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist > reach + e.radius) continue;
+              const eAng = Math.atan2(dy, dx);
+              if (dist < e.radius + 26 || angleDiff(eAng, ms.angle) <= halfArc) {
+                this._hitEnemy(e, ms.damage, {
+                  sourceId: ms.sourceId || 'claws',
+                  color: ms.evolved ? '#ff5872' : '#ffab80',
+                  critBonus: ms.critBonus || 0.15,
+                  bleedDps: ms.bleedDps || 0,
+                  critHeal: ms.critHeal || 0,
+                  knockback: ms.evolved ? 115 : 80,
+                  fromX: ms.x,
+                  fromY: ms.y
+                });
+                this._spawnPhysicalBurst(e.x, e.y - 6, 'claw_chip', ms.evolved ? '#d9324e' : '#f7e6cf', 4, 155);
+              }
+            }
+          }
+        } else if (ms.kind === 'tail') {
+          const halfArc = (ms.arcRad || 3.6) * 0.5;
+          const reach = ms.radius || 132;
+          if (!ms.dustSpawned && p >= 0.22) {
+            ms.dustSpawned = true;
+            for (let k = 0; k < (ms.evolved ? 7 : 4); k++) {
+              const a = ms.angle - halfArc + (k / Math.max(1, (ms.evolved ? 6 : 3))) * (ms.arcRad || 3.6);
+              const px = ms.x + Math.cos(a) * reach * 0.72;
+              const py = ms.y + Math.sin(a) * reach * 0.72;
+              this._spawnPhysicalBurst(px, py, 'dust_puff', '#dfd2b8', 1, 55);
+              this._spawnPhysicalBurst(px, py, 'leaf_chip', k % 2 ? '#e67e22' : '#7cb852', 1, 120);
+            }
+          }
+          if (p >= 0.12 && p <= 0.85) {
+            for (const e of r.enemies) {
+              if (e.hp <= 0 || (ms.hitIds && ms.hitIds.has(e))) continue;
+              const dx = e.x - ms.x;
+              const dy = e.y - ms.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist > reach + e.radius) continue;
+              const eAng = Math.atan2(dy, dx);
+              if (ms.arcRad >= 6.1 || dist < e.radius + 28 || angleDiff(eAng, ms.angle) <= halfArc) {
+                if (ms.hitIds) ms.hitIds.add(e);
+                this._hitEnemy(e, ms.damage, {
+                  sourceId: ms.sourceId || 'tailwhip',
+                  color: ms.evolved ? '#ff9844' : '#f5b064',
+                  knockback: ms.knockback || 240,
+                  fromX: ms.x,
+                  fromY: ms.y,
+                  bleedDps: ms.synergyClaw ? Math.max(10, ms.damage * 0.35) : 0
+                });
+                this._spawnPhysicalBurst(e.x, e.y, 'dust_puff', '#e6dac4', 2, 85);
+                if (ms.synergyClaw) {
+                  // Synergia Dziki Instynkt: dodatkowe rozcięcie Pazurków!
+                  this._hitEnemy(e, Math.round(ms.damage * 0.48), {
+                    sourceId: 'wild_instinct',
+                    color: '#ff7a66',
+                    critBonus: 0.25,
+                    isSynergyBurst: true
+                  });
+                  this._spawnPhysicalBurst(e.x, e.y - 4, 'claw_chip', '#ff6454', 3, 140);
+                }
+              }
+            }
+          }
+        }
+
+        if (ms.t >= ms.dur) {
+          r.meleeSlashes.splice(i, 1);
+        }
+      }
+    }
+
     /* ------------------------------------------------------------------------
        7. SYSTEM OBRAŻEŃ, EFEKTÓW STATUSOWYCH I ZABÓJSTW
     ------------------------------------------------------------------------ */
@@ -4872,6 +5747,11 @@
         this._triggerHitStop(0.022, false);
       }
 
+      // Furia Pazurów: kradzież życia przy trafieniach krytycznych
+      if (isCrit && o.critHeal > 0 && r.player && r.player.hp < r.player.maxHp) {
+        r.player.hp = Math.min(r.player.maxHp, r.player.hp + o.critHeal * (r.darkMoon.healMult || 1));
+      }
+
       const wasBurning = (e.burnTimer || 0) > 0;
       const wasChilled = (e.slowTimer || 0) > 0 || (e.freezeTimer || 0) > 0;
 
@@ -4886,6 +5766,13 @@
       }
       if (o.freezeDur && !e.isBoss) {
         e.freezeTimer = Math.max(e.freezeTimer, o.freezeDur);
+      }
+
+      // Krwawienie (Lisie Pazurki / Furia Pazurów)
+      if (o.bleedDps && o.bleedDps > 0) {
+        e.bleedTimer = Math.max(e.bleedTimer || 0, 2.5);
+        e.bleedDps = Math.max(e.bleedDps || 0, o.bleedDps);
+        e.bleedSourceId = srcId;
       }
 
       // Pasyw Liska Płomiennego: kryty podpalają wrogów na 2,8–3s!
@@ -5141,6 +6028,21 @@
             e.burnTick = 0;
             this._hitEnemy(e, e.burnDps * 0.5, { sourceId: e.burnSourceId || 'lanterns', color: '#ff7b3b' });
             this._spawnBurst(e.x, e.y - 10, '#ff8c3b', 3, 55);
+            if (e.hp <= 0) {
+              r.enemies.splice(i, 1);
+              continue;
+            }
+          }
+        }
+
+        // Krwawienie (Lisie Pazurki / Furia Pazurów)
+        if (e.bleedTimer > 0) {
+          e.bleedTimer -= dt;
+          e.bleedTick = (e.bleedTick || 0) + dt;
+          if (e.bleedTick >= 0.5) {
+            e.bleedTick = 0;
+            this._hitEnemy(e, (e.bleedDps || 8) * 0.5, { sourceId: e.bleedSourceId || 'claws', color: '#e64258' });
+            this._spawnPhysicalBurst(e.x, e.y - 6, 'claw_chip', '#c82842', 2, 75);
             if (e.hp <= 0) {
               r.enemies.splice(i, 1);
               continue;
@@ -6257,6 +7159,17 @@
           pt.y += pt.vy * dt;
           pt.vx *= dampNote;
           pt.vy = pt.vy * dampNote - 16 * dt;
+        } else if (pt.kind === 'dust_puff') {
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vx *= dampNote;
+          pt.vy = pt.vy * dampNote - 8 * dt;
+        } else if (pt.kind === 'claw_chip' || pt.kind === 'shell_chip' || pt.kind === 'leaf_chip') {
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vx *= dampNote;
+          pt.vy = pt.vy * dampNote + (pt.kind === 'leaf_chip' ? 45 : 210) * dt;
+          if (pt.vrot) pt.rot = (pt.rot || 0) + pt.vrot * dt;
         } else {
           pt.x += pt.vx * dt;
           pt.y += pt.vy * dt;
@@ -6440,6 +7353,7 @@
       if (!r) return;
       r.victory = r.victory || Boolean(victory);
       this.modeState = victory ? 'victory' : 'gameover';
+      this.clearSavedSession();
       this._resetPointer();
       this.keys = Object.create(null);
 
@@ -7337,6 +8251,13 @@
         }
       }
 
+      if (r.meleeSlashes && typeof vfx.drawMeleeSlash === 'function') {
+        for (let i = 0; i < r.meleeSlashes.length; i++) {
+          const ms = r.meleeSlashes[i];
+          if (ms.t >= 0) vfx.drawMeleeSlash(ctx, ms, this.time);
+        }
+      }
+
       // 11. Pociski wrogów i bossów + iskry blokowania osłon terenowych
       for (let i = 0; i < r.enemyProjectiles.length; i++) {
         const ep = r.enemyProjectiles[i];
@@ -7363,8 +8284,9 @@
         const pt = r.particles[i];
         const a = clamp(pt.life / pt.maxLife, 0, 1);
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = a;
+        const isPhys = pt.kind === 'dust_puff' || pt.kind === 'claw_chip' || pt.kind === 'leaf_chip' || pt.kind === 'shell_chip';
+        ctx.globalCompositeOperation = isPhys ? 'source-over' : 'lighter';
+        ctx.globalAlpha = isPhys ? a * 0.88 : a;
         ctx.fillStyle = pt.color;
         if (pt.kind === 'note') {
           ctx.translate(pt.x, pt.y);
@@ -7373,6 +8295,19 @@
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(pt.noteType ? '♫' : '♪', 0, 0);
+        } else if (pt.kind === 'dust_puff') {
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size * (0.65 + (1 - a) * 0.65), 0, TAU);
+          ctx.fill();
+        } else if (isPhys) {
+          ctx.translate(pt.x, pt.y);
+          ctx.rotate(pt.rot || 0);
+          ctx.strokeStyle = 'rgba(32, 22, 16, 0.72)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, pt.size * 0.65, pt.size * 0.34, 0, 0, TAU);
+          ctx.fill();
+          ctx.stroke();
         } else {
           ctx.beginPath();
           ctx.arc(pt.x, pt.y, pt.size * (0.4 + 0.6 * a), 0, TAU);
@@ -7559,13 +8494,37 @@
         sy *= 1 + breath * 0.018;
       }
 
+      let drawX = pl.x;
+      let drawY = pl.y;
+      let finalFaceSc = faceSc;
+      if (anim && anim.lungeTimer > 0) {
+        const lp = clamp(1 - anim.lungeTimer / 0.18, 0, 1);
+        const arc = Math.sin(lp * Math.PI);
+        drawX += (anim.lungeDirX || pl.facing || 1) * arc * 12;
+        drawY += (anim.lungeDirY || 0) * arc * 10;
+        sx *= 1 + 0.15 * arc;
+        sy *= 1 - 0.10 * arc;
+        hopY += 3.5 * arc;
+        tilt += (anim.lungeDirX >= 0 ? 1 : -1) * 0.14 * arc;
+      }
+      if (anim && anim.spinTimer > 0) {
+        const sp = clamp(1 - anim.spinTimer / 0.28, 0, 1);
+        const spinArc = Math.sin(sp * Math.PI);
+        const cosSpin = Math.cos(sp * TAU);
+        finalFaceSc = (cosSpin >= 0 ? 1 : -1) * Math.max(0.24, Math.abs(cosSpin));
+        hopY += 6.5 * spinArc;
+        sx *= 1.04 + 0.08 * spinArc;
+        sy *= 0.96;
+        tilt += Math.sin(sp * TAU) * 0.11;
+      }
+
       const invulnBlink = pl.invulnTimer > 0 && pl.dashTimer <= 0 && !(r.ult && r.ult.active && r.fox.id === 'moon') && Math.floor(this.time * 16) % 2 === 0;
 
-      vfx.drawSpriteEntity(ctx, img, pl.x, pl.y, sz.w, sz.h, {
+      vfx.drawSpriteEntity(ctx, img, drawX, drawY, sz.w, sz.h, {
         srcRect,
         anchorY,
-        facing: inTurnPivot ? 1 : faceSc,
-        facingScale: faceSc,
+        facing: inTurnPivot ? 1 : (finalFaceSc < 0 ? -1 : 1),
+        facingScale: finalFaceSc,
         hopY,
         scaleX: sx,
         scaleY: sy,
@@ -7878,6 +8837,11 @@
     setPaused: (paused) => engine.setPaused(paused),
     continueEndless: () => engine.continueEndless(),
     quitToHub: () => engine.quitToHub(),
+    saveSessionSnapshot: () => engine.saveSessionSnapshot(),
+    getSavedSessionSummary: () => engine.getSavedSessionSummary(),
+    clearSavedSession: () => engine.clearSavedSession(),
+    resumeSavedSession: () => engine.resumeSavedSession(),
+    setSessionStorage: (storage) => engine.setSessionStorage(storage),
     triggerDash: () => engine.triggerDash(),
     triggerUltimate: () => engine.triggerUltimate(),
     setVfxOpacity: (v) => engine.setVfxOpacity(v),

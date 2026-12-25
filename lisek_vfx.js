@@ -7535,47 +7535,212 @@
     const prev = beginSpellOpacity(ctx);
     const a = clamp(alpha || 0, 0, 1);
     if (a <= 0.01) { endSpellOpacity(ctx, prev); return; }
-    const w = Math.max(6, width || 22) * (0.65 + 0.35 * a);
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 2) { endSpellOpacity(ctx, prev); return; }
+    const ang = Math.atan2(dy, dx);
+    const w = Math.max(18, (width || 24) * (evolved ? 1.45 : 1.25)) * (0.72 + 0.28 * a);
     const t = time || 0;
+    const bands = ['#ff2e44', '#ff8c24', '#ffe438', '#36e05c', '#22d8ff', '#3b74ff', '#b44cff'];
 
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.lineCap = 'round';
+    ctx.translate(x1, y1);
+    ctx.rotate(ang);
+    ctx.globalCompositeOperation = 'source-over';
 
-    const grad = ctx.createLinearGradient(x1, y1, x2, y2);
-    if (evolved) {
-      grad.addColorStop(0, `rgba(255, 240, 160, ${(a * 0.92).toFixed(3)})`);
-      grad.addColorStop(0.35, `rgba(128, 252, 255, ${(a * 0.92).toFixed(3)})`);
-      grad.addColorStop(0.70, `rgba(210, 152, 255, ${(a * 0.92).toFixed(3)})`);
-      grad.addColorStop(1, `rgba(255, 178, 232, ${(a * 0.72).toFixed(3)})`);
-    } else {
-      grad.addColorStop(0, `rgba(140, 248, 255, ${(a * 0.85).toFixed(3)})`);
-      grad.addColorStop(0.5, `rgba(196, 164, 255, ${(a * 0.85).toFixed(3)})`);
-      grad.addColorStop(1, `rgba(255, 224, 152, ${(a * 0.65).toFixed(3)})`);
+    // Subtle dark backing rim so 7 vivid colors read clearly over sunlit grass and snow
+    const halfStart = w * 0.34;
+    const halfEnd = w * 0.56;
+    ctx.fillStyle = 'rgba(18, 12, 34, 0.28)';
+    ctx.globalAlpha = a * 0.85 * state.activeSpellAlpha;
+    ctx.beginPath();
+    ctx.moveTo(10, -halfStart - 3);
+    ctx.lineTo(len, -halfEnd - 4);
+    ctx.lineTo(len, halfEnd + 4);
+    ctx.lineTo(10, halfStart + 3);
+    ctx.closePath();
+    ctx.fill();
+
+    // 7 distinct saturated rainbow stripes fanned across beam width (Red -> Violet)
+    const n = bands.length;
+    const shimmer = 0.88 + 0.12 * Math.sin(t * 16);
+    for (let i = 0; i < n; i++) {
+      const f0 = (i / n) * 2 - 1;
+      const f1 = ((i + 1) / n) * 2 - 1;
+      ctx.fillStyle = bands[i];
+      ctx.globalAlpha = a * (evolved ? 0.96 : 0.90) * shimmer * state.activeSpellAlpha;
+      ctx.beginPath();
+      ctx.moveTo(11, f0 * halfStart);
+      ctx.lineTo(len, f0 * halfEnd);
+      ctx.lineTo(len, f1 * halfEnd);
+      ctx.lineTo(11, f1 * halfStart);
+      ctx.closePath();
+      ctx.fill();
     }
 
-    // Outer prismatic halo
-    ctx.strokeStyle = grad;
-    ctx.lineWidth = w * 1.55;
-    ctx.globalAlpha = a * 0.38 * state.activeSpellAlpha;
+    // Crisp traveling prism glint dashes along the dispersion fan (does NOT wash out colors!)
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
+    ctx.lineWidth = Math.max(1.2, w * 0.045);
+    ctx.globalAlpha = a * 0.62 * state.activeSpellAlpha;
+    const dashOff = (t * 280) % 72;
+    for (let d = 24 + dashOff; d < len - 18; d += 72) {
+      const frac = d / len;
+      const hw = halfStart + (halfEnd - halfStart) * frac;
+      const bandY = Math.sin(d * 0.07 + t * 5) * hw * 0.72;
+      ctx.beginPath();
+      ctx.moveTo(d - 12, bandY);
+      ctx.lineTo(d + 14, bandY);
+      ctx.stroke();
+    }
+
+    // Faceted crystal glass prism triangle at origin (0, 0)
+    const prR = Math.max(13, w * 0.50);
+    ctx.globalAlpha = clamp(a * 1.15, 0, 1) * state.activeSpellAlpha;
+    ctx.fillStyle = 'rgba(225, 248, 255, 0.88)';
+    ctx.strokeStyle = '#3b4a7a';
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
+    ctx.moveTo(prR * 1.15, 0);
+    ctx.lineTo(-prR * 0.78, -prR * 0.90);
+    ctx.lineTo(-prR * 0.78, prR * 0.90);
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
 
-    // Crisp luminous core beam
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = w * 0.42;
-    ctx.globalAlpha = a * 0.92 * state.activeSpellAlpha;
+    // Inner specular crystal facet
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
     ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
+    ctx.moveTo(prR * 0.85, 0);
+    ctx.lineTo(-prR * 0.48, -prR * 0.56);
+    ctx.lineTo(-prR * 0.22, 0);
+    ctx.closePath();
+    ctx.fill();
 
-    drawSparkle4(ctx, x1, y1, w * 0.95, t * 4, '#ffffff', a * 0.85);
-    drawSparkle4(ctx, x2, y2, w * 1.15, -t * 4, '#b8fbff', a * 0.85);
+    // Subtle spectral tip sparkle (tinted, not blown-out white)
+    drawSparkle4(ctx, len, 0, w * 0.58, -t * 5, '#ffe438', a * 0.72);
+    drawSparkle4(ctx, len, 0, w * 0.36, t * 7 + 0.6, '#b44cff', a * 0.68);
     ctx.restore();
     endSpellOpacity(ctx, prev);
+  }
+
+  function drawMeleeSlash(ctx, ms, time) {
+    if (!ms || ms.t < 0 || !ms.dur) return;
+    const p = clamp(ms.t / ms.dur, 0, 1);
+    if (p >= 1) return;
+    const frame = Math.min(5, Math.floor(p * 6)); // 6 discrete crisp animation frames!
+    const flip = ms.flip ? -1 : 1;
+    const evo = Boolean(ms.evolved);
+
+    ctx.save();
+    ctx.translate(ms.x, ms.y);
+    ctx.rotate(ms.angle || 0);
+    ctx.scale(1, flip);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (ms.kind === 'claw') {
+      const range = ms.range || 112;
+      const alpha = frame <= 1 ? 0.92 : (frame <= 3 ? 1.0 : (frame === 4 ? 0.72 : 0.38));
+      const sweepStart = -1.08 + frame * 0.14;
+      const sweepEnd = Math.min(1.06, -0.35 + frame * 0.42);
+      const inkCol = evo ? '#4f0c1e' : '#261410';
+      const bladeCol = evo ? '#ffe28c' : '#fff8ea';
+      const midCol = evo ? '#ff4a5e' : '#f2c17d';
+
+      ctx.globalAlpha = alpha;
+      for (let c = -1; c <= 1; c++) {
+        const rad = range * (0.68 + c * 0.14);
+        const wInk = (c === 0 ? 11 : 8.5) * (frame <= 2 ? 1.05 : 1 - (frame - 2) * 0.22);
+        const a0 = sweepStart + c * 0.08;
+        const a1 = sweepEnd + c * 0.08;
+        if (a1 <= a0 + 0.05) continue;
+
+        // Bold dark comic ink outline
+        ctx.strokeStyle = inkCol;
+        ctx.lineWidth = Math.max(2, wInk + 4.5);
+        ctx.beginPath();
+        ctx.arc(range * 0.16, 0, rad, a0, a1);
+        ctx.stroke();
+
+        // Warm ochre / crimson claw body
+        ctx.strokeStyle = midCol;
+        ctx.lineWidth = Math.max(1.5, wInk);
+        ctx.beginPath();
+        ctx.arc(range * 0.16, 0, rad, a0 + 0.03, a1);
+        ctx.stroke();
+
+        // Razor ivory/gold cutting highlight
+        ctx.strokeStyle = bladeCol;
+        ctx.lineWidth = Math.max(1, wInk * 0.46);
+        ctx.beginPath();
+        ctx.arc(range * 0.16, 0, rad + 1.5, a0 + 0.12, a1);
+        ctx.stroke();
+      }
+      // Physical motion speed-lines in peak frames
+      if (frame >= 1 && frame <= 3) {
+        ctx.strokeStyle = inkCol;
+        ctx.lineWidth = 2.0;
+        ctx.globalAlpha = alpha * 0.55;
+        ctx.beginPath();
+        ctx.arc(range * 0.16, 0, range * 0.94, sweepStart + 0.15, sweepEnd - 0.1);
+        ctx.stroke();
+      }
+    } else if (ms.kind === 'tail') {
+      const radius = ms.radius || 132;
+      const alpha = frame <= 1 ? 0.92 : (frame <= 3 ? 0.98 : (frame === 4 ? 0.68 : 0.34));
+      const sweepSpan = 1.65 + (frame >= 1 && frame <= 3 ? 0.55 : 0.15);
+      const headAng = -1.65 + (frame / 5) * 3.35;
+      const tailAng = headAng - sweepSpan;
+      const rMid = radius * 0.72;
+      const inkCol = evo ? '#3c160c' : '#2d1910';
+      const furOuter = evo ? '#ff7a28' : '#de6a24';
+      const furMid = evo ? '#ffbe48' : '#f4983a';
+      const tipCol = '#fff4de';
+
+      ctx.globalAlpha = alpha;
+      // Swirling physical wind-ink lines
+      ctx.strokeStyle = 'rgba(46, 32, 22, 0.45)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, rMid + 18, tailAng + 0.2, headAng + 0.18);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(248, 240, 224, 0.55)';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, rMid - 16, tailAng + 0.1, headAng - 0.1);
+      ctx.stroke();
+
+      // Painted fluffy fox-tail brush smear: thick ink outline -> russet fur -> amber tuft -> cream tip
+      const baseW = (evo ? 32 : 26) * (frame <= 3 ? 1 : 0.78);
+      ctx.strokeStyle = inkCol;
+      ctx.lineWidth = baseW + 6;
+      ctx.beginPath();
+      ctx.arc(0, 0, rMid, tailAng, headAng);
+      ctx.stroke();
+
+      ctx.strokeStyle = furOuter;
+      ctx.lineWidth = baseW;
+      ctx.beginPath();
+      ctx.arc(0, 0, rMid, tailAng + 0.04, headAng);
+      ctx.stroke();
+
+      ctx.strokeStyle = furMid;
+      ctx.lineWidth = baseW * 0.58;
+      ctx.beginPath();
+      ctx.arc(0, 0, rMid + 2, tailAng + 0.18, headAng - 0.05);
+      ctx.stroke();
+
+      // Creamy fluffy foxtail tip leading the sweep!
+      ctx.strokeStyle = tipCol;
+      ctx.lineWidth = baseW * 0.72;
+      ctx.beginPath();
+      ctx.arc(0, 0, rMid, Math.max(tailAng, headAng - 0.46), headAng + 0.04);
+      ctx.stroke();
+    }
+
+    ctx.restore();
   }
 
   function drawSynergyNova(ctx, x, y, radius, progress, color, time) {
@@ -7605,7 +7770,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Public API Export (35 methods)
+  // Public API Export (36 methods)
   // ---------------------------------------------------------------------------
   global.LisekVFX = {
     init,
@@ -7639,6 +7804,7 @@
     drawSpellBee,
     drawSpellComet,
     drawSpellPrism,
+    drawMeleeSlash,
     drawSynergyNova,
     drawEvolutionAura,
     drawShrineCircle,

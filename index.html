@@ -1228,6 +1228,100 @@
     transform: translateY(0) scale(0.99);
   }
 
+  .resume-session-card {
+    display: none;
+    width: min(540px, 94vw);
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    margin-bottom: 4px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(16, 46, 38, 0.94) 0%, rgba(28, 34, 54, 0.94) 100%);
+    border: 1.5px solid rgba(255, 214, 112, 0.62);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), 0 0 22px rgba(246, 207, 120, 0.22);
+    backdrop-filter: blur(8px);
+  }
+  .resume-session-card.visible {
+    display: flex;
+  }
+  .resume-session-left {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+    flex: 1;
+  }
+  .resume-fox-img {
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    border-radius: 12px;
+    background: radial-gradient(circle, rgba(255, 224, 136, 0.22), rgba(8, 16, 22, 0.72));
+    border: 1px solid rgba(255, 214, 112, 0.42);
+    flex-shrink: 0;
+  }
+  .resume-session-info {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+  }
+  .resume-session-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: #ffe28c;
+  }
+  .resume-session-title {
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 700;
+    color: #fffaf0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .resume-session-meta {
+    font-size: 12px;
+    color: #cfe4dc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .resume-session-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+  .resume-btn-go {
+    padding: 8px 15px !important;
+    font-size: 13.5px !important;
+    white-space: nowrap;
+  }
+  .resume-btn-drop {
+    padding: 8px 10px !important;
+    font-size: 13px !important;
+    line-height: 1;
+  }
+  @media (max-width: 520px) {
+    .resume-session-card {
+      flex-direction: column;
+      align-items: stretch;
+      padding: 10px 12px;
+      gap: 9px;
+    }
+    .resume-session-actions {
+      justify-content: flex-end;
+    }
+    .resume-btn-go {
+      flex: 1;
+    }
+  }
+
   .controls-strip {
     display: flex;
     flex-wrap: wrap;
@@ -4438,6 +4532,20 @@
       </div>
 
       <div class="expedition-footer">
+        <div id="resumeSessionCard" class="resume-session-card" aria-live="polite">
+          <div class="resume-session-left">
+            <img id="resumeFoxImg" class="resume-fox-img" src="assets/hero_star.webp" alt="Lisek">
+            <div class="resume-session-info">
+              <div class="resume-session-kicker">💾 Przerwana wyprawa czeka</div>
+              <div id="resumeSessionTitle" class="resume-session-title">Lisek • Polana</div>
+              <div id="resumeSessionMeta" class="resume-session-meta">⏱️ 00:00 • Poz. 1 • ❤️ 100/100</div>
+            </div>
+          </div>
+          <div class="resume-session-actions">
+            <button type="button" id="resumeSessionBtn" class="btn-primary-gold resume-btn-go">▶ Wznów wyprawę</button>
+            <button type="button" id="discardSessionBtn" class="btn-secondary resume-btn-drop" title="Porzuć zapisaną wyprawę">✕</button>
+          </div>
+        </div>
         <button type="button" id="startRunBtn" class="cta-start-btn">✨ Rozpocznij Wyprawę</button>
         <div class="controls-strip">
           <span class="ctrl-item"><kbd>WASD</kbd> / <kbd>Strzałki</kbd> Ruch</span>
@@ -4881,7 +4989,7 @@
     <div class="settings-section">
       <div class="settings-section-title">
         <span>📱 Aplikacja PWA i Aktualizacje</span>
-        <span id="pwaVersionBadge" class="vfx-pct-pill">v4.1.1</span>
+        <span id="pwaVersionBadge" class="vfx-pct-pill">v4.2.0</span>
       </div>
       <div class="pwa-version-row">
         <span id="pwaOfflineStatus" class="pwa-status-pill">✨ Tryb lokalny</span>
@@ -5041,6 +5149,12 @@
     dailyChallengeSubTxt: document.getElementById('dailyChallengeSubTxt'),
     dailyChallengeBadge: document.getElementById('dailyChallengeBadge'),
     foxesGrid: document.getElementById('foxesGrid'),
+    resumeSessionCard: document.getElementById('resumeSessionCard'),
+    resumeFoxImg: document.getElementById('resumeFoxImg'),
+    resumeSessionTitle: document.getElementById('resumeSessionTitle'),
+    resumeSessionMeta: document.getElementById('resumeSessionMeta'),
+    resumeSessionBtn: document.getElementById('resumeSessionBtn'),
+    discardSessionBtn: document.getElementById('discardSessionBtn'),
     startRunBtn: document.getElementById('startRunBtn'),
 
     shrineBonusesWrap: document.getElementById('shrineBonusesWrap'),
@@ -5965,6 +6079,97 @@
     renderShrine();
     renderChronicle();
     renderAchievements();
+    refreshResumeSessionBanner();
+  }
+
+  function refreshResumeSessionBanner() {
+    if (!el.resumeSessionCard) return;
+    const summary = (window.LisekGame && typeof window.LisekGame.getSavedSessionSummary === 'function')
+      ? window.LisekGame.getSavedSessionSummary()
+      : null;
+    if (!summary) {
+      el.resumeSessionCard.classList.remove('visible');
+      return;
+    }
+    if (el.resumeFoxImg && summary.foxImgSrc) {
+      el.resumeFoxImg.src = summary.foxImgSrc;
+    }
+    const modeTag = summary.isDaily
+      ? ' • 📅 Wyzwanie'
+      : (summary.endless ? ' • ∞ Bez Kresu' : (summary.darkMoonLevel > 0 ? (' • 🌙 ' + summary.darkMoonLevel) : ''));
+    if (el.resumeSessionTitle) {
+      const roman = summary.stageRoman ? (summary.stageRoman + '. ') : '';
+      el.resumeSessionTitle.textContent = (summary.foxName || 'Lisek') + ' • ' + roman + (summary.stageName || 'Polana') + modeTag;
+    }
+    if (el.resumeSessionMeta) {
+      const tTxt = formatTime(summary.elapsed || 0);
+      el.resumeSessionMeta.textContent =
+        '⏱️ ' + tTxt +
+        ' • Poz. ' + (summary.level || 1) +
+        ' • ❤️ ' + (summary.hp || 1) + '/' + (summary.maxHp || 100) +
+        ' • 💀 ' + formatNumber(summary.kills || 0);
+    }
+    el.resumeSessionCard.classList.add('visible');
+  }
+
+  function resumeInterruptedExpedition() {
+    ensureAudioUnlocked();
+    if (!window.LisekGame || typeof window.LisekGame.resumeSavedSession !== 'function') {
+      showToast('Silnik gry lisek_game.js nie jest jeszcze załadowany!', 'danger');
+      return;
+    }
+    const summary = typeof window.LisekGame.getSavedSessionSummary === 'function'
+      ? window.LisekGame.getSavedSessionSummary()
+      : null;
+    if (!summary) {
+      refreshResumeSessionBanner();
+      showToast('Brak zapisanej wyprawy do wznowienia.', 'info');
+      return;
+    }
+    const fox = Data.getFox(summary.foxId);
+    const stage = Data.getStage(summary.stageId);
+    const mode = Data.getSessionMode(summary.modeId || 'classic');
+    if (fox) {
+      el.hudFoxImg.src = fox.imgSrc;
+      el.hudFoxName.textContent = fox.name;
+    }
+    if (stage) {
+      el.hudStageTxt.textContent = stage.name;
+    }
+    el.hudTimeTxt.textContent = formatTime(summary.elapsed || 0) + (summary.endless ? '' : (' / ' + formatTime(summary.targetDuration || (mode ? mode.durationSec : 360))));
+    el.hudEndlessTag.classList.toggle('visible', Boolean(summary.endless));
+    el.hudDarkMoonTag.classList.toggle('visible', (summary.darkMoonLevel || 0) > 0);
+    if ((summary.darkMoonLevel || 0) > 0) {
+      el.hudDarkMoonTag.textContent = '🌙 ' + summary.darkMoonLevel;
+    }
+    el.hudDailyTag.classList.toggle('visible', Boolean(summary.isDaily));
+    el.bossBarWrap.classList.remove('visible');
+    el.hudShrinePill.classList.remove('visible');
+
+    ui.lastWeaponsSig = '';
+    ui.lastPassivesSig = '';
+    ui.lastBuffsSig = '';
+    ui.lastBannerText = '';
+
+    closeAllModals();
+    el.hubScreen.classList.add('hidden');
+    el.hud.classList.add('visible');
+    el.toastStack.classList.add('in-run');
+    ui.inRun = true;
+
+    const resumed = window.LisekGame.resumeSavedSession();
+    if (!resumed) {
+      openHub('expedition');
+      showToast('Nie udało się odczytać zapisanej wyprawy.', 'danger');
+      return;
+    }
+    ui.lastRunSelection = {
+      foxId: summary.foxId,
+      stageId: summary.stageId,
+      modeId: summary.modeId || 'classic',
+      darkMoonIds: Array.isArray(resumed.darkMoonIds) ? resumed.darkMoonIds.slice() : [],
+      dailyChallenge: resumed.dailyChallenge ? { ...resumed.dailyChallenge } : null
+    };
   }
 
   function switchHubTab(tabId) {
@@ -7475,6 +7680,24 @@
       renderFoxes();
     });
 
+    // Resume / Discard Interrupted Session
+    if (el.resumeSessionBtn) {
+      el.resumeSessionBtn.addEventListener('click', () => {
+        Audio.uiClick();
+        resumeInterruptedExpedition();
+      });
+    }
+    if (el.discardSessionBtn) {
+      el.discardSessionBtn.addEventListener('click', () => {
+        Audio.uiClick();
+        if (window.LisekGame && typeof window.LisekGame.clearSavedSession === 'function') {
+          window.LisekGame.clearSavedSession();
+        }
+        refreshResumeSessionBanner();
+        showToast('🗑️ Porzucono zapisaną wyprawę.', 'info');
+      });
+    }
+
     // Start Run CTA
     el.startRunBtn.addEventListener('click', () => {
       Audio.uiClick();
@@ -7863,9 +8086,10 @@
         const rInfo = window.LisekGame.getRendererInfo();
         const badge = document.getElementById('pwaVersionBadge');
         if (badge && rInfo && rInfo.backend === 'webgl2') {
-          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '4.1.1') + ' • ⚡ WebGL2';
+          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '4.2.0') + ' • ⚡ WebGL2';
         }
       }
+      refreshResumeSessionBanner();
       // Safety fallback in case assets were cached or loaded synchronously
       setTimeout(() => el.loadingOverlay.classList.add('hidden'), 1600);
     } else {
@@ -7893,7 +8117,7 @@
 <script>
 (function(){
   'use strict';
-  var APP_VERSION = '4.1.1';
+  var APP_VERSION = '4.2.0';
   window.__LISEK_APP_VERSION__ = APP_VERSION;
 
   var versionBadge = document.getElementById('pwaVersionBadge');
@@ -7923,6 +8147,9 @@
   }
 
   function applyWaitingUpdate() {
+    if (window.LisekGame && typeof window.LisekGame.saveSessionSnapshot === 'function') {
+      window.LisekGame.saveSessionSnapshot();
+    }
     if (waitingWorker) {
       waitingWorker.postMessage({ type: 'SKIP_WAITING' });
     } else if (swRegistration && swRegistration.waiting) {
@@ -8003,6 +8230,9 @@
     navigator.serviceWorker.addEventListener('controllerchange', function(){
       if (reloadingForUpdate) return;
       reloadingForUpdate = true;
+      if (window.LisekGame && typeof window.LisekGame.saveSessionSnapshot === 'function') {
+        window.LisekGame.saveSessionSnapshot();
+      }
       window.location.reload();
     });
   } else {

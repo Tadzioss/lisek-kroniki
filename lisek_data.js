@@ -972,16 +972,70 @@
         { beams: 4, damage: 51, cooldown: 1.44, range: 460, width: 32 },
         { beams: 5, damage: 64, cooldown: 1.28, range: 510, width: 36 }
       ]
+    },
+
+    claws: {
+      id: 'claws',
+      name: 'Lisie Pazurki',
+      icon: '🐾',
+      color: '#ff9468',
+      glowColor: 'rgba(255, 148, 104, 0.56)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: 'clover',
+      evolutionId: 'feral_claws',
+      shortDesc: 'Szybkie fizyczne cięcia ostrymi pazurkami wręcz z wysoką szansą na trafienie krytyczne i krwawienie.',
+      levelDescs: [
+        'Lisek tnie najbliższego wroga ostrym zamachem 3 pazurków (+15% szansy kryta).',
+        'Podwójne krzyżowe cięcie pazurkami (lewo + prawo) z większym zasięgiem.',
+        'Zwiększone obrażenia (+28%), szybsze cięcia i krótkie krwawienie ran.',
+        'Błyskawiczna seria 3 cięć wokół celu z +22% szansy na kryty!',
+        'Drapieżne 3-ciosowe rozszarpanie z ogromnymi obrażeniami fizycznymi i krwawieniem!'
+      ],
+      stats: [
+        { slashes: 1, damage: 32, cooldown: 1.05, range: 118, arcWidth: 1.55, critBonus: 0.15, bleedDps: 0 },
+        { slashes: 2, damage: 38, cooldown: 0.96, range: 132, arcWidth: 1.70, critBonus: 0.18, bleedDps: 6 },
+        { slashes: 2, damage: 48, cooldown: 0.88, range: 146, arcWidth: 1.85, critBonus: 0.20, bleedDps: 11 },
+        { slashes: 3, damage: 56, cooldown: 0.80, range: 160, arcWidth: 2.00, critBonus: 0.22, bleedDps: 16 },
+        { slashes: 3, damage: 72, cooldown: 0.72, range: 176, arcWidth: 2.15, critBonus: 0.26, bleedDps: 24 }
+      ]
+    },
+
+    tailwhip: {
+      id: 'tailwhip',
+      name: 'Zamach Ogonem',
+      icon: '🦊',
+      color: '#f28b3c',
+      glowColor: 'rgba(242, 139, 60, 0.54)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: 'windcloak',
+      evolutionId: 'nine_tails',
+      shortDesc: 'Szeroki fizyczny zamach puszystym ogonem, który mocno odrzuca wrogów i wzbija wir liści.',
+      levelDescs: [
+        'Szeroki zamach puszystym ogonem przed Liskiem, mocno odrzucający bliskich wrogów.',
+        'Szerszy łuk zamachu (230°), mocniejszy odrzut i +26% obrażeń.',
+        'Szybszy zamach 260° z tumanem kurzu i wirującymi liśćmi.',
+        'Pełny obrót 320° wymiatający całe grupy wrogów wokół Liska!',
+        'Potężny 360° piruet puszystego ogona z ogromnym odrzutem i obrażeniami!'
+      ],
+      stats: [
+        { sweeps: 1, damage: 30, cooldown: 1.48, radius: 122, arcRad: 3.50, knockback: 230 },
+        { sweeps: 1, damage: 38, cooldown: 1.38, radius: 138, arcRad: 4.05, knockback: 265 },
+        { sweeps: 1, damage: 48, cooldown: 1.26, radius: 154, arcRad: 4.55, knockback: 300 },
+        { sweeps: 1, damage: 60, cooldown: 1.16, radius: 170, arcRad: 5.55, knockback: 340 },
+        { sweeps: 2, damage: 72, cooldown: 1.06, radius: 186, arcRad: 6.28, knockback: 385 }
+      ]
     }
   };
 
   const WEAPONS_LIST = Object.values(WEAPONS);
 
   /* ==========================================================================
-     5B. SYSTEM ODBLOKOWYWANIA BRONI ZA OSIĄGNIĘCIA (4 STARTOWE + 8 DO ODKRYCIA)
+     5B. SYSTEM ODBLOKOWYWANIA BRONI ZA OSIĄGNIĘCIA (6 STARTOWYCH + 8 DO ODKRYCIA)
   ========================================================================== */
 
-  const DEFAULT_UNLOCKED_WEAPONS = ['fireflies', 'boomerang', 'dewnova', 'acorns'];
+  const DEFAULT_UNLOCKED_WEAPONS = ['fireflies', 'boomerang', 'dewnova', 'acorns', 'claws', 'tailwhip'];
 
   const WEAPON_UNLOCK_RULES = {
     starfall: {
@@ -1395,13 +1449,39 @@
       kind: 'evolution',
       description: '7 astralnych promieni przecina całą arenę, podpalając i rozszczepiając światło w gwiazdę wybuchów przy każdym trafieniu!',
       stats: { beams: 7, damage: 102, cooldown: 0.98, range: 640, width: 46, starBurst: true }
+    },
+
+    feral_claws: {
+      id: 'feral_claws',
+      name: 'Furia Pazurów',
+      icon: '🐾',
+      color: '#ff5268',
+      glowColor: 'rgba(255, 82, 104, 0.72)',
+      weaponId: 'claws',
+      passiveId: 'clover',
+      kind: 'evolution',
+      description: 'Błyskawiczna nawałnica 4 krzyżowych cięć szponami wokół Liska! Głębokie krwawienie, +42% szansy na kryty i kradzież życia przy trafieniach krytycznych.',
+      stats: { slashes: 4, damage: 108, cooldown: 0.58, range: 210, arcWidth: 2.45, critBonus: 0.42, bleedDps: 42, critHeal: 1.5 }
+    },
+
+    nine_tails: {
+      id: 'nine_tails',
+      name: 'Taniec Dziewięciu Ogonów',
+      icon: '🦊',
+      color: '#ff9642',
+      glowColor: 'rgba(255, 150, 66, 0.74)',
+      weaponId: 'tailwhip',
+      passiveId: 'windcloak',
+      kind: 'evolution',
+      description: 'Podwójny 360° wir dziewięciu puszystych ogonów rozrzuca wrogów na boki w tumanie liści i wyzwala wtórne uderzenia wichru!',
+      stats: { sweeps: 3, damage: 112, cooldown: 0.82, radius: 230, arcRad: 6.28, knockback: 450 }
     }
   };
 
   const EVOLUTIONS_LIST = Object.values(EVOLUTIONS);
 
   /* ==========================================================================
-     7B. 4 SYNERGIE ŻYWIOŁÓW (AKTYWNE AUTOMATYCZNIE PO ZDOBYCIU PARY BRONI!)
+     7B. 5 SYNERGII ŻYWIOŁÓW I STYLÓW (AKTYWNE AUTOMATYCZNIE PO ZDOBYCIU PARY BRONI!)
   ========================================================================== */
 
   const SYNERGIES = [
@@ -1440,6 +1520,15 @@
       color: '#ffe38c',
       shortDesc: 'Uderzenie Komety rozszczepia się w 4 tęczowe promienie Pryzmatu!',
       description: 'Każda eksplozja Komety Przeznaczenia załamuje światło Pryzmatu, wystrzeliwując 4 krzyżowe promienie gwiazd z miejsca uderzenia!'
+    },
+    {
+      id: 'wild_instinct',
+      name: 'Dziki Instynkt',
+      icon: '🐾🦊',
+      weapons: ['claws', 'tailwhip'],
+      color: '#ff9c66',
+      shortDesc: 'Zamach Ogonem rozrywa trafionych dodatkowym cięciem Pazurków (+30% odrzutu)!',
+      description: 'Drapieżna kombinacja walki wręcz: każdy Zamach Ogonem wzmacnia odrzut o +30% i nakłada głębokie rozcięcie Lisich Pazurków na wszystkich odepchniętych wrogów!'
     }
   ];
 

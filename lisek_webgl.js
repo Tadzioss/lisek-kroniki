@@ -765,15 +765,45 @@ void main() {
   }
 
   if (mode == 7) {
-    // Prismatic Spectral Beam Shader (v_uv.x along beam [0..1], v_uv.y across [-1..1])
-    float ay = abs(v_uv.y);
+    // True 7-Color Optical Rainbow Prism Dispersion Shader (v_uv.x along beam [0..1], v_uv.y across [-1..1])
+    float fanScale = mix(0.62, 1.0, clamp(v_uv.x, 0.0, 1.0));
+    float fy = v_uv.y / fanScale;
+    float ay = abs(fy);
     if (ay > 1.0) discard;
-    float core = exp(-ay * ay * 18.0);
-    float aura = pow(clamp(1.0 - ay, 0.0, 1.0), 1.65);
-    float wave = 0.84 + 0.16 * sin(v_uv.x * 26.0 - u_time * 18.0);
-    vec3 prism = 0.54 + 0.46 * cos(u_time * 5.2 + v_uv.x * 11.0 + ay * 4.5 + vec3(0.0, 2.094, 4.188));
-    vec3 col = mix(mix(v_color.rgb, prism, 0.78), vec3(1.0), core * 0.88);
-    float finalA = clamp(aura * 0.86 + core * 0.98, 0.0, 1.0) * wave * v_color.a;
+    float u = clamp(fy * 0.5 + 0.5, 0.0, 0.9999);
+    float bandF = u * 7.0;
+    int idx = int(floor(bandF));
+    float frac = fract(bandF);
+    // 7 vivid saturated optical rainbow colors (Red -> Orange -> Yellow -> Green -> Cyan -> Blue -> Violet)
+    vec3 c0 = vec3(0.98, 0.14, 0.22); // Red
+    vec3 c1 = vec3(1.00, 0.50, 0.08); // Orange
+    vec3 c2 = vec3(0.98, 0.88, 0.12); // Yellow
+    vec3 c3 = vec3(0.14, 0.86, 0.34); // Green
+    vec3 c4 = vec3(0.06, 0.78, 0.98); // Cyan
+    vec3 c5 = vec3(0.20, 0.40, 1.00); // Blue
+    vec3 c6 = vec3(0.66, 0.22, 0.98); // Violet
+    vec3 col = c0;
+    vec3 nextCol = c1;
+    if (idx == 0) { col = c0; nextCol = c1; }
+    else if (idx == 1) { col = c1; nextCol = c2; }
+    else if (idx == 2) { col = c2; nextCol = c3; }
+    else if (idx == 3) { col = c3; nextCol = c4; }
+    else if (idx == 4) { col = c4; nextCol = c5; }
+    else if (idx == 5) { col = c5; nextCol = c6; }
+    else { col = c6; nextCol = c6; }
+    // Crisp distinct stripes with soft anti-aliased blend only at the very edge between bands
+    float blendEdge = smoothstep(0.76, 1.0, frac);
+    col = mix(col, nextCol, blendEdge * 0.75);
+    // Traveling spectral sparkle wave along the beam (keeps rich chroma, zero white washout!)
+    float wave = 0.90 + 0.10 * sin(v_uv.x * 24.0 - u_time * 16.0 + u * 6.283);
+    float glint = pow(max(0.0, sin(v_uv.x * 42.0 - u_time * 22.0 + float(idx) * 1.9)), 10.0) * 0.20;
+    col = clamp(col * wave + vec3(glint), 0.0, 1.0);
+    // Subtle dark outer edge framing + gentle tip fade so all 7 stripes pop over bright grass or snow
+    float edgeMask = 1.0 - smoothstep(0.86, 1.0, ay);
+    float darkRim = smoothstep(0.80, 0.94, ay) * (1.0 - smoothstep(0.95, 1.0, ay));
+    col = mix(col, col * 0.42, darkRim * 0.65);
+    float tipFade = smoothstep(0.0, 0.03, v_uv.x) * (1.0 - smoothstep(0.94, 1.0, v_uv.x));
+    float finalA = clamp(edgeMask * 0.94 + darkRim * 0.48, 0.0, 1.0) * tipFade * v_color.a;
     if (finalA <= 0.003) discard;
     outColor = vec4(col * finalA, finalA);
     return;
@@ -1662,6 +1692,378 @@ void main() {
         g.fill();
       });
 
+      // Faceted Glass Crystal Prism Emitter (for Tęczowy Pryzmat — oriented along +X!)
+      this.stamps.crystal_prism = this._bakeStamp(64, 64, (g) => {
+        g.save();
+        g.translate(32, 32);
+        // Subtle iridescent aura behind glass
+        const aura = g.createRadialGradient(0, 0, 4, 0, 0, 28);
+        aura.addColorStop(0, 'rgba(210, 245, 255, 0.65)');
+        aura.addColorStop(0.55, 'rgba(180, 140, 255, 0.25)');
+        aura.addColorStop(1, 'rgba(120, 200, 255, 0)');
+        g.fillStyle = aura;
+        g.fillRect(-32, -32, 64, 64);
+
+        // Main faceted triangular crystal prism pointing along +X
+        const bodyG = g.createLinearGradient(-16, -20, 22, 20);
+        bodyG.addColorStop(0, '#eefbff');
+        bodyG.addColorStop(0.45, '#b8e8ff');
+        bodyG.addColorStop(1, '#98b4ff');
+        g.fillStyle = bodyG;
+        g.strokeStyle = '#2d3b66';
+        g.lineWidth = 2.6;
+        g.lineJoin = 'round';
+        g.beginPath();
+        g.moveTo(23, 0);
+        g.lineTo(-16, -20);
+        g.lineTo(-16, 20);
+        g.closePath();
+        g.fill();
+        g.stroke();
+
+        // Top specular glass facet
+        g.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        g.beginPath();
+        g.moveTo(19, -1);
+        g.lineTo(-13, -17);
+        g.lineTo(-4, 0);
+        g.closePath();
+        g.fill();
+
+        // Bottom cool shadow facet
+        g.fillStyle = 'rgba(116, 134, 218, 0.42)';
+        g.beginPath();
+        g.moveTo(19, 1);
+        g.lineTo(-4, 0);
+        g.lineTo(-13, 17);
+        g.closePath();
+        g.fill();
+
+        // Tiny refracted rainbow glints along the exit tip
+        const rCols = ['#ff2e44', '#ffe438', '#36e05c', '#22d8ff', '#b44cff'];
+        for (let k = 0; k < rCols.length; k++) {
+          g.fillStyle = rCols[k];
+          g.beginPath();
+          g.arc(17 - Math.abs(k - 2) * 1.4, (k - 2) * 3.8, 2.0, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.restore();
+      });
+
+      // Helper: draw a razor-tapered physical claw crescent along an arc (Studio Ghibli dark-ink style!)
+      const drawTaperedClawArc = (g, cx, cy, rad, a0, a1, maxThick, inkCol, bodyCol, edgeCol) => {
+        const steps = 16;
+        const outer = [];
+        const inner = [];
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
+          const ang = a0 + (a1 - a0) * t;
+          // Sharp needle taper at both ends, bold meaty curve around 62% of the swipe
+          const profile = Math.sin(Math.pow(t, 0.82) * Math.PI);
+          const halfT = maxThick * 0.5 * profile;
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          outer.push([cx + ca * (rad + halfT), cy + sa * (rad + halfT)]);
+          inner.push([cx + ca * (rad - halfT), cy + sa * (rad - halfT)]);
+        }
+        const trace = () => {
+          g.beginPath();
+          g.moveTo(outer[0][0], outer[0][1]);
+          for (let s = 1; s < outer.length; s++) g.lineTo(outer[s][0], outer[s][1]);
+          for (let s = inner.length - 1; s >= 0; s--) g.lineTo(inner[s][0], inner[s][1]);
+          g.closePath();
+        };
+        trace();
+        g.fillStyle = bodyCol;
+        g.fill();
+        g.strokeStyle = inkCol;
+        g.lineWidth = 3.2;
+        g.lineJoin = 'round';
+        g.stroke();
+
+        // Crisp bone-ivory / gold cutting ridge along the leading edge
+        g.strokeStyle = edgeCol;
+        g.lineWidth = Math.max(1.6, maxThick * 0.28);
+        g.lineCap = 'round';
+        g.beginPath();
+        const iStart = Math.floor(steps * 0.22);
+        const iEnd = Math.floor(steps * 0.92);
+        for (let s = iStart; s <= iEnd; s++) {
+          const p = outer[s];
+          const pIn = inner[s];
+          const mx = p[0] * 0.72 + pIn[0] * 0.28;
+          const my = p[1] * 0.72 + pIn[1] * 0.28;
+          if (s === iStart) g.moveTo(mx, my); else g.lineTo(mx, my);
+        }
+        g.stroke();
+      };
+
+      // 6-Frame HD Animated Physical Claw Slash Strip (1536x256 = 6 frames of 256x256, crisp dark-ink painterly art!)
+      const bakeClawStrip = (evo) => this._bakeStamp(1536, 256, (g) => {
+        g.scale(2, 2);
+        const inkCol = evo ? '#420916' : '#26140e';
+        const bodyCol = evo ? '#e8344e' : '#e4b36c';
+        const edgeCol = evo ? '#ffe686' : '#fffaf0';
+        const claws = evo ? [-1.5, -0.5, 0.5, 1.5] : [-1, 0, 1];
+        for (let f = 0; f < 6; f++) {
+          g.save();
+          g.translate(f * 128, 0);
+          g.beginPath(); g.rect(0, 0, 128, 128); g.clip();
+          const cx = 22, cy = 64;
+          const alpha = f === 0 ? 0.88 : (f <= 2 ? 1.0 : (f === 3 ? 0.92 : (f === 4 ? 0.64 : 0.34)));
+          g.globalAlpha = alpha;
+          // Frame choreography: 0=bite entry, 1=carving down, 2=full peak rake, 3=follow-through, 4-5=fading claw scars
+          const aStarts = [-1.18, -1.10, -1.02, -0.70, -0.25, 0.20];
+          const aEnds   = [-0.42,  0.22,  0.96,  1.12,  1.16, 1.18];
+          const thickSc = [0.68,   0.92,  1.08,  0.80,  0.50, 0.28];
+          for (let ci = 0; ci < claws.length; ci++) {
+            const c = claws[ci];
+            const rad = (evo ? 74 : 72) + c * (evo ? 13.5 : 17.5);
+            const thick = (Math.abs(c) < 0.6 ? 12.5 : 9.6) * thickSc[f];
+            const a0 = aStarts[f] + c * 0.06;
+            const a1 = aEnds[f] + c * 0.06;
+            if (a1 > a0 + 0.12) {
+              drawTaperedClawArc(g, cx, cy, rad, a0, a1, thick, inkCol, bodyCol, edgeCol);
+            }
+          }
+          // Hand-drawn comic ink speed-lines & bone-scratch flecks in peak frames (1..3)
+          if (f >= 1 && f <= 3) {
+            g.strokeStyle = inkCol;
+            g.lineWidth = 1.6;
+            g.lineCap = 'round';
+            g.globalAlpha = alpha * 0.58;
+            g.beginPath();
+            g.arc(cx, cy, 100, aStarts[f] + 0.18, aEnds[f] - 0.08);
+            g.stroke();
+            g.beginPath();
+            g.arc(cx, cy, 46, aStarts[f] + 0.25, aEnds[f] - 0.15);
+            g.stroke();
+            // Crisp impact cross-tick near leading tips
+            const tipAng = aEnds[f] - 0.06;
+            const tx = cx + Math.cos(tipAng) * 76;
+            const ty = cy + Math.sin(tipAng) * 76;
+            g.fillStyle = edgeCol;
+            g.strokeStyle = inkCol;
+            g.lineWidth = 1.5;
+            g.beginPath();
+            g.moveTo(tx - 7, ty); g.lineTo(tx, ty - 4); g.lineTo(tx + 8, ty); g.lineTo(tx, ty + 4); g.closePath();
+            g.fill(); g.stroke();
+          }
+          g.restore();
+        }
+      });
+      this.stamps.claw_strip = bakeClawStrip(false);
+      this.stamps.claw_evo_strip = bakeClawStrip(true);
+
+      // 6-Frame HD Animated Painted Fluffy Foxtail Sweep Strip (1536x256 = 6 frames of 256x256, silky Ghibli brushwork!)
+      const bakeTailStrip = (evo) => this._bakeStamp(1536, 256, (g) => {
+        g.scale(2, 2);
+        const inkCol = evo ? '#3b150b' : '#2e180e';
+        const furDark = evo ? '#c83b18' : '#c24d18';
+        const furMain = evo ? '#ff7c24' : '#e87226';
+        const furHi   = evo ? '#ffd256' : '#f7ad4c';
+        const tipCream = '#fff7e6';
+        const tipShade = '#ecd8b8';
+
+        const drawSilkyFoxtailArc = (rad, aTail, aHead, widthPx, drawTip) => {
+          const steps = 32;
+          const outPts = [];
+          const inPts = [];
+          for (let s = 0; s <= steps; s++) {
+            const t = s / steps;
+            const ang = aTail + (aHead - aTail) * t;
+            // Silky organic plush foxtail profile: slender wispy motion tail -> lush billowing mid-plume -> soft tapered brush tip!
+            const plume = Math.sin(Math.pow(t, 0.65) * Math.PI);
+            // Gentle smooth fur-wave contour (NO saw-teeth!)
+            const smoothWave = Math.sin(t * Math.PI * 3.0) * 0.06 * plume;
+            const halfW = widthPx * 0.5 * (0.10 + 0.96 * plume + smoothWave);
+            const ca = Math.cos(ang), sa = Math.sin(ang);
+            outPts.push([64 + ca * (rad + halfW), 64 + sa * (rad + halfW)]);
+            inPts.push([64 + ca * (rad - halfW * 0.78), 64 + sa * (rad - halfW * 0.78)]);
+          }
+          const tracePoly = (oArr, iArr) => {
+            g.beginPath();
+            g.moveTo(oArr[0][0], oArr[0][1]);
+            for (let s = 1; s < oArr.length; s++) g.lineTo(oArr[s][0], oArr[s][1]);
+            for (let s = iArr.length - 1; s >= 0; s--) g.lineTo(iArr[s][0], iArr[s][1]);
+            g.closePath();
+          };
+
+          // 1. Lush painted russet foxtail silhouette with crisp thin Studio Ghibli ink outline
+          tracePoly(outPts, inPts);
+          g.fillStyle = furMain;
+          g.fill();
+
+          // 2. Layered brushstroke shading inside the tail (dark belly -> bright sunlit fur ridge)
+          g.save();
+          g.clip();
+          g.strokeStyle = furDark;
+          g.lineWidth = Math.max(2.0, widthPx * 0.30);
+          g.lineCap = 'round';
+          g.beginPath();
+          for (let s = 1; s < steps - 2; s++) {
+            const mx = inPts[s][0] * 0.78 + outPts[s][0] * 0.22;
+            const my = inPts[s][1] * 0.78 + outPts[s][1] * 0.22;
+            if (s === 1) g.moveTo(mx, my); else g.lineTo(mx, my);
+          }
+          g.stroke();
+
+          g.strokeStyle = furHi;
+          g.lineWidth = Math.max(1.8, widthPx * 0.26);
+          g.beginPath();
+          for (let s = 3; s < steps - 4; s++) {
+            const mx = outPts[s][0] * 0.72 + inPts[s][0] * 0.28;
+            const my = outPts[s][1] * 0.72 + inPts[s][1] * 0.28;
+            if (s === 3) g.moveTo(mx, my); else g.lineTo(mx, my);
+          }
+          g.stroke();
+
+          // 3. Signature creamy-white fluffy foxtail tip with soft diagonal fur-zig seam!
+          if (drawTip) {
+            const tipStart = Math.floor(steps * 0.62);
+            const tipOut = outPts.slice(tipStart);
+            const tipIn = inPts.slice(tipStart);
+            const seamMid = [
+              (outPts[tipStart - 2][0] + inPts[tipStart - 2][0]) * 0.5,
+              (outPts[tipStart - 2][1] + inPts[tipStart - 2][1]) * 0.5
+            ];
+            g.beginPath();
+            g.moveTo(tipOut[0][0], tipOut[0][1]);
+            for (let s = 1; s < tipOut.length; s++) g.lineTo(tipOut[s][0], tipOut[s][1]);
+            for (let s = tipIn.length - 1; s >= 0; s--) g.lineTo(tipIn[s][0], tipIn[s][1]);
+            g.lineTo(seamMid[0], seamMid[1]);
+            g.closePath();
+            g.fillStyle = tipCream;
+            g.fill();
+            // Subtle warm cream shadow at inner edge of tip
+            g.strokeStyle = tipShade;
+            g.lineWidth = 2.0;
+            g.beginPath();
+            for (let s = 0; s < tipIn.length; s++) {
+              if (s === 0) g.moveTo(tipIn[s][0], tipIn[s][1]); else g.lineTo(tipIn[s][0], tipIn[s][1]);
+            }
+            g.stroke();
+          }
+          g.restore();
+
+          // 4. Crisp thin Studio Ghibli ink border around the entire foxtail!
+          tracePoly(outPts, inPts);
+          g.lineWidth = 1.9;
+          g.strokeStyle = inkCol;
+          g.lineJoin = 'round';
+          g.stroke();
+
+          // 5. Two delicate swept-back painterly fur-wisps streaming off the outer arc in motion direction!
+          for (const wIdx of [Math.floor(steps * 0.42), Math.floor(steps * 0.66)]) {
+            const base = outPts[wIdx];
+            const prev = outPts[Math.max(0, wIdx - 3)];
+            const dx = prev[0] - base[0];
+            const dy = prev[1] - base[1];
+            const dl = Math.hypot(dx, dy) || 1;
+            const nx = -dy / dl, ny = dx / dl;
+            const wx = base[0] + (dx / dl) * 9 + nx * 2.5;
+            const wy = base[1] + (dy / dl) * 9 + ny * 2.5;
+            g.fillStyle = wIdx > steps * 0.6 ? tipCream : furHi;
+            g.strokeStyle = inkCol;
+            g.lineWidth = 1.4;
+            g.beginPath();
+            g.moveTo(base[0], base[1]);
+            g.quadraticCurveTo(base[0] + (dx / dl) * 4 + nx * 2.8, base[1] + (dy / dl) * 4 + ny * 2.8, wx, wy);
+            g.quadraticCurveTo(base[0] + (dx / dl) * 5 - nx * 0.8, base[1] + (dy / dl) * 5 - ny * 0.8, prev[0], prev[1]);
+            g.closePath();
+            g.fill();
+            g.stroke();
+          }
+        };
+
+        for (let f = 0; f < 6; f++) {
+          g.save();
+          g.translate(f * 128, 0);
+          g.beginPath(); g.rect(0, 0, 128, 128); g.clip();
+          const alpha = f === 0 ? 0.90 : (f <= 3 ? 0.98 : (f === 4 ? 0.68 : 0.34));
+          g.globalAlpha = alpha;
+          // 6-frame sweeping choreography around center (64, 64)
+          const headAngles = [-1.45, -0.30,  0.95,  2.15,  2.85,  3.15];
+          const spans      = [ 1.15,  2.20,  2.80,  2.55,  1.65,  0.95];
+          const widths     = [ 16,    21,    23,    19,    13,     9];
+          const headA = headAngles[f];
+          const tailA = headA - spans[f];
+
+          // Sweeping parchment-white & ink wind-gust ribbons around the tail whip!
+          g.strokeStyle = 'rgba(255, 248, 232, 0.78)';
+          g.lineWidth = f <= 3 ? 3.2 : 2.0;
+          g.lineCap = 'round';
+          g.beginPath();
+          g.arc(64, 64, 54, tailA + 0.14, headA + 0.14);
+          g.stroke();
+
+          g.strokeStyle = 'rgba(255, 244, 220, 0.50)';
+          g.lineWidth = 2.0;
+          g.beginPath();
+          g.arc(64, 64, 30, tailA + 0.08, headA - 0.16);
+          g.stroke();
+
+          g.strokeStyle = 'rgba(54, 28, 16, 0.46)';
+          g.lineWidth = 1.4;
+          g.beginPath();
+          g.arc(64, 64, 57.5, tailA + 0.22, headA + 0.08);
+          g.stroke();
+
+          // Main painted silky foxtail sweep
+          if (f <= 4) {
+            drawSilkyFoxtailArc(43, tailA, headA, widths[f], f <= 3);
+            if (evo && f >= 1 && f <= 4) {
+              // Nine-Tails evolved twin-tail whirlwind opposite ribbon!
+              drawSilkyFoxtailArc(43, tailA + Math.PI, headA + Math.PI, widths[f] * 0.88, f <= 3);
+            }
+          }
+          g.restore();
+        }
+      });
+      this.stamps.tail_strip = bakeTailStrip(false);
+      this.stamps.tail_evo_strip = bakeTailStrip(true);
+
+      // Soft Painterly Physical Dust Puff (normal blend, warm cartoon cloud — NOT glowing neon!)
+      this.stamps.dust_puff = this._bakeStamp(64, 64, (g) => {
+        // Soft multi-lobe dust cloud silhouette
+        const lobes = [
+          [32, 34, 17], [22, 36, 13], [42, 35, 13], [28, 25, 12], [38, 26, 11]
+        ];
+        // Gentle warm brown ink rim
+        g.fillStyle = 'rgba(130, 102, 76, 0.58)';
+        for (const [lx, ly, lr] of lobes) {
+          g.beginPath(); g.arc(lx, ly + 2, lr + 2.2, 0, Math.PI * 2); g.fill();
+        }
+        // Soft parchment-cream cloud fill
+        const cg = g.createRadialGradient(28, 26, 4, 32, 34, 24);
+        cg.addColorStop(0, 'rgba(255, 250, 238, 0.94)');
+        cg.addColorStop(0.65, 'rgba(232, 214, 186, 0.88)');
+        cg.addColorStop(1, 'rgba(196, 172, 140, 0.72)');
+        g.fillStyle = cg;
+        for (const [lx, ly, lr] of lobes) {
+          g.beginPath(); g.arc(lx, ly, lr, 0, Math.PI * 2); g.fill();
+        }
+      });
+
+      // Crisp Dark-Outlined Physical Chip / Splinter (for claw bone chips & acorn shell fragments!)
+      this.stamps.phys_chip = this._bakeStamp(32, 32, (g) => {
+        g.save();
+        g.translate(16, 16);
+        g.fillStyle = '#ffffff';
+        g.strokeStyle = '#2d1c14';
+        g.lineWidth = 2.6;
+        g.lineJoin = 'round';
+        g.beginPath();
+        g.moveTo(11, -1);
+        g.lineTo(2, -7);
+        g.lineTo(-10, -3);
+        g.lineTo(-7, 6);
+        g.lineTo(5, 7);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        g.restore();
+      });
+
       // Pre-bake crisp pickup stamps using existing LisekVFX art (100% identical visuals, 20x faster!)
       const vfx = global.LisekVFX;
       if (vfx && typeof vfx.drawPickup === 'function') {
@@ -2090,7 +2492,7 @@ void main() {
       const dy = y2 - y1;
       const len = Math.hypot(dx, dy);
       if (len < 0.5 || a <= 0.003) return;
-      this._setBlend('additive');
+      this._setBlend('normal');
       const nx = (-dy / len) * (width * 0.5);
       const ny = (dx / len) * (width * 0.5);
       this._pushQuadRaw(
@@ -3105,23 +3507,56 @@ void main() {
         for (let i = 0; i < r.prismBeams.length; i++) {
           const pb = r.prismBeams[i];
           const a = clamp(pb.alpha || 0, 0, 1) * spellAlpha;
-          const w = Math.max(6, pb.width || 22) * (0.65 + 0.35 * a);
-          const col = pb.evolved ? [0.84, 0.58, 1.0] : [0.50, 0.96, 1.0];
-          if (qL >= 1) {
-            this._drawPrismaticBeamQuad(pb.x1, pb.y1, pb.x2, pb.y2, w * 2.0, col[0], col[1], col[2], a * 0.98);
-          } else {
-            this._drawEnergyLine(pb.x1, pb.y1, pb.x2, pb.y2, w * 1.9, col[0], col[1], col[2], a * 0.96);
-          }
+          if (a <= 0.01) continue;
+          const w = Math.max(18, (pb.width || 24) * (pb.evolved ? 1.55 : 1.35)) * (0.72 + 0.28 * a);
+          const ang = Math.atan2(pb.y2 - pb.y1, pb.x2 - pb.x1);
+          // Always draw true 7-color Rainbow Dispersion across beam width on Low, Medium & Ultra!
+          this._drawPrismaticBeamQuad(pb.x1, pb.y1, pb.x2, pb.y2, w * 1.32, 1.0, 1.0, 1.0, a * 0.96);
+          // Faceted glass crystal prism triangle at beam origin (normal blend so glass facets read crisply!)
+          this._setBlend('normal');
+          const prSz = Math.max(30, w * 1.18);
+          this._drawTexRect(this.stamps.crystal_prism, pb.x1, pb.y1, prSz, prSz, 0.5, ang, false, 1, 1, 1, Math.min(1, a * 1.15), 0, 0, 0, 1, 1);
+          // Crisp tinted spectral tip sparkle (NOT white blowout!)
           this._setBlend('additive');
-          // Dual crystal prism flares + dynamic spectral lights along the beam!
-          this._drawTexRect(this.stamps.sparkle, pb.x1, pb.y1, w * 1.9, w * 1.9, 0.5, time * 5.2 + i, false, 1.0, 0.92, 1.0, a * 0.92, 0, 0, 0, 1, 1);
-          this._drawTexRect(this.stamps.sparkle, pb.x2, pb.y2, w * 2.35, w * 2.35, 0.5, -time * 4.5 + i, false, 0.72, 0.98, 1, a * 0.95, 0, 0, 0, 1, 1);
+          this._drawTexRect(this.stamps.sparkle, pb.x2, pb.y2, w * 1.35, w * 1.35, 0.5, -time * 5.2 + i, false, 1.0, 0.88, 0.34, a * 0.65, 0, 0, 0, 1, 1);
+          this._drawTexRect(this.stamps.sparkle, pb.x2, pb.y2, w * 0.92, w * 0.92, 0.5, time * 6.8 + i, false, 0.72, 0.36, 1.0, a * 0.62, 0, 0, 0, 1, 1);
+          // Gentle spectral night-lighting (low enough so Ultra Bloom NEVER bleaches the 7 colors white!)
           const mx = (pb.x1 + pb.x2) * 0.5;
           const my = (pb.y1 + pb.y2) * 0.5;
-          const pCol = pb.evolved ? '#d4a6ff' : '#80f4ff';
-          lights.push({ x: pb.x1, y: pb.y1, r: 135, color: pCol, intensity: 1.05 * a });
-          lights.push({ x: mx, y: my, r: 160, color: '#ffe4a8', intensity: 1.05 * a });
-          lights.push({ x: pb.x2, y: pb.y2, r: 145, color: pCol, intensity: 1.15 * a });
+          lights.push({ x: pb.x1, y: pb.y1, r: 105, color: '#8ce8ff', intensity: 0.42 * a });
+          lights.push({ x: mx, y: my, r: 120, color: '#c8a8ff', intensity: 0.36 * a });
+          lights.push({ x: pb.x2, y: pb.y2, r: 110, color: '#ffd670', intensity: 0.46 * a });
+        }
+      }
+
+      // Physical 6-frame animated Fox Melee Slashes (Lisie Pazurki / Furia Pazurów / Zamach Ogonem / Taniec Dziewięciu Ogonów)
+      if (r.meleeSlashes && r.meleeSlashes.length > 0) {
+        this._setBlend('normal');
+        for (let i = 0; i < r.meleeSlashes.length; i++) {
+          const ms = r.meleeSlashes[i];
+          if (ms.t < 0 || !ms.dur) continue;
+          const p = clamp(ms.t / ms.dur, 0, 1);
+          if (p >= 1) continue;
+          const frame = Math.min(5, Math.floor(p * 6));
+          const u0 = frame / 6;
+          const u1 = (frame + 1) / 6;
+          const v0 = ms.flip ? 1 : 0;
+          const v1 = ms.flip ? 0 : 1;
+          if (ms.kind === 'claw') {
+            const tex = ms.evolved ? this.stamps.claw_evo_strip : this.stamps.claw_strip;
+            const range = ms.range || 112;
+            const sz = range * 1.24;
+            const ang = ms.angle || 0;
+            // Offset forward along attack angle so claw arc cleanly sweeps across hit cone in front of the fox!
+            const ox = ms.x + Math.cos(ang) * (range * 0.42);
+            const oy = ms.y + Math.sin(ang) * (range * 0.42);
+            this._drawTexRect(tex, ox, oy, sz, sz, 0.5, ang, false, 1, 1, 1, 1.0, 0, u0, v0, u1, v1);
+          } else if (ms.kind === 'tail') {
+            const tex = ms.evolved ? this.stamps.tail_evo_strip : this.stamps.tail_strip;
+            const rad = ms.radius || 132;
+            const sz = rad * 2.18;
+            this._drawTexRect(tex, ms.x, ms.y, sz, sz, 0.5, ms.angle || 0, false, 1, 1, 1, 1.0, 0, u0, v0, u1, v1);
+          }
         }
       }
 
@@ -3150,13 +3585,36 @@ void main() {
         pushWave(r.phoenixAnim.x, r.phoenixAnim.y, 60 + p * 260, 0.024 * inv);
       }
 
-      // ALL particles (incl. buoyant glowing Harp musical notes!) in ONE additive WebGL2 batch!
+      // Pass 4A: Physical non-glowing particles (dust puffs, claw chips, swirling leaves, acorn splinters) in NORMAL blend!
+      this._setBlend('normal');
+      for (let i = 0; i < r.particles.length; i++) {
+        const pt = r.particles[i];
+        const k = pt.kind;
+        if (k !== 'dust_puff' && k !== 'claw_chip' && k !== 'leaf_chip' && k !== 'shell_chip') continue;
+        const a = clamp(pt.life / pt.maxLife, 0, 1);
+        const rgb = getColorRGB(pt.color);
+        if (k === 'dust_puff') {
+          const dSz = pt.size * (1.25 + (1 - a) * 1.45);
+          this._drawTexRect(this.stamps.dust_puff, pt.x, pt.y, dSz, dSz, 0.5, pt.rot || 0, false, rgb[0], rgb[1], rgb[2], a * 0.86, 0, 0, 0, 1, 1);
+        } else if (k === 'leaf_chip') {
+          const lSz = pt.size * (1.75 + 0.35 * a);
+          this._drawTexRect(this.stamps.leaf, pt.x, pt.y, lSz, lSz * 0.78, 0.5, pt.rot || 0, false, rgb[0], rgb[1], rgb[2], Math.min(1, a * 1.4), 0, 0, 0, 1, 1);
+        } else {
+          // claw_chip / shell_chip
+          const cSz = pt.size * (1.35 + 0.45 * a);
+          this._drawTexRect(this.stamps.phys_chip, pt.x, pt.y, cSz, cSz, 0.5, pt.rot || 0, false, rgb[0], rgb[1], rgb[2], Math.min(1, a * 1.45), 0, 0, 0, 1, 1);
+        }
+      }
+
+      // Pass 4B: Magical light particles & glowing Harp musical notes in ONE additive WebGL2 batch!
       this._setBlend('additive');
       for (let i = 0; i < r.particles.length; i++) {
         const pt = r.particles[i];
+        const k = pt.kind;
+        if (k === 'dust_puff' || k === 'claw_chip' || k === 'leaf_chip' || k === 'shell_chip') continue;
         const a = clamp(pt.life / pt.maxLife, 0, 1);
         const rgb = getColorRGB(pt.color);
-        if (pt.kind === 'note') {
+        if (k === 'note') {
           const nTex = pt.noteType ? this.stamps.note_beamed : this.stamps.note_eighth;
           const nSz = pt.size * (0.76 + 0.34 * Math.sin(a * Math.PI));
           const nRot = Math.sin(time * 5.2 + (pt.phase || 0)) * 0.24;
@@ -3461,11 +3919,35 @@ void main() {
         sx *= 1 + breath * 0.014; sy *= 1 - breath * 0.014;
       }
 
+      let drawX = pl.x;
+      let drawY = pl.y;
+      let finalFaceSc = faceSc;
+      if (anim && anim.lungeTimer > 0) {
+        const lp = clamp(1 - anim.lungeTimer / 0.18, 0, 1);
+        const arc = Math.sin(lp * Math.PI);
+        drawX += (anim.lungeDirX || pl.facing || 1) * arc * 12;
+        drawY += (anim.lungeDirY || 0) * arc * 10;
+        sx *= 1 + 0.15 * arc;
+        sy *= 1 - 0.10 * arc;
+        hopY += 3.5 * arc;
+        tilt += (anim.lungeDirX >= 0 ? 1 : -1) * 0.14 * arc;
+      }
+      if (anim && anim.spinTimer > 0) {
+        const sp = clamp(1 - anim.spinTimer / 0.28, 0, 1);
+        const spinArc = Math.sin(sp * Math.PI);
+        const cosSpin = Math.cos(sp * TAU);
+        finalFaceSc = (cosSpin >= 0 ? 1 : -1) * Math.max(0.24, Math.abs(cosSpin));
+        hopY += 6.5 * spinArc;
+        sx *= 1.04 + 0.08 * spinArc;
+        sy *= 0.96;
+        tilt += Math.sin(sp * TAU) * 0.11;
+      }
+
       const invulnBlink = pl.invuln > 0 && Math.floor(time * 22) % 2 === 0;
       const foxGlow = r.fox.id === 'frost' ? '#8ce8ff' : r.fox.id === 'moon' ? '#c8d6ff' : r.fox.id === 'flame' ? '#ff9e42' : '#ffe694';
 
-      this._drawSpriteEntityGL(img, pl.x, pl.y, sz.w, sz.h, {
-        srcRect, anchorY, facing: pl.facing, facingScale: faceSc,
+      this._drawSpriteEntityGL(img, drawX, drawY, sz.w, sz.h, {
+        srcRect, anchorY, facing: pl.facing, facingScale: finalFaceSc,
         hopY, scaleX: sx, scaleY: sy, tilt,
         flash: pl.hitFlash, alpha: invulnBlink ? 0.65 : 1,
         shadowRadius: 27, shadowAlpha: 0.44,
