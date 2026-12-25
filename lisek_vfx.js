@@ -531,6 +531,7 @@
   }
 
   function ensureInit(viewW, viewH) {
+    if (typeof document === 'undefined') return;
     if (!state.initialized) {
       init(viewW || 1280, viewH || 720);
     } else if (
@@ -621,6 +622,7 @@
   }
 
   function drawSoftGlow(ctx, x, y, radius, color, alpha, composite) {
+    if (typeof document === 'undefined') return;
     const a = alpha * state.activeSpellAlpha;
     if (radius <= 0.5 || a <= 0.005) return;
     const stamp = getGlowStamp(color);
@@ -3432,31 +3434,32 @@
     endSpellOpacity(ctx, _prevSA);
   }
 
-  // 5.12 Gleaming Silver-Blue Lunar Crescent Blade with Starry Wake
-  function drawSpellCrescent(ctx, x, y, angle, radius, alpha, time) {
+  // 5.12 Gleaming Silver-Blue (or Crimson Blood Eclipse) Lunar Crescent Blade with Starry Wake
+  function drawSpellCrescent(ctx, x, y, angle, radius, alpha, time, evolved) {
     ensureInit();
     const a = clamp(alpha !== undefined ? alpha : 1, 0, 1);
     if (a <= 0.01) return;
     const t = Number.isFinite(time) ? time : 0;
     const ang = Number.isFinite(angle) ? angle : 0;
     const r = Math.max(12, radius || 28);
+    const evo = Boolean(evolved);
 
     const _prevSA = beginSpellOpacity(ctx);
     ctx.translate(x, y);
     ctx.rotate(ang);
 
-    // 1. Soft moonlit cyan-indigo glow
+    // 1. Soft moonlit cyan-indigo (or crimson-violet Blood Eclipse) glow
     ctx.globalCompositeOperation = 'lighter';
-    drawSoftGlow(ctx, r * 0.15, 0, r * 1.55, '#68d8ff', a * 0.48, 'lighter');
-    drawSoftGlow(ctx, r * 0.28, 0, r * 0.95, '#d2c2ff', a * 0.42, 'lighter');
+    drawSoftGlow(ctx, r * 0.15, 0, r * 1.55, evo ? '#ff3a66' : '#68d8ff', a * 0.50, 'lighter');
+    drawSoftGlow(ctx, r * 0.28, 0, r * 0.95, evo ? '#a84cff' : '#d2c2ff', a * 0.44, 'lighter');
 
     // 2. Trailing starry moonlit afterimage arcs
     for (let k = 1; k <= 2; k++) {
       const offX = -k * r * 0.34;
-      const ka = a * (0.42 / k);
-      ctx.strokeStyle = k === 1
-        ? `rgba(150, 232, 255, ${ka.toFixed(3)})`
-        : `rgba(176, 162, 255, ${ka.toFixed(3)})`;
+      const ka = a * (0.44 / k);
+      ctx.strokeStyle = evo
+        ? (k === 1 ? `rgba(255, 86, 128, ${ka.toFixed(3)})` : `rgba(176, 72, 235, ${ka.toFixed(3)})`)
+        : (k === 1 ? `rgba(150, 232, 255, ${ka.toFixed(3)})` : `rgba(176, 162, 255, ${ka.toFixed(3)})`);
       ctx.lineWidth = Math.max(1.2, (r * 0.16) / k);
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -3476,18 +3479,25 @@
         sy,
         (2.4 + (1 - frac) * 3.4) * tw,
         t * 5 + i,
-        i % 2 === 0 ? '#e6faff' : '#d2ccff',
+        evo ? (i % 2 === 0 ? '#ffd0dc' : '#d48aff') : (i % 2 === 0 ? '#e6faff' : '#d2ccff'),
         a * (1 - frac * 0.65) * tw
       );
     }
 
-    // 3. Razor-sharp gleaming silver-blue crescent blade geometry
+    // 3. Razor-sharp gleaming silver-blue (or crimson ruby) crescent blade geometry
     ctx.globalCompositeOperation = 'source-over';
     const bladeGrad = ctx.createLinearGradient(-r * 0.2, -r, r, r * 0.4);
-    bladeGrad.addColorStop(0.0, `rgba(130, 212, 255, ${(0.95 * a).toFixed(3)})`);
-    bladeGrad.addColorStop(0.45, `rgba(224, 248, 255, ${(0.98 * a).toFixed(3)})`);
-    bladeGrad.addColorStop(0.75, `rgba(255, 255, 255, ${(1.0 * a).toFixed(3)})`);
-    bladeGrad.addColorStop(1.0, `rgba(166, 206, 255, ${(0.92 * a).toFixed(3)})`);
+    if (evo) {
+      bladeGrad.addColorStop(0.0, `rgba(178, 22, 72, ${(0.95 * a).toFixed(3)})`);
+      bladeGrad.addColorStop(0.45, `rgba(255, 72, 118, ${(0.98 * a).toFixed(3)})`);
+      bladeGrad.addColorStop(0.75, `rgba(255, 226, 236, ${(1.0 * a).toFixed(3)})`);
+      bladeGrad.addColorStop(1.0, `rgba(196, 62, 180, ${(0.94 * a).toFixed(3)})`);
+    } else {
+      bladeGrad.addColorStop(0.0, `rgba(130, 212, 255, ${(0.95 * a).toFixed(3)})`);
+      bladeGrad.addColorStop(0.45, `rgba(224, 248, 255, ${(0.98 * a).toFixed(3)})`);
+      bladeGrad.addColorStop(0.75, `rgba(255, 255, 255, ${(1.0 * a).toFixed(3)})`);
+      bladeGrad.addColorStop(1.0, `rgba(166, 206, 255, ${(0.92 * a).toFixed(3)})`);
+    }
 
     ctx.fillStyle = bladeGrad;
     ctx.beginPath();
@@ -3497,9 +3507,11 @@
     ctx.closePath();
     ctx.fill();
 
-    // 4. Crisp white-silver leading cutting edge & tip glints
+    // 4. Crisp leading cutting edge & tip glints
     ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = `rgba(255, 255, 255, ${(0.95 * a).toFixed(3)})`;
+    ctx.strokeStyle = evo
+      ? `rgba(255, 224, 236, ${(0.96 * a).toFixed(3)})`
+      : `rgba(255, 255, 255, ${(0.95 * a).toFixed(3)})`;
     ctx.lineWidth = Math.max(1.8, r * 0.08);
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -3507,7 +3519,7 @@
     ctx.stroke();
 
     drawSparkle4(ctx, r * 0.92, 0, r * 0.32, t * 4, '#ffffff', a * 0.95);
-    drawSparkle4(ctx, Math.cos(Math.PI * 0.52) * r, Math.sin(Math.PI * 0.52) * r, r * 0.18, -t * 5, '#c6f4ff', a * 0.8);
+    drawSparkle4(ctx, Math.cos(Math.PI * 0.52) * r, Math.sin(Math.PI * 0.52) * r, r * 0.18, -t * 5, evo ? '#ff9eb8' : '#c6f4ff', a * 0.8);
     drawSparkle4(ctx, Math.cos(-Math.PI * 0.52) * r, Math.sin(-Math.PI * 0.52) * r, r * 0.18, t * 5, '#c6f4ff', a * 0.8);
 
     endSpellOpacity(ctx, _prevSA);
@@ -8465,6 +8477,527 @@
     ctx.restore();
   }
 
+  // ---------------------------------------------------------------------------
+  // 5.18 Summon & Arsenal Polish Objects (Guardian Turret, Royal Beehive,
+  //      Turret Bolts, Harp Notes, Harp Emblem, Fallen Fox Defeat Motifs)
+  // ---------------------------------------------------------------------------
+  function drawSummonObject(ctx, kind, x, y, opts) {
+    ensureInit();
+    const o = opts || {};
+    const t = Number.isFinite(o.time) ? o.time : 0;
+    const evo = Boolean(o.evolved);
+    const alpha = o.alpha !== undefined ? clamp(o.alpha, 0, 1) : 1;
+    if (alpha <= 0.01) return;
+    const ink = '#281810';
+
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (kind === 'turret_base') {
+      ctx.translate(x, y);
+      // Ground shadow
+      ctx.fillStyle = 'rgba(18, 22, 16, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(0, 6, evo ? 26 : 22, evo ? 10 : 8.5, 0, 0, TAU);
+      ctx.fill();
+
+      if (evo) {
+        // Cytadela Gaju: ivory-marble & brushed gold arcane temple pedestal
+        // Flanking golden filigree buttresses
+        ctx.fillStyle = '#d9a432';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-21, 3);
+        ctx.lineTo(-16, -15);
+        ctx.lineTo(16, -15);
+        ctx.lineTo(21, 3);
+        ctx.quadraticCurveTo(0, 10, -21, 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Marble fluted tower body
+        const mg = ctx.createLinearGradient(-15, -24, 15, 4);
+        mg.addColorStop(0, '#fffbf0');
+        mg.addColorStop(0.55, '#e8e2d2');
+        mg.addColorStop(1, '#bfb7a4');
+        ctx.fillStyle = mg;
+        ctx.beginPath();
+        ctx.moveTo(-15, 2);
+        ctx.lineTo(-12, -23);
+        ctx.lineTo(12, -23);
+        ctx.lineTo(15, 2);
+        ctx.quadraticCurveTo(0, 8, -15, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Glowing golden-emerald portal rune arch on front
+        const rg = ctx.createRadialGradient(0, -10, 1, 0, -10, 10);
+        rg.addColorStop(0, '#f4fff2');
+        rg.addColorStop(0.5, '#5ef5a8');
+        rg.addColorStop(1, '#1e8a5e');
+        ctx.fillStyle = rg;
+        ctx.strokeStyle = '#c48d1e';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-5.5, 1);
+        ctx.lineTo(-5.5, -10);
+        ctx.arc(0, -10, 5.5, Math.PI, 0);
+        ctx.lineTo(5.5, 1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Golden capital crown rim on top of pedestal
+        ctx.fillStyle = '#ffd558';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(0, -23, 15, 5.5, 0, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+        // Tiny emerald leaves peeking at base
+        ctx.fillStyle = '#4ec46a';
+        ctx.beginPath();
+        ctx.ellipse(-16, 4, 5.5, 3, -0.35, 0, TAU);
+        ctx.ellipse(16, 4, 5.5, 3, 0.35, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // Leśna Wieżyczka: chunky hand-painted mossy oak stump + forest runestone base
+        // Gnarled roots clutching the ground
+        ctx.fillStyle = '#6c4223';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-19, 4);
+        ctx.quadraticCurveTo(-15, -4, -12, -16);
+        ctx.lineTo(12, -16);
+        ctx.quadraticCurveTo(15, -4, 19, 4);
+        ctx.quadraticCurveTo(8, 9, 0, 7);
+        ctx.quadraticCurveTo(-8, 9, -19, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Warm bark tower trunk with wood grain
+        const wg = ctx.createLinearGradient(-13, -20, 13, 2);
+        wg.addColorStop(0, '#a66d3b');
+        wg.addColorStop(0.55, '#824f27');
+        wg.addColorStop(1, '#593317');
+        ctx.fillStyle = wg;
+        ctx.beginPath();
+        ctx.moveTo(-13, 1);
+        ctx.lineTo(-10.5, -20);
+        ctx.lineTo(10.5, -20);
+        ctx.lineTo(13, 1);
+        ctx.quadraticCurveTo(0, 6, -13, 1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Glowing carved emerald forest rune in center of trunk
+        ctx.strokeStyle = '#7dffb2';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -15);
+        ctx.lineTo(-4.5, -8.5);
+        ctx.lineTo(0, -2.5);
+        ctx.lineTo(4.5, -8.5);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.fillStyle = '#d4ffe6';
+        ctx.beginPath();
+        ctx.arc(0, -8.5, 2.2, 0, TAU);
+        ctx.fill();
+
+        // Lush moss cap + tiny oak leaves at top collar
+        ctx.fillStyle = '#4ea848';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(0, -20, 13, 5.2, 0, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#7ad45c';
+        ctx.beginPath();
+        ctx.arc(-6, -21, 3.8, 0, TAU);
+        ctx.arc(5, -20.5, 3.4, 0, TAU);
+        ctx.fill();
+      }
+    } else if (kind === 'turret_head') {
+      ctx.translate(x, y);
+      ctx.rotate(o.aimAngle || 0);
+      if (evo) {
+        // Cytadela Gaju: ornate gold triple-prong crystal emitter pointing +X
+        // Glowing emerald-gold faceted prism barrel
+        const cg = ctx.createLinearGradient(-8, -8, 22, 8);
+        cg.addColorStop(0, '#5ef5a8');
+        cg.addColorStop(0.55, '#fff394');
+        cg.addColorStop(1, '#ffffff');
+        ctx.fillStyle = cg;
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-7, -7);
+        ctx.lineTo(10, -8);
+        ctx.lineTo(23, 0);
+        ctx.lineTo(10, 8);
+        ctx.lineTo(-7, 7);
+        ctx.lineTo(-12, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Twin golden side prongs + central ruby socket
+        ctx.fillStyle = '#f2c144';
+        ctx.beginPath();
+        ctx.moveTo(-4, -11);
+        ctx.lineTo(14, -10);
+        ctx.lineTo(10, -5);
+        ctx.lineTo(-6, -5);
+        ctx.closePath();
+        ctx.moveTo(-4, 11);
+        ctx.lineTo(14, 10);
+        ctx.lineTo(10, 5);
+        ctx.lineTo(-6, 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#e83456';
+        ctx.beginPath();
+        ctx.arc(-2, 0, 4.2, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // Leśna Wieżyczka: brass-bound emerald crystal turret head pointing +X
+        const cg = ctx.createLinearGradient(-8, -6, 20, 6);
+        cg.addColorStop(0, '#2ea868');
+        cg.addColorStop(0.55, '#68f29e');
+        cg.addColorStop(1, '#e6fff0');
+        ctx.fillStyle = cg;
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-6, -6.5);
+        ctx.lineTo(8, -6.5);
+        ctx.lineTo(19.5, 0);
+        ctx.lineTo(8, 6.5);
+        ctx.lineTo(-6, 6.5);
+        ctx.lineTo(-10, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Wooden/brass mounting band
+        ctx.fillStyle = '#d99e3b';
+        ctx.fillRect(-5, -8, 6, 16);
+        ctx.strokeRect(-5, -8, 6, 16);
+
+        // Specular crystal gleam
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.beginPath();
+        ctx.moveTo(4, -3.5);
+        ctx.lineTo(13, -0.8);
+        ctx.lineTo(4, 0.5);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (kind === 'turret') {
+      const aim = o.aimAngle || 0;
+      const recoil = o.recoil || 0;
+      const boosted = Boolean(o.boosted);
+      const lifeFrac = o.lifeFrac !== undefined ? clamp(o.lifeFrac, 0, 1) : 1;
+
+      // Subtle guard aura ring on ground (warm gold when fox boosts Grove Citadel!)
+      ctx.save();
+      ctx.translate(x, y + 3);
+      ctx.scale(1, 0.45);
+      ctx.strokeStyle = boosted
+        ? `rgba(255, 224, 96, ${(0.55 + 0.25 * Math.sin(t * 7)).toFixed(3)})`
+        : (evo ? 'rgba(130, 245, 195, 0.36)' : 'rgba(120, 228, 148, 0.28)');
+      ctx.lineWidth = boosted ? 3.2 : 2.0;
+      ctx.setLineDash([7, 7]);
+      ctx.beginPath();
+      ctx.arc(0, 0, evo ? 42 : 34, t * 0.6, t * 0.6 + TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      drawSummonObject(ctx, 'turret_base', x, y, { evolved: evo, time: t });
+      const rx = -Math.cos(aim) * recoil * 5.5;
+      const ry = -Math.sin(aim) * recoil * 5.5;
+      const bob = Math.sin(t * 4.2 + x * 0.03) * 1.6;
+      drawSummonObject(ctx, 'turret_head', x + rx, y - 23 + bob + ry, { aimAngle: aim, evolved: evo, time: t });
+
+      // Compact lifespan progress bar below base
+      const bw = 28;
+      ctx.fillStyle = 'rgba(18, 22, 18, 0.68)';
+      ctx.fillRect(x - bw * 0.5, y + 11, bw, 4);
+      ctx.fillStyle = boosted ? '#ffe466' : (evo ? '#6ef5c8' : '#7ae884');
+      ctx.fillRect(x - bw * 0.5 + 1, y + 12, Math.max(0, (bw - 2) * lifeFrac), 2);
+    } else if (kind === 'hive') {
+      const bob = o.bob || 0;
+      const wingFlap = Math.sin(t * 18) * 0.28;
+      ctx.translate(x, y + bob);
+
+      // Cute fluttering translucent fairy wings on left & right of Royal Beehive
+      ctx.save();
+      ctx.fillStyle = 'rgba(232, 250, 255, 0.78)';
+      ctx.strokeStyle = '#5c7c94';
+      ctx.lineWidth = 1.6;
+      ctx.save();
+      ctx.translate(-14, -4);
+      ctx.rotate(-0.35 + wingFlap);
+      ctx.beginPath();
+      ctx.ellipse(-6, -2, 8.5, 4.6, -0.25, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      ctx.save();
+      ctx.translate(14, -4);
+      ctx.rotate(0.35 - wingFlap);
+      ctx.beginPath();
+      ctx.ellipse(6, -2, 8.5, 4.6, 0.25, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+
+      // Stacked plump golden honey-straw beehive coils (dark-inked Ghibli style!)
+      const coils = [
+        { y: 11, rx: 11.5, ry: 4.5, c1: '#f2b830', c2: '#bf7914' },
+        { y: 5, rx: 14.8, ry: 5.2, c1: '#ffd24c', c2: '#d48d1e' },
+        { y: -1.5, rx: 14.0, ry: 5.0, c1: '#ffe066', c2: '#e09a24' },
+        { y: -7.5, rx: 10.6, ry: 4.4, c1: '#ffea80', c2: '#e6a82c' }
+      ];
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.4;
+      for (let i = 0; i < coils.length; i++) {
+        const c = coils[i];
+        const cg = ctx.createLinearGradient(-c.rx, c.y - c.ry, c.rx, c.y + c.ry);
+        cg.addColorStop(0, c.c1);
+        cg.addColorStop(1, c.c2);
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.ellipse(0, c.y, c.rx, c.ry, 0, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Cozy dark arch doorway + glossy honey drip!
+      ctx.fillStyle = '#381e0e';
+      ctx.beginPath();
+      ctx.arc(0, 5.5, 4.4, Math.PI, 0);
+      ctx.lineTo(4.4, 11);
+      ctx.lineTo(-4.4, 11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Glossy amber honey drop oozing from rim
+      ctx.fillStyle = '#ffbe2e';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(6, 7);
+      ctx.quadraticCurveTo(9, 12, 6, 15.5);
+      ctx.quadraticCurveTo(3, 12, 6, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Tiny Royal Golden Crown with Ruby perched on top of the Beehive!
+      ctx.fillStyle = '#ffd54a';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.moveTo(-7.5, -11);
+      ctx.lineTo(-9, -19.5);
+      ctx.lineTo(-3.5, -15.5);
+      ctx.lineTo(0, -21.5);
+      ctx.lineTo(3.5, -15.5);
+      ctx.lineTo(9, -19.5);
+      ctx.lineTo(7.5, -11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#e8294a';
+      ctx.beginPath();
+      ctx.arc(0, -14.5, 2.2, 0, TAU);
+      ctx.fill();
+    } else if (kind === 'turretBolt') {
+      const s = Math.max(0.85, (o.radius || 10) / 10);
+      ctx.translate(x, y);
+      ctx.rotate(o.angle || 0);
+      ctx.scale(s, s);
+
+      // Crystal dart body pointing +X
+      const bg = ctx.createLinearGradient(-12, 0, 14, 0);
+      if (evo) {
+        bg.addColorStop(0, '#5ef5a8');
+        bg.addColorStop(0.55, '#ffe86b');
+        bg.addColorStop(1, '#ffffff');
+      } else {
+        bg.addColorStop(0, '#28a862');
+        bg.addColorStop(0.55, '#7affb0');
+        bg.addColorStop(1, '#f0fff6');
+      }
+      ctx.fillStyle = bg;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.lineTo(-2, -6.2);
+      ctx.lineTo(-10, -2.2);
+      ctx.lineTo(-6, 0);
+      ctx.lineTo(-10, 2.2);
+      ctx.lineTo(-2, 6.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // White-hot faceted core
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(9, 0);
+      ctx.lineTo(-1, -2.4);
+      ctx.lineTo(-3, 0);
+      ctx.lineTo(-1, 2.4);
+      ctx.closePath();
+      ctx.fill();
+    } else if (kind === 'harpNote') {
+      const so = typeof getSpellOpacity === 'function' ? getSpellOpacity() : 1;
+      ctx.globalAlpha *= so;
+      const trail = o.trail || [];
+      const col = evo
+        ? (o.colorIdx === 1 ? '#7ef4ff' : o.colorIdx === 2 ? '#e6a2ff' : '#ffe878')
+        : (o.colorIdx === 1 ? '#fff4b0' : '#ffd858');
+
+      // Flowing golden/astral musical stave ribbon behind note
+      if (trail.length >= 2) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = evo ? 4.2 : 3.2;
+        ctx.beginPath();
+        ctx.moveTo(trail[0].x, trail[0].y);
+        for (let k = 1; k < trail.length; k++) ctx.lineTo(trail[k].x, trail[k].y);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      drawSoftGlow(ctx, x, y, evo ? 28 : 22, col, 0.56, 'lighter');
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.sin(t * 7 + (o.colorIdx || 0) * 1.5) * 0.2);
+      ctx.font = `700 ${evo ? 28 : 24}px Georgia, "Times New Roman", serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = ink;
+      const glyph = o.noteType ? '♫' : '♪';
+      ctx.strokeText(glyph, 0, 0);
+      ctx.fillStyle = col;
+      ctx.fillText(glyph, 0, 0);
+      ctx.restore();
+    } else if (kind === 'harpEmblem') {
+      const so = typeof getSpellOpacity === 'function' ? getSpellOpacity() : 1;
+      ctx.globalAlpha *= so;
+      ctx.translate(x, y);
+      drawSoftGlow(ctx, 0, 0, evo ? 46 : 36, evo ? '#c894ff' : '#ffe066', 0.48, 'lighter');
+      // Golden fairy harp frame + vibrating strings
+      ctx.strokeStyle = evo ? '#e6c2ff' : '#ffe478';
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.moveTo(-12, 16);
+      ctx.lineTo(-12, -16);
+      ctx.bezierCurveTo(-2, -22, 14, -14, 15, -2);
+      ctx.bezierCurveTo(16, 10, 4, 18, -12, 16);
+      ctx.stroke();
+      ctx.lineWidth = 1.4;
+      for (let s = 0; s < 5; s++) {
+        const sx = -8 + s * 4.5;
+        const vib = Math.sin(t * 48 + s * 1.5) * 2.2;
+        ctx.beginPath();
+        ctx.moveTo(sx, -13 + s * 1.4);
+        ctx.quadraticCurveTo(sx + vib, 0, sx, 14 - s * 1.2);
+        ctx.stroke();
+      }
+    } else if (kind === 'broken_heart') {
+      ctx.translate(x, y);
+      const s = o.scale || 1;
+      ctx.scale(s, s);
+      // Left cracked half of ruby heart
+      ctx.fillStyle = '#e83856';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.4;
+      ctx.save();
+      ctx.translate(-2.2, 0);
+      ctx.rotate(-0.14);
+      ctx.beginPath();
+      ctx.moveTo(0, -6);
+      ctx.bezierCurveTo(-5, -14, -15, -10, -14, -1);
+      ctx.bezierCurveTo(-13, 6, -4, 11, 0, 14);
+      ctx.lineTo(-2, 7);
+      ctx.lineTo(2, 2);
+      ctx.lineTo(-2, -3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      // Right cracked half of ruby heart
+      ctx.save();
+      ctx.translate(2.2, 0);
+      ctx.rotate(0.14);
+      ctx.beginPath();
+      ctx.moveTo(0, -6);
+      ctx.bezierCurveTo(5, -14, 15, -10, 14, -1);
+      ctx.bezierCurveTo(13, 6, 4, 11, 0, 14);
+      ctx.lineTo(1, 7);
+      ctx.lineTo(-2, 2);
+      ctx.lineTo(2, -3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    } else if (kind === 'fallen_crown') {
+      ctx.translate(x, y);
+      ctx.rotate(o.rot || 0);
+      // Ground shadow
+      ctx.fillStyle = 'rgba(20, 14, 8, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(0, 7, 13, 4.5, 0, 0, TAU);
+      ctx.fill();
+      // Royal golden crown rolled off beside Royal Fox!
+      ctx.fillStyle = '#ffd54a';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-10, 4);
+      ctx.lineTo(-12, -8);
+      ctx.lineTo(-5, -2);
+      ctx.lineTo(0, -11);
+      ctx.lineTo(5, -2);
+      ctx.lineTo(12, -8);
+      ctx.lineTo(10, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#e8294a';
+      ctx.beginPath();
+      ctx.arc(0, -1, 2.6, 0, TAU);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
   function drawSynergyNova(ctx, x, y, radius, progress, color, time) {
     const prev = beginSpellOpacity(ctx);
     const p = clamp(progress || 0, 0, 1);
@@ -8492,7 +9025,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Public API Export (37 methods)
+  // Public API Export (38 methods)
   // ---------------------------------------------------------------------------
   global.LisekVFX = {
     init,
@@ -8528,6 +9061,7 @@
     drawSpellPrism,
     drawMeleeSlash,
     drawJokeObject,
+    drawSummonObject,
     drawSynergyNova,
     drawEvolutionAura,
     drawShrineCircle,

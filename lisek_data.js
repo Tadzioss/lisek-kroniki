@@ -225,11 +225,11 @@
       perkDesc: 'Niezwykle zwinny wojownik pazurów. Porusza się o 12% szybciej, a Magiczny Sus odnawia się o 15% krócej.',
       lore: 'Nie nosi różdżki — w skórzanych opaskach i z ostrymi pazurkami tnie wrogów szybciej, niż opadają jesienne liście.',
       bonuses: {
-        maxHpBonus: 0,
+        maxHpBonus: 12,
         speedMult: 1.12,
         dmgMult: 1.0,
         dashCdMult: 0.85,
-        critBonus: 0.0,
+        critBonus: 0.05,
         luckBonus: 0.0,
         stardustMult: 1.0,
         extraRerolls: 0,
@@ -377,26 +377,29 @@
     {
       id: 'royal',
       name: 'Lisek Królewski',
-      title: 'Bard Złotej Korony',
+      title: 'Władca Złotej Gwardii (Przywoływacz)',
       asset: 'hero_royal',
       imgSrc: ASSET_PATHS.hero_royal,
-      startWeapon: 'harp',
-      startWeaponName: 'Złota Harfa',
+      startWeapon: 'totem',
+      startWeaponName: 'Leśna Wieżyczka',
       unlockedByDefault: false,
       cost: 520,
-      perkShort: '+20% Pyłu • +8% Szczęścia • +1 Przelosowanie',
-      perkDesc: 'Szlachetny władca melodii. Zdobywa o 20% więcej Gwiezdnego Pyłu, ma +8% Szczęścia (krytów i skarbów) oraz +1 Przelosowanie kart.',
-      lore: 'Struny jego harfy zostały wysnute z promieni wschodzącego słońca. Nawet pradawni strażnicy kłaniają się przed jej akordem.',
+      perkShort: '+1 Wieżyczka • +15% mocy przywołańców • +20% Pyłu',
+      perkDesc: 'Królewski przywoływacz leśnej gwardii! Stawia o 1 dodatkową Wieżyczkę, wzmacnia przywołańce (+15% szybkostrzelności i +2 pszczółki), zdobywa +20% Pyłu i ma +1 Przelosowanie.',
+      lore: 'Pod jego złotą koroną ożywają starożytne totemy i leśne roje, tworząc niezdobytą fortecę na każdej polanie.',
       bonuses: {
-        maxHpBonus: 15,
-        speedMult: 1.04,
-        dmgMult: 1.05,
-        dashCdMult: 0.95,
-        critBonus: 0.08,
+        maxHpBonus: 12,
+        speedMult: 1.03,
+        dmgMult: 1.02,
+        dashCdMult: 0.96,
+        critBonus: 0.06,
         luckBonus: 0.08,
         stardustMult: 1.20,
         extraRerolls: 1,
         extraBanishes: 0,
+        extraTurrets: 1,
+        extraBees: 2,
+        summonPowerMult: 1.15,
         slowOnHit: false,
         critBurn: false,
         dashStarClone: false
@@ -669,11 +672,11 @@
         '6 świetlików z iskrowym rozbłyskiem przy każdym trafieniu i +32% obrażeń!'
       ],
       stats: [
-        { count: 2, damage: 20, orbitRadius: 88, orbitSpeed: 2.95, hitRadius: 22 },
-        { count: 3, damage: 26, orbitRadius: 98, orbitSpeed: 3.15, hitRadius: 24 },
-        { count: 4, damage: 33, orbitRadius: 108, orbitSpeed: 3.45, hitRadius: 26 },
-        { count: 5, damage: 41, orbitRadius: 120, orbitSpeed: 3.75, hitRadius: 28 },
-        { count: 6, damage: 54, orbitRadius: 134, orbitSpeed: 4.15, hitRadius: 32, sparkBurst: true }
+        { count: 2, damage: 36, orbitRadius: 78, orbitSpeed: 3.80, hitRadius: 27, hitCd: 0.30 },
+        { count: 3, damage: 48, orbitRadius: 88, orbitSpeed: 4.15, hitRadius: 30, hitCd: 0.28 },
+        { count: 4, damage: 62, orbitRadius: 98, orbitSpeed: 4.50, hitRadius: 33, hitCd: 0.26 },
+        { count: 5, damage: 78, orbitRadius: 108, orbitSpeed: 4.85, hitRadius: 36, hitCd: 0.24 },
+        { count: 6, damage: 98, orbitRadius: 118, orbitSpeed: 5.25, hitRadius: 40, hitCd: 0.22, sparkBurst: true }
       ]
     },
 
@@ -847,22 +850,22 @@
       glowColor: 'rgba(180, 210, 255, 0.58)',
       maxLevel: 5,
       kind: 'weapon',
-      pairPassiveId: null,
-      evolutionId: null,
+      pairPassiveId: 'moonamulet',
+      evolutionId: 'blood_eclipse',
       shortDesc: 'Tnie wrogów przed i za Liskiem lśniącymi półksiężycami o wysokiej szansie kryta.',
       levelDescs: [
         'Wystrzeliwuje srebrny półksiężyc przeszywający wrogów przed liskiem (+12% kryt).',
         'Tnie jednocześnie przed i za liskiem (+25% obrażeń).',
         'Szersze ostrza księżyca, większa przebijalność i szybsze cięcia.',
-        'Wypuszcza po 2 sierpne fale w każdą stronę (+28% obrażeń).',
-        'Księżycowe zaćmienie: potężna seria 6 wielkich sierpów o +28% szansie na kryt!'
+        'Wypuszcza po 2 sierpne fale w każdą stronę (+24% obrażeń).',
+        'Księżycowy nów: 4 potężne, szerokie sierpy w obie strony o +26% szansie na kryt!'
       ],
       stats: [
-        { count: 1, bidirectional: false, damage: 26, cooldown: 1.38, speed: 540, radius: 40, critBonus: 0.12 },
-        { count: 2, bidirectional: true, damage: 32, cooldown: 1.30, speed: 565, radius: 44, critBonus: 0.15 },
-        { count: 2, bidirectional: true, damage: 39, cooldown: 1.22, speed: 590, radius: 48, critBonus: 0.18 },
-        { count: 4, bidirectional: true, damage: 47, cooldown: 1.15, speed: 620, radius: 54, critBonus: 0.22 },
-        { count: 6, bidirectional: true, damage: 58, cooldown: 1.06, speed: 660, radius: 58, critBonus: 0.28 }
+        { count: 1, bidirectional: false, damage: 24, cooldown: 1.48, speed: 540, radius: 40, critBonus: 0.12 },
+        { count: 2, bidirectional: true, damage: 30, cooldown: 1.40, speed: 565, radius: 44, critBonus: 0.15 },
+        { count: 2, bidirectional: true, damage: 36, cooldown: 1.32, speed: 590, radius: 48, critBonus: 0.18 },
+        { count: 4, bidirectional: true, damage: 43, cooldown: 1.24, speed: 615, radius: 52, critBonus: 0.22 },
+        { count: 4, bidirectional: true, damage: 52, cooldown: 1.15, speed: 645, radius: 56, critBonus: 0.26 }
       ]
     },
 
@@ -876,20 +879,20 @@
       kind: 'weapon',
       pairPassiveId: 'dustpouch',
       evolutionId: 'astral_symphony',
-      shortDesc: 'Rozchodzące się złote fale muzyczne ranią wrogów i wzmacniają harmonię pola.',
+      shortDesc: 'Gra rytmiczne arpeggio świecących nut lecących wachlarzem w stronę wrogów — przebija i osłabia ich pancerz!',
       levelDescs: [
-        'Uderza w struny harfy, wysyłając złotą falę dźwięku raniącą wszystkich wokół.',
-        '+22% zasięgu fali muzycznej oraz +24% obrażeń.',
-        'Gra dwudźwięk (2 szybkie fale) i lekko osłabia pancerz trafionych wrogów.',
-        'Większa fala z krótszym czasem odnowienia i +28% obrażeń.',
-        'Królewski akord 3 potężnych fal dźwiękowych rezonujących na całą polanę!'
+        'Szarpie struny harfy, posyłając falującą salwę 4 przebijających nut ♪ ♫ w grupę wrogów!',
+        '5 nut w salwie, dalszy zasięg melodii oraz +22% obrażeń.',
+        '6 szybszych nut, które osłabiają pancerz trafionych wrogów (+12% podatności) i przyspieszają Liska!',
+        '7 nut w szerokim wachlarzu harmonicznym z krótszym odnowieniem.',
+        'Królewski koncert 9 lśniących nut przeszywających hordy i łamiących pancerz (+20% dmg)!'
       ],
       stats: [
-        { waves: 1, damage: 24, cooldown: 2.15, radius: 145 },
-        { waves: 1, damage: 30, cooldown: 2.02, radius: 178 },
-        { waves: 2, damage: 34, cooldown: 1.9, radius: 192, vulnerabilityPct: 0.12 },
-        { waves: 2, damage: 44, cooldown: 1.72, radius: 215, vulnerabilityPct: 0.15 },
-        { waves: 3, damage: 56, cooldown: 1.55, radius: 245, vulnerabilityPct: 0.20 }
+        { notes: 4, damage: 28, cooldown: 1.65, speed: 460, range: 380, radius: 17, vulnerabilityPct: 0 },
+        { notes: 5, damage: 34, cooldown: 1.54, speed: 485, range: 410, radius: 18, vulnerabilityPct: 0 },
+        { notes: 6, damage: 41, cooldown: 1.42, speed: 510, range: 440, radius: 19, vulnerabilityPct: 0.12 },
+        { notes: 7, damage: 49, cooldown: 1.30, speed: 535, range: 470, radius: 20, vulnerabilityPct: 0.16 },
+        { notes: 9, damage: 58, cooldown: 1.18, speed: 560, range: 500, radius: 22, vulnerabilityPct: 0.20 }
       ]
     },
 
@@ -901,22 +904,22 @@
       glowColor: 'rgba(255, 217, 74, 0.55)',
       maxLevel: 5,
       kind: 'weapon',
-      pairPassiveId: null,
-      evolutionId: null,
-      shortDesc: 'Zwinne świetliste pszczółki polują na najbliższych wrogów i kąsają serią.',
+      pairPassiveId: 'honeyheart',
+      evolutionId: 'hive_queen',
+      shortDesc: 'Zwinny rój bojowych pszczółek oblepia cele i kumuluje żądła (każde kolejne użądlenie zadaje coraz większe obrażenia!).',
       levelDescs: [
-        'Przyzywa 3 złote pszczółki, które same ścigają i żądlą najbliższych przeciwników.',
-        '+2 pszczółki (5) oraz +22% obrażeń od użądleń.',
-        'Szybszy lot roju, częstsze ataki i szansa na miodowe spowolnienie.',
-        '+3 pszczółki (8) i +28% obrażeń przy każdym nawrocie.',
-        'Królewski rój 11 niestrudzonych pszczółek rozrywających nawet najtwardszych bossów!'
+        'Przyzywa 4 złote pszczółki, które ścigają cele i kumulują żądła (+14% dmg za każde kolejne użądlenie, do 5×)!',
+        '+2 pszczółki (6), szybszy lot oraz +24% obrażeń od użądleń.',
+        '8 pszczółek z lepkim miodowym spowolnieniem i dłuższym czasem polowania.',
+        '10 pszczółek z szybszym rojeniem i jeszcze groźniejszą furią żądeł!',
+        'Królewski rój 12 zaciekłych pszczółek topiących bossy i elity kumulacją żądeł!'
       ],
       stats: [
-        { count: 3, damage: 13, cooldown: 0.95, speed: 370, duration: 4.5 },
-        { count: 5, damage: 16, cooldown: 0.9, speed: 395, duration: 4.8 },
-        { count: 6, damage: 20, cooldown: 0.82, speed: 435, duration: 5.2, honeySlow: true },
-        { count: 8, damage: 26, cooldown: 0.76, speed: 465, duration: 5.5, honeySlow: true },
-        { count: 11, damage: 34, cooldown: 0.68, speed: 510, duration: 6.2, honeySlow: true }
+        { count: 4, damage: 18, cooldown: 0.85, speed: 410, duration: 5.2, stingStackPct: 0.14 },
+        { count: 6, damage: 23, cooldown: 0.78, speed: 445, duration: 5.6, stingStackPct: 0.14 },
+        { count: 8, damage: 29, cooldown: 0.72, speed: 485, duration: 6.2, honeySlow: true, stingStackPct: 0.15 },
+        { count: 10, damage: 36, cooldown: 0.65, speed: 520, duration: 6.6, honeySlow: true, stingStackPct: 0.16 },
+        { count: 12, damage: 46, cooldown: 0.58, speed: 560, duration: 7.2, honeySlow: true, stingStackPct: 0.16 }
       ]
     },
 
@@ -993,11 +996,11 @@
         'Potężna nawałnica 3 szerokich cięć (~135°) tnąca wrogów niemal dookoła!'
       ],
       stats: [
-        { slashes: 1, damage: 48, cooldown: 0.90, range: 86, arcWidth: 0.68, critBonus: 0.22, bleedDps: 0 },
-        { slashes: 1, damage: 56, cooldown: 0.85, range: 104, arcWidth: 1.05, critBonus: 0.24, bleedDps: 8 },
-        { slashes: 2, damage: 64, cooldown: 0.80, range: 122, arcWidth: 1.40, critBonus: 0.26, bleedDps: 14 },
-        { slashes: 3, damage: 72, cooldown: 0.74, range: 142, arcWidth: 1.85, critBonus: 0.28, bleedDps: 20 },
-        { slashes: 3, damage: 84, cooldown: 0.68, range: 162, arcWidth: 2.35, critBonus: 0.30, bleedDps: 28 }
+        { slashes: 1, damage: 58, cooldown: 0.74, range: 102, arcWidth: 0.68, critBonus: 0.25, bleedDps: 0 },
+        { slashes: 1, damage: 68, cooldown: 0.70, range: 118, arcWidth: 1.05, critBonus: 0.27, bleedDps: 12 },
+        { slashes: 2, damage: 80, cooldown: 0.66, range: 134, arcWidth: 1.40, critBonus: 0.29, bleedDps: 18 },
+        { slashes: 3, damage: 92, cooldown: 0.62, range: 152, arcWidth: 1.85, critBonus: 0.31, bleedDps: 25 },
+        { slashes: 3, damage: 106, cooldown: 0.58, range: 172, arcWidth: 2.35, critBonus: 0.34, bleedDps: 34 }
       ]
     },
 
@@ -1014,17 +1017,17 @@
       shortDesc: 'Mocny fizyczny zamach puszystym ogonem za plecami Liska — zaczyna od zwartego smagnięcia (60°) w ścigających wrogów, a na Poz. 5 wymiata prawie 360°!',
       levelDescs: [
         'Mocne, zwarte smagnięcie ogonem za Liskiem (kąt 60°, silny odrzut — osłania plecy przy ucieczce!).',
-        'Szerszy łuk zamachu za Liskiem (100°), większy zasięg i +17% obrażeń.',
+        'Szerszy łuk zamachu za Liskiem (100°), większy zasięg i +18% obrażeń.',
         'Zamach półkolisty (155°) wzbijający tuman kurzu i wirujące liście.',
         'Szeroki zamach 240° wymiatający całe grupy wrogów po bokach!',
         'Potężny piruet 330° puszystego ogona — niemal pełne 360° z ogromnym odrzutem!'
       ],
       stats: [
-        { sweeps: 1, damage: 46, cooldown: 1.22, radius: 88, arcRad: 1.05, knockback: 265 },
-        { sweeps: 1, damage: 54, cooldown: 1.16, radius: 106, arcRad: 1.75, knockback: 295 },
-        { sweeps: 1, damage: 64, cooldown: 1.10, radius: 124, arcRad: 2.70, knockback: 325 },
-        { sweeps: 1, damage: 74, cooldown: 1.02, radius: 144, arcRad: 4.15, knockback: 360 },
-        { sweeps: 1, damage: 86, cooldown: 0.94, radius: 164, arcRad: 5.75, knockback: 400 }
+        { sweeps: 1, damage: 66, cooldown: 1.08, radius: 98, arcRad: 1.05, knockback: 265 },
+        { sweeps: 1, damage: 78, cooldown: 1.02, radius: 116, arcRad: 1.75, knockback: 295 },
+        { sweeps: 1, damage: 92, cooldown: 0.96, radius: 134, arcRad: 2.70, knockback: 325 },
+        { sweeps: 1, damage: 106, cooldown: 0.90, radius: 154, arcRad: 4.15, knockback: 360 },
+        { sweeps: 1, damage: 122, cooldown: 0.84, radius: 174, arcRad: 5.75, knockback: 400 }
       ]
     },
 
@@ -1067,18 +1070,18 @@
       evolutionId: 'viking_ducks',
       shortDesc: 'Znaleziona w strumyku! Odbija się rykoszetem od krawędzi ekranu, ścian i drzew z piskiem „KWAK!” — każde odbicie ją wzmacnia!',
       levelDescs: [
-        'Wypuszcza gumową kaczuszkę odbijającą się 5× po planszy (+22% dmg za każde odbicie!).',
-        'Więcej odbić (7×), wyższa prędkość i +25% obrażeń bazowych.',
+        'Wypuszcza gumową kaczuszkę odbijającą się 5× po planszy (+18% dmg za każde odbicie!).',
+        'Więcej odbić (7×), wyższa prędkość i +24% obrażeń bazowych.',
         '2 piszczące kaczuszki naraz rozbijające się między przeszkodami!',
         'Kaczuszki są większe, odbijają się 9× i mocniej odrzucają wrogów!',
-        '3 turbo-kaczuszki (11 odbić każda) zamieniające ekran w szalony pinball!'
+        '3 turbo-kaczuszki (11 odbić każda, maks. +220% bonusu odbić) zamieniające ekran w szalony pinball!'
       ],
       stats: [
-        { count: 1, damage: 28, cooldown: 1.95, speed: 375, bounces: 5, radius: 17, bounceDmgPct: 0.22 },
-        { count: 1, damage: 35, cooldown: 1.80, speed: 410, bounces: 7, radius: 19, bounceDmgPct: 0.24 },
-        { count: 2, damage: 40, cooldown: 1.68, speed: 435, bounces: 7, radius: 20, bounceDmgPct: 0.25 },
-        { count: 2, damage: 48, cooldown: 1.54, speed: 465, bounces: 9, radius: 22, bounceDmgPct: 0.28 },
-        { count: 3, damage: 56, cooldown: 1.40, speed: 495, bounces: 11, radius: 24, bounceDmgPct: 0.30 }
+        { count: 1, damage: 28, cooldown: 1.95, speed: 375, bounces: 5, radius: 17, bounceDmgPct: 0.18, maxBounceMult: 3.2 },
+        { count: 1, damage: 35, cooldown: 1.80, speed: 410, bounces: 7, radius: 19, bounceDmgPct: 0.20, maxBounceMult: 3.2 },
+        { count: 2, damage: 40, cooldown: 1.68, speed: 435, bounces: 7, radius: 20, bounceDmgPct: 0.21, maxBounceMult: 3.2 },
+        { count: 2, damage: 48, cooldown: 1.54, speed: 465, bounces: 9, radius: 22, bounceDmgPct: 0.22, maxBounceMult: 3.2 },
+        { count: 3, damage: 56, cooldown: 1.40, speed: 495, bounces: 11, radius: 24, bounceDmgPct: 0.24, maxBounceMult: 3.2 }
       ]
     },
 
@@ -1128,11 +1131,11 @@
         'Salwa 2 ekspresowych kapci (3 trafienia każdy) — koszmar każdego bossa!'
       ],
       stats: [
-        { count: 1, damage: 46, cooldown: 1.95, speed: 590, chains: 1, radius: 18, vulnDur: 0, vulnPct: 0 },
-        { count: 1, damage: 60, cooldown: 1.80, speed: 635, chains: 2, radius: 19, vulnDur: 0, vulnPct: 0 },
-        { count: 1, damage: 76, cooldown: 1.62, speed: 680, chains: 2, radius: 21, vulnDur: 2.0, vulnPct: 0.12 },
-        { count: 2, damage: 84, cooldown: 1.52, speed: 710, chains: 2, radius: 22, vulnDur: 2.5, vulnPct: 0.16 },
-        { count: 2, damage: 104, cooldown: 1.38, speed: 750, chains: 3, radius: 24, vulnDur: 3.0, vulnPct: 0.20 }
+        { count: 1, damage: 40, cooldown: 1.98, speed: 590, chains: 1, radius: 18, vulnDur: 0, vulnPct: 0 },
+        { count: 1, damage: 50, cooldown: 1.84, speed: 635, chains: 2, radius: 19, vulnDur: 0, vulnPct: 0 },
+        { count: 1, damage: 62, cooldown: 1.66, speed: 680, chains: 2, radius: 21, vulnDur: 2.0, vulnPct: 0.12 },
+        { count: 2, damage: 70, cooldown: 1.56, speed: 710, chains: 2, radius: 22, vulnDur: 2.5, vulnPct: 0.16 },
+        { count: 2, damage: 84, cooldown: 1.42, speed: 750, chains: 3, radius: 24, vulnDur: 3.0, vulnPct: 0.20 }
       ]
     },
 
@@ -1155,11 +1158,11 @@
         '3 skaczące purchawki zamieniające polanę w gęsty, obezwładniający obłok zarodników!'
       ],
       stats: [
-        { count: 1, damage: 24, cloudDps: 18, cooldown: 2.05, hops: 2, cloudRadius: 68, cloudDur: 3.2, speed: 340 },
-        { count: 1, damage: 30, cloudDps: 24, cooldown: 1.90, hops: 3, cloudRadius: 80, cloudDur: 3.6, speed: 360 },
-        { count: 2, damage: 35, cloudDps: 30, cooldown: 1.78, hops: 3, cloudRadius: 88, cloudDur: 4.0, speed: 380 },
-        { count: 2, damage: 42, cloudDps: 38, cooldown: 1.64, hops: 4, cloudRadius: 98, cloudDur: 4.4, speed: 400 },
-        { count: 3, damage: 50, cloudDps: 46, cooldown: 1.50, hops: 4, cloudRadius: 110, cloudDur: 4.8, speed: 420 }
+        { count: 1, damage: 22, cloudDps: 14, cooldown: 2.10, hops: 2, cloudRadius: 68, cloudDur: 3.2, speed: 340 },
+        { count: 1, damage: 27, cloudDps: 19, cooldown: 1.95, hops: 3, cloudRadius: 80, cloudDur: 3.6, speed: 360 },
+        { count: 2, damage: 32, cloudDps: 24, cooldown: 1.82, hops: 3, cloudRadius: 88, cloudDur: 4.0, speed: 380 },
+        { count: 2, damage: 38, cloudDps: 29, cooldown: 1.68, hops: 4, cloudRadius: 98, cloudDur: 4.4, speed: 400 },
+        { count: 3, damage: 46, cloudDps: 34, cooldown: 1.55, hops: 4, cloudRadius: 110, cloudDur: 4.8, speed: 420 }
       ]
     },
 
@@ -1176,17 +1179,44 @@
       shortDesc: 'Ożywiona miotła sama lata wokół Liska, zamiata wrogów na jedną ciasną kupkę i podmiata kryształki XP prosto pod łapki!',
       levelDescs: [
         'Miotła krąży wokół Liska, zadaje obrażenia, zgarnia pobliskie XP i zamiata wrogów do kupy.',
-        'Szybsze obroty, szerszy zasięg zamiatania (+25%) i +26% obrażeń.',
+        'Szybsze obroty, szerszy zasięg zamiatania (+25%) i +30% obrażeń.',
         '2 zbuntowane miotły sprzątające wrogów i kryształki po obu stronach!',
         'Jeszcze mocniejsze grupowanie wrogów + wciąganie jagód i XP z daleka.',
         '3 wściekłe miotły robiące błyskawiczny porządek na całej polanie!'
       ],
       stats: [
-        { count: 1, damage: 22, orbitRadius: 96, orbitSpeed: 2.75, hitRadius: 30, pullRadius: 135, hitCd: 0.42 },
-        { count: 1, damage: 28, orbitRadius: 108, orbitSpeed: 3.15, hitRadius: 34, pullRadius: 165, hitCd: 0.38 },
-        { count: 2, damage: 34, orbitRadius: 118, orbitSpeed: 3.45, hitRadius: 36, pullRadius: 195, hitCd: 0.35 },
-        { count: 2, damage: 42, orbitRadius: 128, orbitSpeed: 3.85, hitRadius: 40, pullRadius: 230, hitCd: 0.31 },
-        { count: 3, damage: 50, orbitRadius: 138, orbitSpeed: 4.25, hitRadius: 44, pullRadius: 270, hitCd: 0.27 }
+        { count: 1, damage: 32, orbitRadius: 96, orbitSpeed: 2.95, hitRadius: 34, pullRadius: 135, hitCd: 0.32 },
+        { count: 1, damage: 42, orbitRadius: 108, orbitSpeed: 3.30, hitRadius: 38, pullRadius: 165, hitCd: 0.29 },
+        { count: 2, damage: 52, orbitRadius: 118, orbitSpeed: 3.65, hitRadius: 40, pullRadius: 195, hitCd: 0.27 },
+        { count: 2, damage: 64, orbitRadius: 128, orbitSpeed: 4.05, hitRadius: 44, pullRadius: 230, hitCd: 0.24 },
+        { count: 3, damage: 78, orbitRadius: 138, orbitSpeed: 4.45, hitRadius: 48, pullRadius: 270, hitCd: 0.22 }
+      ]
+    },
+
+    totem: {
+      id: 'totem',
+      name: 'Leśna Wieżyczka',
+      icon: '🗼',
+      color: '#5be8a8',
+      glowColor: 'rgba(91, 232, 168, 0.56)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: 'tome',
+      evolutionId: 'grove_citadel',
+      shortDesc: 'Przywoływacz (Summoner)! Stawia na polanie runiczną drewniano-kryształową wieżyczkę, która sama namierza i ostrzeliwuje hordy!',
+      levelDescs: [
+        'Stawia na ziemi runiczną wieżyczkę (12 s), która sama celuje i strzela kryształowymi pociskami!',
+        'Do 2 aktywnych wieżyczek naraz, szybszy ostrzał i +28% obrażeń!',
+        'Szerszy zasięg straży (400 px), dłuższe trwanie (15 s) i szybsze stawianie kolejnych totemów.',
+        'Do 3 wieżyczek strzelających podwójną serią pocisków (idealne pod obronę Kapliczek i mostów!).',
+        '3 potężne leśne strażnice (18 s) z błyskawicznym podwójnym ostrzałem z 440 px!'
+      ],
+      stats: [
+        { maxTurrets: 1, damage: 20, cooldown: 4.4, turretLife: 12.0, fireRate: 0.84, range: 340, burst: 1, pierce: 0 },
+        { maxTurrets: 2, damage: 26, cooldown: 4.1, turretLife: 13.5, fireRate: 0.74, range: 370, burst: 1, pierce: 0 },
+        { maxTurrets: 2, damage: 32, cooldown: 3.8, turretLife: 15.0, fireRate: 0.64, range: 400, burst: 1, pierce: 1 },
+        { maxTurrets: 3, damage: 39, cooldown: 3.5, turretLife: 16.5, fireRate: 0.56, range: 420, burst: 2, pierce: 1 },
+        { maxTurrets: 3, damage: 48, cooldown: 3.2, turretLife: 18.0, fireRate: 0.50, range: 440, burst: 2, pierce: 1 }
       ]
     }
   };
@@ -1194,10 +1224,10 @@
   const WEAPONS_LIST = Object.values(WEAPONS);
 
   /* ==========================================================================
-     5B. SYSTEM ODBLOKOWYWANIA BRONI ZA OSIĄGNIĘCIA (9 STARTOWYCH + 11 DO ODKRYCIA)
+     5B. SYSTEM ODBLOKOWYWANIA BRONI ZA OSIĄGNIĘCIA (10 STARTOWYCH + 11 DO ODKRYCIA)
   ========================================================================== */
 
-  const DEFAULT_UNLOCKED_WEAPONS = ['starfall', 'fireflies', 'boomerang', 'dewnova', 'acorns', 'claws', 'tailwhip', 'skillet', 'duck'];
+  const DEFAULT_UNLOCKED_WEAPONS = ['starfall', 'fireflies', 'boomerang', 'dewnova', 'acorns', 'claws', 'tailwhip', 'skillet', 'duck', 'totem'];
 
   const WEAPON_UNLOCK_RULES = {
     banana: {
@@ -1623,8 +1653,8 @@
       weaponId: 'harp',
       passiveId: 'dustpouch',
       kind: 'evolution',
-      description: 'Niebiańska symfonia rozlewa się po całym ekranie, zadając ciężkie obrażenia i zamieniając pokonanych wrogów w dodatkowy Pył!',
-      stats: { waves: 4, damage: 82, cooldown: 1.32, radius: 300, vulnerabilityPct: 0.25, bonusDustChance: 0.06 }
+      description: 'Wielka 14-nutowa symfonia astralna przeszywa fale wrogów (łamie pancerz +25% dmg), przyciąga XP i naznacza wrogów na dodatkowy Pył!',
+      stats: { notes: 14, damage: 84, cooldown: 0.98, speed: 620, range: 580, radius: 26, vulnerabilityPct: 0.25, bonusDustChance: 0.06, magnetWave: true }
     },
 
     supernova_comet: {
@@ -1676,7 +1706,7 @@
       passiveId: 'windcloak',
       kind: 'evolution',
       description: 'Podwójny 360° wir dziewięciu puszystych ogonów rozrzuca wrogów na boki w tumanie liści i wyzwala wtórne uderzenia wichru!',
-      stats: { sweeps: 3, damage: 112, cooldown: 0.82, radius: 230, arcRad: 6.28, knockback: 450 }
+      stats: { sweeps: 3, damage: 138, cooldown: 0.80, radius: 230, arcRad: 6.28, knockback: 450 }
     },
 
     golden_wok: {
@@ -1701,8 +1731,8 @@
       weaponId: 'duck',
       passiveId: 'windcloak',
       kind: 'evolution',
-      description: '5 bojowych kaczek w rogatych hełmach wikingów rykoszetuje bez opamiętania po całej arenie (16 odbić każda), przyspieszając i miażdżąc wszystko po drodze!',
-      stats: { count: 5, damage: 78, cooldown: 1.22, speed: 560, bounces: 16, radius: 27, bounceDmgPct: 0.34 }
+      description: '5 bojowych kaczek w rogatych hełmach wikingów rykoszetuje bez opamiętania po całej arenie (16 odbić każda, do ×4 obrażeń!), przyspieszając i miażdżąc wszystko po drodze!',
+      stats: { count: 5, damage: 76, cooldown: 1.24, speed: 560, bounces: 16, radius: 27, bounceDmgPct: 0.28, maxBounceMult: 4.0 }
     },
 
     royal_slip: {
@@ -1727,8 +1757,8 @@
       weaponId: 'slipper',
       passiveId: 'powercrystal',
       kind: 'evolution',
-      description: 'Podwójna salwa złotych klapków z bezlitosnym „KLAP!”: 100% kryty, 4 przeskoki między bossami/elitami i rozbicie pancerza (+35% dmg ze wszystkich źródeł)!',
-      stats: { count: 3, damage: 138, cooldown: 1.12, speed: 840, chains: 4, radius: 26, vulnDur: 4.5, vulnPct: 0.35 }
+      description: 'Potrójna salwa złotych klapków z bezlitosnym „KLAP!”: 100% kryty, 4 przeskoki między bossami/elitami i rozbicie pancerza (+35% dmg ze wszystkich źródeł)!',
+      stats: { count: 3, damage: 112, cooldown: 1.18, speed: 840, chains: 4, radius: 26, vulnDur: 4.5, vulnPct: 0.35 }
     },
 
     mega_puffball: {
@@ -1741,7 +1771,7 @@
       passiveId: 'moonamulet',
       kind: 'evolution',
       description: 'Gigantyczne grzyby-purchawki taranują hordę (6 podskoków!) i zalewają arenę gęstą chmurą oszałamiających zarodników!',
-      stats: { count: 3, damage: 78, cloudDps: 74, cooldown: 1.25, hops: 6, cloudRadius: 145, cloudDur: 6.0, speed: 450 }
+      stats: { count: 3, damage: 72, cloudDps: 56, cooldown: 1.30, hops: 6, cloudRadius: 145, cloudDur: 6.0, speed: 450 }
     },
 
     tidy_tornado: {
@@ -1754,14 +1784,53 @@
       passiveId: 'magnet',
       kind: 'evolution',
       description: '4 zaczarowane miotły wirują z huraganową prędkością, wsysają cały XP i jagody z ekranu i zamiatają hordę w jedną kupkę!',
-      stats: { count: 4, damage: 78, orbitRadius: 162, orbitSpeed: 5.4, hitRadius: 52, pullRadius: 360, hitCd: 0.20 }
+      stats: { count: 4, damage: 98, orbitRadius: 162, orbitSpeed: 5.5, hitRadius: 54, pullRadius: 360, hitCd: 0.18 }
+    },
+
+    blood_eclipse: {
+      id: 'blood_eclipse',
+      name: 'Zaćmienie Krwawego Księżyca',
+      icon: '🩸',
+      color: '#ff4f7b',
+      glowColor: 'rgba(255, 79, 123, 0.80)',
+      weaponId: 'crescents',
+      passiveId: 'moonamulet',
+      kind: 'evolution',
+      description: '6 ogromnych szkarłatnych sierpów zaćmienia tnie w obie strony (+36% kryt), nakłada głębokie krwawienie i wyzwala księżycowe fale przy krytach!',
+      stats: { count: 6, bidirectional: true, damage: 86, cooldown: 0.96, speed: 700, radius: 64, critBonus: 0.36, bleedDps: 36 }
+    },
+
+    hive_queen: {
+      id: 'hive_queen',
+      name: 'Królowa Ula',
+      icon: '👑',
+      color: '#ffd23f',
+      glowColor: 'rgba(255, 210, 63, 0.80)',
+      weaponId: 'bees',
+      passiveId: 'honeyheart',
+      kind: 'evolution',
+      description: 'Przyzywa latający Złoty Ul Królowej towarzyszący Liskowi! Ciągle wypuszcza do 16 królewskich pszczół (kumulacja żądeł + miodowe spowolnienie) i co 3.5 s leczy Liska złotym miodem!',
+      stats: { count: 16, damage: 64, cooldown: 0.45, speed: 610, duration: 8.5, honeySlow: true, stingStackPct: 0.18, hiveHeal: 2 }
+    },
+
+    grove_citadel: {
+      id: 'grove_citadel',
+      name: 'Cytadela Gaju',
+      icon: '🏰',
+      color: '#5effc6',
+      glowColor: 'rgba(94, 255, 198, 0.82)',
+      weaponId: 'totem',
+      passiveId: 'tome',
+      kind: 'evolution',
+      description: 'Stawia do 4 marmurowo-złotych wież strażniczych (5 dla Liska Królewskiego!) strzelających 3-pociskową przebijającą salwą — stojąc w ich aurze przyspieszasz ich ostrzał o +20%!',
+      stats: { maxTurrets: 4, damage: 66, cooldown: 2.8, turretLife: 22.0, fireRate: 0.40, range: 520, burst: 3, pierce: 2, auraFireBoost: 0.20 }
     }
   };
 
   const EVOLUTIONS_LIST = Object.values(EVOLUTIONS);
 
   /* ==========================================================================
-     7B. 7 SYNERGII ŻYWIOŁÓW I STYLÓW (AKTYWNE AUTOMATYCZNIE PO ZDOBYCIU PARY BRONI!)
+     7B. 11 SYNERGII ŻYWIOŁÓW I STYLÓW (100% POKRYCIA WSZYSTKICH 21 BRONI!)
   ========================================================================== */
 
   const SYNERGIES = [
@@ -1789,8 +1858,8 @@
       icon: '🌙🎵',
       weapons: ['crescents', 'harp'],
       color: '#d4c2ff',
-      shortDesc: 'Fale Harfy wystrzeliwują echa srebrnych sierpów + +15% szansy kryta!',
-      description: 'Akordy Złotej Harfy rezonują z Księżycowymi Sierpami — każda fala muzyczna posyła 2 srebrne echa sierpów i daje Liskowi +15% szansy na kryty!'
+      shortDesc: 'Salwy Harfy wypuszczają 2 echa srebrnych sierpów + +15% szansy kryta!',
+      description: 'Akordy Złotej Harfy rezonują z Księżycowymi Sierpami — każda salwa muzycznych nut posyła 2 srebrne echa sierpów i daje Liskowi +15% szansy na kryty!'
     },
     {
       id: 'star_constellation',
@@ -1827,6 +1896,42 @@
       color: '#e8eb78',
       shortDesc: 'Poślizg na Bananach w zasięgu Miotły zadaje +50% obrażeń kręgielnianych i sypie XP!',
       description: 'Zbuntowana Miotła podkręca każdy poślizg na Skórce Banana o +50% obrażeń zderzeniowych i wytrząsa z wrogów dodatkowe kryształki XP!'
+    },
+    {
+      id: 'meteor_swarm',
+      name: 'Rój Meteorów',
+      icon: '✨🌠',
+      weapons: ['fireflies', 'starfall'],
+      color: '#ffe078',
+      shortDesc: 'Uderzenie Deszczu Gwiazdek ładuje Świetliki (+55% prędkości orbity i +30% obrażeń na 2.5 s)!',
+      description: 'Gwiezdna energia z Deszczu Gwiazdek rozpala Krążące Świetliki w płonący wir meteorów o +55% szybszym obrocie i +30% obrażeń!'
+    },
+    {
+      id: 'forest_hive',
+      name: 'Leśny Ul',
+      icon: '🌰🐝',
+      weapons: ['acorns', 'bees'],
+      color: '#b8f068',
+      shortDesc: 'Każda eksplozja Żołędziowego Ducha uwalnia 2 wściekłe pszczółki prosto na wrogów!',
+      description: 'Wewnątrz zaczarowanych żołędzi gnieżdżą się pszczoły — każdy wybuch Żołędziowych Duchów wypuszcza 2 bojowe pszczółki natychmiast żądlące okolicę!'
+    },
+    {
+      id: 'fungal_discipline',
+      name: 'Grzybowa Dyscyplina',
+      icon: '👟🍄',
+      weapons: ['slipper', 'puffball'],
+      color: '#c8f560',
+      shortDesc: 'Kapeć Babci trafiający wroga w chmurze zarodników detonuje całą chmurę za 2.2× obrażeń AoE!',
+      description: 'Mocarne „KLAP!” Kapcia Babci w chmurze Skaczącej Purchawki wywołuje natychmiastową szmaragdową detonację całej chmury zarodników (2.2× DPS AoE)!'
+    },
+    {
+      id: 'living_fortress',
+      name: 'Żywa Forteca',
+      icon: '🗼🐝',
+      weapons: ['totem', 'bees'],
+      color: '#6effbe',
+      shortDesc: 'Każda Leśna Wieżyczka przyzywa strażniczą pszczółkę co 2.8 s i zadaje +25% dmg użądlonym wrogom!',
+      description: 'Kombo Przywoływacza! Twoje Wieżyczki zamieniają się w żywe warownie — regularnie wypuszczają pszczółki i strzelają z +25% bonusem w cele naznaczone żądłem lub miodem!'
     }
   ];
 

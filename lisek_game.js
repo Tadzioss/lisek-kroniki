@@ -267,6 +267,7 @@
     }
 
     _isSaveableState() {
+      if (this.run && this.run.dyingAnim) return false;
       return this.modeState === 'playing' ||
         this.modeState === 'paused' ||
         this.modeState === 'levelup' ||
@@ -991,15 +992,21 @@
         weaponTimers: Object.create(null),
         fireflyAngle: 0,
         fireflyTrails: [],
+        fireflyMeteorTimer: 0,
         sunFlareTimer: 0,
         bees: [],
+        hiveCompanion: null,
         broomAngle: 0,
         brooms: [],
+        turrets: [],
+        harpEmblemTimer: 0,
+        harpEmblemEvolved: false,
+        dyingAnim: null,
 
         // Obiekty na polu bitwy
         enemies: [],
         enemyProjectiles: [],
-        playerProjectiles: [], // boomerang, acorn, crescent, lantern, comet, starShard, solarFlare, cyclonePetal, duck, slipper, puffball, deflected
+        playerProjectiles: [], // boomerang, acorn, crescent, lantern, comet, starShard, solarFlare, cyclonePetal, duck, slipper, puffball, deflected, harpNote, turretBolt
         starfalls: [],
         firePools: [],
         bananaPeels: [],
@@ -1848,10 +1855,16 @@
         weaponTimers: Object.assign(Object.create(null), snap.weaponTimers || {}),
         fireflyAngle: 0,
         fireflyTrails: [],
+        fireflyMeteorTimer: 0,
         sunFlareTimer: 0,
         bees: [],
+        hiveCompanion: null,
         broomAngle: 0,
         brooms: [],
+        turrets: [],
+        harpEmblemTimer: 0,
+        harpEmblemEvolved: false,
+        dyingAnim: null,
 
         enemies: restoredEnemies,
         enemyProjectiles: [],
@@ -3225,6 +3238,12 @@
       const r = this.run;
       if (!r || this.modeState !== 'playing') return;
 
+      // Kinowa sekwencja porażki Liska (spowolnienie czasu + animacja upadku + pożegnalny motyw każdego liska)
+      if (r.dyingAnim) {
+        this._updateDyingAnim(rawDt);
+        return;
+      }
+
       // Filmowe zwolnione tempo (Slow-Mo) przy pokonaniu Bossa i Legendarnej Ewolucji!
       let safeDt = rawDt;
       if (!this.headless && r.slowMoTimer > 0) {
@@ -3298,6 +3317,9 @@
       this._updateLightning(safeDt);
       this._updateMeleeSlashes(safeDt);
       this._updateJokeHazards(safeDt);
+      this._updateTurrets(safeDt);
+      if (r.harpEmblemTimer > 0) r.harpEmblemTimer = Math.max(0, r.harpEmblemTimer - safeDt);
+      if (r.fireflyMeteorTimer > 0) r.fireflyMeteorTimer = Math.max(0, r.fireflyMeteorTimer - safeDt);
       this._updateBossTelegraphs(safeDt);
       if (this.modeState !== 'playing') return;
       this._updateEnemies(safeDt);
@@ -3723,7 +3745,7 @@
     _damagePlayer(amount, sourceName) {
       const r = this.run;
       const pl = r.player;
-      if (pl.invulnTimer > 0 || this.modeState !== 'playing') return;
+      if (pl.invulnTimer > 0 || this.modeState !== 'playing' || r.dyingAnim) return;
 
       const dmg = Math.max(1, Math.round(amount));
       pl.hp -= dmg;
@@ -3767,11 +3789,256 @@
         } else {
           pl.hp = 0;
           r.causeOfDeath = r.lastDamageSource || 'Nieznany wróg';
-          this._finishRun(false);
+          if (this.headless) {
+            this._finishRun(false);
+          } else {
+            this._startFoxDefeatAnim(r.causeOfDeath);
+          }
         }
       }
 
       this._pushHudUpdate(true);
+    }
+
+    _startFoxDefeatAnim(causeOfDeath) {
+      const r = this.run;
+      if (!r || r.dyingAnim) return;
+      const pl = r.player;
+      const foxId = (r.fox && r.fox.id) || 'star';
+      const cause = causeOfDeath || 'Nieznany wróg';
+
+      this.clearSavedSession();
+      this._resetPointer();
+      this.keys = Object.create(null);
+
+      // Zatrzymaj ewentualny dash / ruch i przygotuj kinową animację upadku (2.05 s)
+      pl.dashTimer = 0;
+      pl.hitFlash = 1.0;
+      if (pl.anim) {
+        pl.anim.state = 'hurt';
+        pl.anim.row = 3;
+        pl.anim.col = 0;
+        pl.anim.hurtTimer = 2.2;
+      }
+
+      const fallDir = -(pl.facing || 1);
+      r.dyingAnim = {
+        t: 0,
+        dur: 2.05,
+        foxId,
+        cause,
+        fallDir,
+        landed: false,
+        crownX: pl.x,
+        crownY: pl.y - 36,
+        crownVx: (pl.facing || 1) * 92,
+        crownVy: -195,
+        crownRot: 0,
+        crownBounces: 0,
+        emitTimer: 0,
+        audioPlayed: true
+      };
+
+      r.bannerText = `💔 ${r.fox ? r.fox.name : 'Lisek'} poległ! (${cause})`;
+      r.bannerTimer = 2.2;
+      this._addFloatText(pl.x, pl.y - 54, '💔 0 HP!', '#ff5c72', 1.38);
+      this._addShake(0.32, 11);
+      r.shockwaves.push({
+        kind: 'synergy_nova',
+        x: pl.x,
+        y: pl.y,
+        radius: 145,
+        color: '#ff4d6a',
+        t: 0,
+        dur: 0.55
+      });
+
+      // Unikalny początkowy rozbłysk pożegnalny dla każdego z 6 lisków
+      const burstMap = {
+        star: ['#ffe67a', 18, 165],
+        autumn: ['#f28c38', 14, 150],
+        frost: ['#9ef4ff', 18, 160],
+        flame: ['#ff7a34', 20, 175],
+        moon: ['#b8c8ff', 18, 155],
+        royal: ['#ffd858', 18, 165]
+      };
+      const bm = burstMap[foxId] || burstMap.star;
+      this._spawnBurst(pl.x, pl.y - 12, bm[0], bm[1], bm[2]);
+      if (foxId === 'autumn') {
+        this._spawnPhysicalBurst(pl.x, pl.y - 18, 'leaf_chip', '#e85a2a', 8, 145);
+        this._spawnPhysicalBurst(pl.x, pl.y - 18, 'leaf_chip', '#f5b038', 6, 125);
+      }
+      this._audio('gameOver');
+    }
+
+    _updateDyingAnim(rawDt) {
+      const r = this.run;
+      const da = r && r.dyingAnim;
+      if (!da) return;
+      const pl = r.player;
+
+      da.t += rawDt;
+      const worldDt = rawDt * (da.t < 0.22 ? 0.05 : 0.14);
+
+      if (r.shakeTime > 0) r.shakeTime = Math.max(0, r.shakeTime - rawDt);
+      if (pl.hitFlash > 0) pl.hitFlash = Math.max(0, pl.hitFlash - rawDt * 2.6);
+      if (r.bannerTimer > 0) r.bannerTimer = Math.max(0, r.bannerTimer - rawDt);
+
+      // Spowolnione dryfowanie otoczenia — świat zamiera, a uwaga skupia się na poległym lisku
+      this._updateShockwaves(rawDt * 0.65);
+      this._updateParticlesAndText(rawDt * 0.78);
+      for (let i = 0; i < r.enemies.length; i++) {
+        const e = r.enemies[i];
+        if (e.hp <= 0) continue;
+        const dx = pl.x - e.x;
+        const dy = pl.y - e.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d > e.radius + pl.radius + 8) {
+          const sp = (e.speed || 60) * 0.45;
+          e.x += (dx / d) * sp * worldDt;
+          e.y += (dy / d) * sp * worldDt;
+        }
+      }
+      for (let i = r.enemyProjectiles.length - 1; i >= 0; i--) {
+        const ep = r.enemyProjectiles[i];
+        ep.x += (ep.vx || 0) * worldDt;
+        ep.y += (ep.vy || 0) * worldDt;
+        ep.life -= worldDt;
+        if (ep.life <= 0) r.enemyProjectiles.splice(i, 1);
+      }
+
+      // Moment miękkiego upadku liska na ziemię (t = 0.44 s)
+      if (!da.landed && da.t >= 0.44) {
+        da.landed = true;
+        this._spawnPhysicalBurst(pl.x + da.fallDir * 12, pl.y + 4, 'dust_puff', '#dfd2b8', 6, 85);
+        this._addShake(0.10, 3.5);
+        if (da.foxId === 'autumn') {
+          this._spawnPhysicalBurst(pl.x + da.fallDir * 10, pl.y - 8, 'leaf_chip', '#d94826', 6, 105);
+          this._spawnPhysicalBurst(pl.x + da.fallDir * 10, pl.y - 8, 'leaf_chip', '#f2b840', 5, 95);
+        }
+      }
+
+      // Fizyka staczającej się złotej korony dla Liska Królewskiego!
+      if (da.foxId === 'royal') {
+        const groundY = pl.y + 6;
+        da.crownVy += 540 * rawDt;
+        da.crownX += da.crownVx * rawDt;
+        da.crownY += da.crownVy * rawDt;
+        if (da.crownY >= groundY) {
+          da.crownY = groundY;
+          if (da.crownBounces < 2) {
+            da.crownBounces++;
+            da.crownVy = -Math.abs(da.crownVy) * 0.44;
+            da.crownVx *= 0.62;
+          } else {
+            da.crownVy = 0;
+            da.crownVx *= Math.max(0, 1 - rawDt * 6);
+          }
+        }
+        da.crownRot += da.crownVx * rawDt * 0.045;
+      }
+
+      // Ciągłe, unikalne bajkowe cząsteczki pożegnalne dla każdego z 6 lisków
+      da.emitTimer -= rawDt;
+      if (da.emitTimer <= 0 && da.t < da.dur - 0.12) {
+        da.emitTimer = 0.075;
+        const fx = pl.x + da.fallDir * (da.landed ? 14 : 6);
+        const fy = pl.y - 4;
+        if (da.foxId === 'star') {
+          r.particles.push({
+            x: fx + randRange(-24, 24),
+            y: fy + randRange(-14, 8),
+            vx: randRange(-18, 18),
+            vy: randRange(-68, -36),
+            size: randRange(3.2, 5.8),
+            color: Math.random() < 0.5 ? '#ffe878' : '#a6f4ff',
+            life: 0.95,
+            maxLife: 0.95
+          });
+        } else if (da.foxId === 'autumn') {
+          r.particles.push({
+            kind: 'leaf_chip',
+            x: fx + randRange(-36, 36),
+            y: fy - randRange(24, 58),
+            vx: randRange(-26, 26),
+            vy: randRange(24, 52),
+            rot: Math.random() * TAU,
+            vrot: randRange(-5, 5),
+            size: randRange(12, 18),
+            color: Math.random() < 0.5 ? '#e85a2a' : '#f2b830',
+            life: 1.05,
+            maxLife: 1.05
+          });
+        } else if (da.foxId === 'frost') {
+          r.particles.push({
+            x: fx + randRange(-28, 28),
+            y: fy + randRange(-12, 10),
+            vx: randRange(-22, 22),
+            vy: randRange(-54, -24),
+            size: randRange(3.4, 6.2),
+            color: Math.random() < 0.5 ? '#d8fcff' : '#8ce4ff',
+            life: 1.0,
+            maxLife: 1.0
+          });
+        } else if (da.foxId === 'flame') {
+          r.particles.push({
+            x: fx + randRange(-20, 20),
+            y: fy + randRange(-10, 6),
+            vx: randRange(-16, 16),
+            vy: randRange(-74, -40),
+            size: randRange(3.0, 5.5),
+            color: Math.random() < 0.55 ? '#ff8834' : '#ffe066',
+            life: 0.85,
+            maxLife: 0.85
+          });
+          if (Math.random() < 0.45) {
+            r.particles.push({
+              kind: 'dust_puff',
+              x: fx + randRange(-16, 16),
+              y: fy - 6,
+              vx: randRange(-12, 12),
+              vy: randRange(-36, -18),
+              size: randRange(11, 17),
+              color: '#c8b8aa',
+              life: 0.85,
+              maxLife: 0.85
+            });
+          }
+        } else if (da.foxId === 'moon') {
+          const ang = da.t * 4.5 + Math.random() * 1.2;
+          r.particles.push({
+            x: fx + Math.cos(ang) * 20,
+            y: fy + Math.sin(ang) * 8 - 8,
+            vx: -Math.sin(ang) * 24,
+            vy: randRange(-62, -34),
+            size: randRange(3.2, 5.6),
+            color: Math.random() < 0.5 ? '#c6d6ff' : '#b28cff',
+            life: 1.0,
+            maxLife: 1.0
+          });
+        } else {
+          // royal
+          r.particles.push({
+            x: fx + randRange(-26, 26),
+            y: fy + randRange(-14, 10),
+            vx: randRange(-18, 18),
+            vy: randRange(-60, -30),
+            size: randRange(3.2, 5.6),
+            color: Math.random() < 0.55 ? '#ffd858' : '#74f5a8',
+            life: 0.92,
+            maxLife: 0.92
+          });
+        }
+      }
+
+      // Płynne wycentrowanie kamery na poległym lisku
+      const camLerp = 1 - Math.exp(-9.0 * rawDt);
+      r.camX = lerp(r.camX, pl.x + da.fallDir * 8, camLerp);
+      r.camY = lerp(r.camY, pl.y, camLerp);
+
+      if (da.t >= da.dur) {
+        this._finishRun(false);
+      }
     }
 
     _triggerPhoenixRevive() {
@@ -4423,7 +4690,7 @@
           continue;
         }
         if (wId === 'bees') {
-          this._updateBees(dt, lvl, st);
+          this._updateBees(dt, lvl, st, evoId);
           continue;
         }
         if (wId === 'broom') {
@@ -4438,19 +4705,24 @@
           this._fireWeapon(wId, lvl, st, evoId);
         }
       }
+      // Update any bonus temporary bees (e.g. from living_fortress / forest_hive) even if bees weapon isn't ticked above
+      if (!r.weapons.bees && r.bees && r.bees.length > 0) {
+        this._updateBees(dt, 1, { count: 0, damage: 24, cooldown: 0.72, speed: 460, honeySlow: true, stingStackPct: 0.14 }, null);
+      }
     }
 
     _updateFireflies(dt, lvl, st, evoId) {
       const r = this.run;
       const pl = r.player;
       const isSunCrown = evoId === 'sun_crown';
-      const srcId = isSunCrown ? 'sun_crown' : 'fireflies';
-      const orbSpeed = st.orbitSpeed * r.stats.tomeSpeedBonus;
+      const meteorBoost = (r.fireflyMeteorTimer || 0) > 0;
+      const srcId = isSunCrown ? 'sun_crown' : (meteorBoost ? 'meteor_swarm' : 'fireflies');
+      const orbSpeed = st.orbitSpeed * r.stats.tomeSpeedBonus * (meteorBoost ? 1.55 : 1.0);
       r.fireflyAngle += orbSpeed * dt;
 
-      const baseRadius = st.orbitRadius * r.stats.areaMult;
+      const baseRadius = st.orbitRadius * r.stats.areaMult * (meteorBoost ? 1.15 : 1.0);
       const hitRad = st.hitRadius * r.stats.areaMult;
-      const dmg = st.damage * r.stats.dmgMult;
+      const dmg = st.damage * r.stats.dmgMult * (meteorBoost ? 1.30 : 1.0);
 
       // Korona Słońca: podwójny pierścień płonących gwiazd (wewnętrzny + zewnętrzny)!
       const orbs = [];
@@ -4485,6 +4757,7 @@
       r._currentFireflyOrbs = orbs;
 
       // Kolizje z wrogami
+      const fireflyCd = isSunCrown ? 0.22 : (st.hitCd || 0.30);
       for (let i = 0; i < r.enemies.length; i++) {
         const e = r.enemies[i];
         if (e.hp <= 0 || e.fireflyHitCd > 0) continue;
@@ -4492,17 +4765,17 @@
           const o = orbs[j];
           const radSum = hitRad + e.radius;
           if (distSq(o.x, o.y, e.x, e.y) <= radSum * radSum) {
-            e.fireflyHitCd = isSunCrown ? 0.24 : 0.34;
+            e.fireflyHitCd = fireflyCd;
             this._hitEnemy(e, dmg, {
               sourceId: srcId,
-              color: isSunCrown ? '#ffae3b' : '#ffe066',
-              knockback: isSunCrown ? 110 : 75,
+              color: (isSunCrown || meteorBoost) ? '#ffae3b' : '#ffe066',
+              knockback: isSunCrown ? 110 : 80,
               fromX: pl.x,
               fromY: pl.y,
-              forceBurn: isSunCrown
+              forceBurn: isSunCrown || meteorBoost
             });
-            if (st.sparkBurst || isSunCrown) {
-              this._spawnBurst(o.x, o.y, '#ffe066', 6, 120);
+            if (st.sparkBurst || isSunCrown || meteorBoost) {
+              this._spawnBurst(o.x, o.y, meteorBoost ? '#ffbe42' : '#ffe066', 6, 120);
             }
             break;
           }
@@ -4541,44 +4814,104 @@
       }
     }
 
-    _updateBees(dt, lvl, st) {
+    _updateBees(dt, lvl, st, evoId) {
       const r = this.run;
       const pl = r.player;
-      const targetCount = st.count || 3;
+      const isEvo = evoId === 'hive_queen';
+      const srcId = isEvo ? 'hive_queen' : 'bees';
+      const summonMult = (r.fox && r.fox.bonuses && r.fox.bonuses.summonPowerMult) || 1.0;
+      const extraFoxBees = (st.count > 0 && r.fox && r.fox.bonuses && r.fox.bonuses.extraBees) ? r.fox.bonuses.extraBees : 0;
+      const baseTargetCount = (st.count || 0) + extraFoxBees;
 
-      while (r.bees.length < targetCount) {
+      // Ewolucja Królowa Ula: przywołuje unoszący się Złoty Ul Królowej towarzyszący Liskowi + leczy złotym miodem!
+      if (isEvo) {
+        if (!r.hiveCompanion) {
+          r.hiveCompanion = { x: pl.x - 42, y: pl.y - 36, bob: 0, healTimer: 3.5 };
+        }
+        const hc = r.hiveCompanion;
+        hc.bob += dt * 3.8;
+        const goalX = pl.x - (pl.facing || 1) * 44;
+        const goalY = pl.y - 36 + Math.sin(hc.bob) * 6;
+        hc.x = lerp(hc.x, goalX, Math.min(1, dt * 6.5));
+        hc.y = lerp(hc.y, goalY, Math.min(1, dt * 6.5));
+        hc.healTimer -= dt;
+        if (hc.healTimer <= 0) {
+          hc.healTimer = 3.5;
+          if (pl.hp < pl.maxHp && st.hiveHeal > 0) {
+            const healAmt = Math.max(1, Math.round(st.hiveHeal * (r.darkMoon.healMult || 1)));
+            pl.hp = Math.min(pl.maxHp, pl.hp + healAmt);
+            this._spawnBurst(pl.x, pl.y - 12, '#ffd94a', 7, 110);
+            if (!this.headless) {
+              this._addFloatText(pl.x, pl.y - 38, `+${healAmt} HP 🍯`, '#ffe066', 1.05);
+            }
+          }
+        }
+      } else {
+        r.hiveCompanion = null;
+      }
+
+      // Count permanent bees (exclude temporary synergy bees with tempLife)
+      let permCount = 0;
+      for (let i = r.bees.length - 1; i >= 0; i--) {
+        const b = r.bees[i];
+        if (b.tempLife !== undefined) {
+          b.tempLife -= dt;
+          if (b.tempLife <= 0) r.bees.splice(i, 1);
+        } else {
+          permCount++;
+        }
+      }
+
+      const spawnOriginX = r.hiveCompanion ? r.hiveCompanion.x : pl.x;
+      const spawnOriginY = r.hiveCompanion ? r.hiveCompanion.y : pl.y;
+      while (permCount < baseTargetCount) {
         const a = Math.random() * TAU;
         r.bees.push({
-          x: pl.x + Math.cos(a) * 55,
-          y: pl.y + Math.sin(a) * 55,
+          x: spawnOriginX + Math.cos(a) * 32,
+          y: spawnOriginY + Math.sin(a) * 32,
           vx: 0,
           vy: 0,
           angle: a,
           orbitOffset: a,
-          attackCd: randRange(0, 0.4),
+          attackCd: randRange(0, 0.35),
+          evolved: isEvo,
           trail: []
         });
+        permCount++;
       }
-      if (r.bees.length > targetCount) r.bees.length = targetCount;
 
-      const dmg = st.damage * r.stats.dmgMult;
-      const spd = (st.speed || 380) * (1 + (r.stats.speedMult - 1) * 0.4);
-      const hitCd = (st.cooldown || 0.85) * r.stats.cdMult;
-      const nearby = this._findNearestEnemies(pl.x, pl.y, 380 * r.stats.areaMult, targetCount + 2);
+      const dmg = (st.damage || 18) * r.stats.dmgMult * summonMult;
+      const spd = (st.speed || 420) * (1 + (r.stats.speedMult - 1) * 0.4);
+      const hitCd = ((st.cooldown || 0.78) * r.stats.cdMult) / summonMult;
+      const stingPct = st.stingStackPct || 0.14;
+      const nearby = this._findNearestEnemies(pl.x, pl.y, (isEvo ? 480 : 410) * r.stats.areaMult, Math.max(8, r.bees.length + 2));
 
       for (let i = 0; i < r.bees.length; i++) {
         const bee = r.bees[i];
+        if (isEvo && bee.tempLife === undefined) bee.evolved = true;
         bee.attackCd = Math.max(0, bee.attackCd - dt);
-        bee.orbitOffset += dt * 3.2;
+        bee.orbitOffset += dt * 3.5;
 
-        const target = nearby.length > 0 ? nearby[i % nearby.length] : null;
+        // Prioritize bosses/elites for ~half the swarm so Bees shred tough targets via Sting Stacking!
+        let target = null;
+        if (nearby.length > 0) {
+          if (i % 2 === 0) {
+            const tough = nearby.find((e) => e.isBoss || e.isElite);
+            target = tough || nearby[i % nearby.length];
+          } else {
+            target = nearby[i % nearby.length];
+          }
+        }
+
         let tx, ty;
         if (target && target.hp > 0) {
-          tx = target.x + Math.cos(bee.orbitOffset * 1.7 + i) * 14;
-          ty = target.y + Math.sin(bee.orbitOffset * 1.7 + i) * 14;
+          tx = target.x + Math.cos(bee.orbitOffset * 1.9 + i) * 14;
+          ty = target.y + Math.sin(bee.orbitOffset * 1.9 + i) * 14;
         } else {
-          tx = pl.x + Math.cos(bee.orbitOffset + (i / targetCount) * TAU) * 76;
-          ty = pl.y + Math.sin(bee.orbitOffset + (i / targetCount) * TAU) * 76;
+          const ox = r.hiveCompanion ? r.hiveCompanion.x : pl.x;
+          const oy = r.hiveCompanion ? r.hiveCompanion.y : pl.y;
+          tx = ox + Math.cos(bee.orbitOffset + (i / Math.max(1, r.bees.length)) * TAU) * 68;
+          ty = oy + Math.sin(bee.orbitOffset + (i / Math.max(1, r.bees.length)) * TAU) * 68;
         }
 
         const dx = tx - bee.x;
@@ -4586,8 +4919,8 @@
         const d = Math.hypot(dx, dy) || 1;
         const desiredVx = (dx / d) * spd;
         const desiredVy = (dy / d) * spd;
-        bee.vx = lerp(bee.vx, desiredVx, Math.min(1, dt * 8.5));
-        bee.vy = lerp(bee.vy, desiredVy, Math.min(1, dt * 8.5));
+        bee.vx = lerp(bee.vx, desiredVx, Math.min(1, dt * 9.5));
+        bee.vy = lerp(bee.vy, desiredVy, Math.min(1, dt * 9.5));
         bee.x += bee.vx * dt;
         bee.y += bee.vy * dt;
         bee.angle = Math.atan2(bee.vy, bee.vx);
@@ -4598,15 +4931,17 @@
         }
 
         if (target && target.hp > 0 && bee.attackCd <= 0) {
-          const hitR = target.radius + 18;
+          const hitR = target.radius + (bee.evolved ? 22 : 18);
           if (distSq(bee.x, bee.y, target.x, target.y) <= hitR * hitR) {
             bee.attackCd = hitCd;
-            this._hitEnemy(target, dmg, {
-              sourceId: 'bees',
-              color: '#ffd94a',
-              slowDur: st.honeySlow ? 1.5 : 0
+            target.stingStacks = Math.min(5, (target.stingStacks || 0) + 1);
+            const stackMult = 1 + (target.stingStacks - 1) * stingPct;
+            this._hitEnemy(target, dmg * stackMult, {
+              sourceId: bee.sourceId || srcId,
+              color: bee.evolved ? '#ffe45c' : '#ffd94a',
+              slowDur: (st.honeySlow || bee.evolved) ? 1.8 : 0
             });
-            this._audio('spell', 'bees');
+            this._audio('spell', isEvo ? 'hive_queen' : 'bees');
             this._spawnBurst(bee.x, bee.y, '#ffe066', 4, 85);
           }
         }
@@ -4695,6 +5030,95 @@
             const pullV = (isEvo ? 420 : 280) * dt;
             pk.x += (dx / dl) * pullV;
             pk.y += (dy / dl) * pullV;
+          }
+        }
+      }
+    }
+
+    _spawnTempBee(x, y, srcId) {
+      const r = this.run;
+      if (!r || !r.bees || r.bees.length >= 24) return;
+      const a = Math.random() * TAU;
+      r.bees.push({
+        x: x + Math.cos(a) * 14,
+        y: y + Math.sin(a) * 14,
+        vx: Math.cos(a) * 260,
+        vy: Math.sin(a) * 260,
+        angle: a,
+        orbitOffset: a,
+        attackCd: 0.08,
+        evolved: Boolean(r.evolutions && r.evolutions.bees === 'hive_queen'),
+        tempLife: 4.5,
+        sourceId: srcId || 'bees',
+        trail: []
+      });
+    }
+
+    _updateTurrets(dt) {
+      const r = this.run;
+      if (!r || !r.turrets || r.turrets.length === 0) return;
+      const pl = r.player;
+      const summonMult = (r.fox && r.fox.bonuses && r.fox.bonuses.summonPowerMult) || 1.0;
+      const hasLivingFortress = Boolean(r.activeSynergyIds && r.activeSynergyIds.has('living_fortress'));
+
+      for (let i = r.turrets.length - 1; i >= 0; i--) {
+        const tur = r.turrets[i];
+        tur.life -= dt;
+        if (tur.life <= 0) {
+          this._spawnPhysicalBurst(tur.x, tur.y, 'dust_puff', '#c8e8d0', 4, 75);
+          r.turrets.splice(i, 1);
+          continue;
+        }
+        if (tur.recoil > 0) tur.recoil = Math.max(0, tur.recoil - dt * 6);
+        tur.pulsePhase = (tur.pulsePhase || 0) + dt * 3.2;
+
+        // Grove Citadel evolution: standing inside a tower's aura boosts its fire rate by +20%!
+        const playerNear = distSq(pl.x, pl.y, tur.x, tur.y) <= 165 * 165;
+        tur.boosted = Boolean(tur.evolved && playerNear);
+        const rateMult = summonMult * (tur.boosted ? (1 + (tur.auraFireBoost || 0.20)) : 1.0);
+
+        // Synergy Żywa Forteca (Leśna Wieżyczka + Rój Pszczółek): wieżyczka regularnie przyzywa pszczółkę!
+        if (hasLivingFortress) {
+          tur.beeTimer = (tur.beeTimer !== undefined ? tur.beeTimer : 1.4) - dt;
+          if (tur.beeTimer <= 0) {
+            tur.beeTimer = 2.8;
+            this._spawnTempBee(tur.x, tur.y - 18, 'living_fortress');
+          }
+        }
+
+        // Track & shoot nearest enemy within turret range!
+        tur.fireTimer -= dt * rateMult;
+        const target = this._findNearestEnemies(tur.x, tur.y, tur.range, 1)[0];
+        if (target) {
+          const wantAng = Math.atan2(target.y - (tur.y - 14), target.x - tur.x);
+          tur.aimAngle = wantAng;
+          if (tur.fireTimer <= 0) {
+            tur.fireTimer = Math.max(0.18, (tur.fireRate || 0.65) * r.stats.cdMult);
+            tur.recoil = 1.0;
+            const burst = tur.burst || 1;
+            const spread = tur.evolved ? 0.16 : 0.13;
+            const spd = tur.evolved ? 640 : 540;
+            const srcId = tur.sourceId || (tur.evolved ? 'grove_citadel' : 'totem');
+            for (let b = 0; b < burst; b++) {
+              const ang = wantAng + (b - (burst - 1) * 0.5) * spread;
+              r.playerProjectiles.push({
+                kind: 'turretBolt',
+                sourceId: srcId,
+                evolved: Boolean(tur.evolved),
+                x: tur.x + Math.cos(ang) * 16,
+                y: tur.y - 14 + Math.sin(ang) * 16,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                angle: ang,
+                radius: tur.evolved ? 13 : 10,
+                damage: tur.damage,
+                pierceLeft: tur.pierce || 0,
+                hitIds: new Set(),
+                life: (tur.range + 80) / spd
+              });
+            }
+            this._audioPan(tur.x);
+            this._audio('spell', 'turretShot');
           }
         }
       }
@@ -4916,29 +5340,33 @@
         }
         this._audio('spell', 'lanterns');
       } else if (wId === 'crescents') {
+        const isEvo = evoId === 'blood_eclipse';
+        const srcId = isEvo ? 'blood_eclipse' : 'crescents';
         const count = st.count || 1;
         const nearest = this._findNearestEnemies(pl.x, pl.y, 460, 1)[0];
         const baseAng = nearest
           ? Math.atan2(nearest.y - pl.y, nearest.x - pl.x)
-          : Math.atan2(pl.lastDirY, pl.lastDirX);
+          : Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
 
         const spawnArc = (dirAng, qty) => {
           for (let i = 0; i < qty; i++) {
-            const spread = qty > 1 ? (i - (qty - 1) * 0.5) * 0.24 : 0;
+            const spread = qty > 1 ? (i - (qty - 1) * 0.5) * (isEvo ? 0.22 : 0.24) : 0;
             const a = dirAng + spread;
             r.playerProjectiles.push({
               kind: 'crescent',
-              sourceId: 'crescents',
+              sourceId: srcId,
+              evolved: isEvo,
               x: pl.x + Math.cos(a) * 18,
               y: pl.y + Math.sin(a) * 18,
               vx: Math.cos(a) * (st.speed || 540),
               vy: Math.sin(a) * (st.speed || 540),
               angle: a,
-              radius: (st.radius || 36) * r.stats.areaMult,
+              radius: (st.radius || 40) * r.stats.areaMult,
               damage: dmg,
-              critBonus: st.critBonus || 0.10,
-              life: 0.85,
-              maxLife: 0.85,
+              critBonus: st.critBonus || 0.12,
+              bleedDps: st.bleedDps || 0,
+              life: isEvo ? 1.05 : 0.85,
+              maxLife: isEvo ? 1.05 : 0.85,
               hitIds: new Set()
             });
           }
@@ -4951,64 +5379,72 @@
         } else {
           spawnArc(baseAng, count);
         }
-        this._audio('spell', 'crescents');
+        this._audio('spell', isEvo ? 'blood_eclipse' : 'crescents');
       } else if (wId === 'harp') {
+        // Złota Harfa / Astralna Symfonia: kierunkowe arpeggio świecących przebijających nut lecących w grupę wrogów!
         const isEvo = evoId === 'astral_symphony';
         const srcId = isEvo ? 'astral_symphony' : 'harp';
-        const waves = st.waves || 1;
-        for (let w = 0; w < waves; w++) {
-          r.shockwaves.push({
-            kind: 'harp',
+        const noteCount = st.notes || 4;
+        const spd = st.speed || 480;
+        const range = (st.range || 400) * r.stats.areaMult;
+        const nearest = this._findNearestEnemies(pl.x, pl.y, range + 90, 1)[0];
+        const baseAng = nearest
+          ? Math.atan2(nearest.y - pl.y, nearest.x - pl.x)
+          : Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
+        const fanTotal = isEvo ? 1.55 : Math.min(1.18, 0.42 + noteCount * 0.09);
+
+        for (let k = 0; k < noteCount; k++) {
+          const frac = noteCount > 1 ? (k / (noteCount - 1) - 0.5) : 0;
+          const ang = baseAng + frac * fanTotal;
+          const travelLife = range / spd;
+          r.playerProjectiles.push({
+            kind: 'harpNote',
             sourceId: srcId,
             evolved: isEvo,
-            x: pl.x,
-            y: pl.y,
-            radius: (st.radius || 160) * r.stats.areaMult,
+            noteType: k % 2,
+            colorIdx: k % 3,
+            x: pl.x + Math.cos(ang) * 16,
+            y: pl.y - 8 + Math.sin(ang) * 16,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            baseAng: ang,
+            speed: spd,
+            wavePhase: k * 0.85,
+            age: 0,
+            delay: k * (isEvo ? 0.025 : 0.032),
+            radius: (st.radius || 18) * r.stats.areaMult,
             damage: dmg,
             vulnPct: st.vulnerabilityPct || 0,
             bonusDustChance: st.bonusDustChance || 0,
-            delay: w * 0.18,
-            t: -w * 0.18,
-            dur: 0.58,
+            life: travelLife,
+            maxLife: travelLife,
             hitIds: new Set(),
-            magnetDone: false
+            trail: []
           });
         }
-        // Świecące, unoszące się nutki harfiarskie (♪ / ♫) w ślad za akordem Złotej Harfy!
-        if (!this.headless) {
-          const noteQty = isEvo ? 10 : 6;
-          const baseR = (st.radius || 160) * r.stats.areaMult * 0.42;
-          const notePalette = isEvo
-            ? ['#ffe878', '#9eeeff', '#d8a6ff', '#fff8d4']
-            : ['#ffe672', '#fff4bc', '#ffd15c'];
-          for (let k = 0; k < noteQty && r.particles.length < 195; k++) {
-            const ang = (k / noteQty) * TAU + randRange(-0.28, 0.28);
-            const dist = randRange(18, Math.max(36, baseR));
-            const spdOut = randRange(24, 58);
-            const life = randRange(0.95, 1.32);
-            r.particles.push({
-              kind: 'note',
-              noteType: k % 2,
-              phase: randRange(0, TAU),
-              x: pl.x + Math.cos(ang) * dist,
-              y: pl.y + Math.sin(ang) * dist - 10,
-              vx: Math.cos(ang) * spdOut,
-              vy: Math.sin(ang) * spdOut * 0.35 - randRange(44, 76),
-              size: isEvo ? randRange(19, 25) : randRange(16, 22),
-              color: notePalette[k % notePalette.length],
-              life,
-              maxLife: life
-            });
+
+        // Lśniący emblemat harfy + drgające struny nad Liskiem przy szarpnięciu akordu!
+        r.harpEmblemTimer = isEvo ? 0.65 : 0.52;
+        r.harpEmblemEvolved = isEvo;
+
+        // Astralna Symfonia: muzyczny magnes przyciągający okoliczne kryształy XP!
+        if (isEvo && st.magnetWave) {
+          const magR = 320 * r.stats.areaMult;
+          for (const pk of r.pickups) {
+            if (pk.type === 'xp' && distSq(pl.x, pl.y, pk.x, pk.y) <= magR * magR) {
+              pk.magnetized = true;
+            }
           }
         }
-        // Synergia Księżycowa Ballada (Harfa + Sierpy): każda fala muzyczna wysyła 2 echa srebrnych sierpów!
+
+        // Synergia Księżycowa Ballada (Harfa + Sierpy): każda salwa nut wysyła 2 echa srebrnych sierpów!
         if (r.activeSynergyIds && r.activeSynergyIds.has('lunar_ballad')) {
-          const baseAng = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
           for (let k = 0; k < 2; k++) {
-            const ang = baseAng + (k === 0 ? 0.28 : -0.28);
+            const ang = baseAng + (k === 0 ? 0.24 : -0.24);
             r.playerProjectiles.push({
               kind: 'crescent',
               sourceId: 'lunar_ballad',
+              evolved: false,
               x: pl.x,
               y: pl.y,
               vx: Math.cos(ang) * 580,
@@ -5208,9 +5644,11 @@
             angle: ang,
             radius: (st.radius || 17) * r.stats.areaMult,
             damage: dmg,
+            baseDamage: dmg,
             bouncesLeft: st.bounces || 5,
             bounceCount: 0,
-            bounceDmgPct: st.bounceDmgPct || 0.22,
+            bounceDmgPct: st.bounceDmgPct || 0.18,
+            maxBounceMult: st.maxBounceMult || (isEvo ? 4.0 : 3.2),
             panBoosted: false,
             life: isEvo ? 7.5 : 5.5,
             hitCooldowns: new Map(),
@@ -5321,6 +5759,42 @@
             life: 3.4
           });
         }
+        this._audio('spell', srcId);
+      } else if (wId === 'totem') {
+        const isEvo = evoId === 'grove_citadel';
+        const srcId = isEvo ? 'grove_citadel' : 'totem';
+        const extraTurrets = (r.fox && r.fox.bonuses && r.fox.bonuses.extraTurrets) || 0;
+        const summonMult = (r.fox && r.fox.bonuses && r.fox.bonuses.summonPowerMult) || 1.0;
+        const maxT = (st.maxTurrets || 1) + extraTurrets;
+        const fwdAng = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1) + randRange(-0.55, 0.55);
+        const rawX = pl.x + Math.cos(fwdAng) * randRange(52, 86);
+        const rawY = pl.y + Math.sin(fwdAng) * randRange(52, 86);
+        const pt = this._findClearGroundPoint(rawX, rawY, 22);
+        const life = (st.turretLife || 12.0) * summonMult;
+        r.turrets.push({
+          sourceId: srcId,
+          evolved: isEvo,
+          x: pt.x,
+          y: pt.y,
+          aimAngle: fwdAng,
+          damage: dmg,
+          fireRate: st.fireRate || 0.72,
+          fireTimer: 0.15,
+          range: (st.range || 340) * r.stats.areaMult,
+          burst: st.burst || 1,
+          pierce: st.pierce || 0,
+          auraFireBoost: st.auraFireBoost || 0,
+          life,
+          maxLife: life,
+          recoil: 0,
+          boosted: false,
+          pulsePhase: Math.random() * TAU
+        });
+        while (r.turrets.length > maxT) {
+          r.turrets.shift();
+        }
+        this._spawnPhysicalBurst(pt.x, pt.y, 'dust_puff', isEvo ? '#9effdf' : '#d6e8c8', 4, 85);
+        this._spawnBurst(pt.x, pt.y - 12, isEvo ? '#5effc6' : '#8ef5b0', 10, 140);
         this._audio('spell', srcId);
       }
     }
@@ -5528,6 +6002,11 @@
             if (pr.evolved) {
               r.shockwaves.push({ kind: 'oak_root', x: pr.x, y: pr.y, radius: expR, t: 0, dur: 0.4 });
             }
+            // Synergia Leśny Ul (Żołędzie + Pszczółki): wybuch żołędzia wypuszcza 2 wściekłe pszczółki!
+            if (r.activeSynergyIds && r.activeSynergyIds.has('forest_hive')) {
+              this._spawnTempBee(pr.x, pr.y, 'forest_hive');
+              this._spawnTempBee(pr.x, pr.y, 'forest_hive');
+            }
             this._spawnPhysicalBurst(pr.x, pr.y, 'shell_chip', '#7a4a24', pr.evolved ? 6 : 4, 155);
             this._spawnBurst(pr.x, pr.y, pr.evolved ? '#80ff66' : '#b8f288', pr.evolved ? 10 : 5, 130);
             r.playerProjectiles.splice(i, 1);
@@ -5576,7 +6055,7 @@
             if (pr.trail.length > 6) pr.trail.shift();
           }
 
-          const defaultSrc = pr.kind === 'crescent' ? 'crescents'
+          const defaultSrc = pr.kind === 'crescent' ? (pr.evolved ? 'blood_eclipse' : 'crescents')
             : pr.kind === 'solarFlare' ? 'sun_crown'
             : pr.kind === 'starShard' ? 'supernova_rain'
             : 'season_cyclone';
@@ -5588,10 +6067,16 @@
               pr.hitIds.add(e);
               this._hitEnemy(e, pr.damage, {
                 sourceId: pr.sourceId || defaultSrc,
-                color: pr.kind === 'crescent' ? '#b4d2ff' : pr.kind === 'cyclonePetal' ? '#ff9b42' : '#ffe066',
+                color: pr.kind === 'crescent' ? (pr.evolved ? '#ff5278' : '#b4d2ff') : pr.kind === 'cyclonePetal' ? '#ff9b42' : '#ffe066',
                 critBonus: pr.critBonus || 0,
+                bleedDps: pr.bleedDps || 0,
                 forceBurn: pr.kind === 'solarFlare'
               });
+              // Zaćmienie Krwawego Księżyca: szkarłatna fala księżycowa przy trafieniu!
+              if (pr.kind === 'crescent' && pr.evolved && !pr.eclipseWaveDone) {
+                pr.eclipseWaveDone = true;
+                r.shockwaves.push({ kind: 'synergy_nova', x: e.x, y: e.y, radius: 74 * r.stats.areaMult, color: '#ff4f7b', t: 0, dur: 0.30 });
+              }
               if (pr.kind === 'starShard' || pr.kind === 'cyclonePetal') {
                 pr.life = 0;
                 break;
@@ -5738,7 +6223,9 @@
             pr.vx = (pr.vx / curSpd) * nextSpd;
             pr.vy = (pr.vy / curSpd) * nextSpd;
             pr.speed = nextSpd;
-            pr.damage = Math.round(pr.damage * (1 + (pr.bounceDmgPct || 0.22)));
+            const baseD = pr.baseDamage || pr.damage;
+            const bMult = Math.min(pr.maxBounceMult || (pr.evolved ? 4.0 : 3.2), 1 + pr.bounceCount * (pr.bounceDmgPct || 0.18));
+            pr.damage = Math.round(baseD * bMult * (pr.panBoosted ? 2.0 : 1.0));
             pr.hitCooldowns.clear();
             this._audioPan(pr.x);
             this._audio('spell', 'duckQuack');
@@ -5782,7 +6269,9 @@
                   pr.vx = (pr.vx / curSpd) * nextSpd;
                   pr.vy = (pr.vy / curSpd) * nextSpd;
                   pr.speed = nextSpd;
-                  pr.damage = Math.round(pr.damage * (1 + (pr.bounceDmgPct || 0.22) * 0.65));
+                  const baseD = pr.baseDamage || pr.damage;
+                  const bMult = Math.min(pr.maxBounceMult || (pr.evolved ? 4.0 : 3.2), 1 + pr.bounceCount * (pr.bounceDmgPct || 0.18));
+                  pr.damage = Math.round(baseD * bMult * (pr.panBoosted ? 2.0 : 1.0));
                   this._audio('spell', 'duckQuack');
                 }
               }
@@ -5861,6 +6350,47 @@
             this._spawnPhysicalBurst(hitTarget.x, hitTarget.y - 8, 'claw_chip', pr.evolved ? '#ffe46b' : '#f7d5e8', 5, 165);
             if (!this.headless) {
               this._addFloatText(hitTarget.x, hitTarget.y - hitTarget.radius - 20, pr.evolved ? 'ZŁOTY KLAP!' : 'KLAP!', pr.evolved ? '#ffe46b' : '#ffd2e4', 1.15);
+            }
+
+            // Synergia Grzybowa Dyscyplina (Kapeć + Purchawka): trafienie wroga w chmurze zarodników detonuje całą chmurę!
+            if (r.activeSynergyIds && r.activeSynergyIds.has('fungal_discipline') && r.sporeClouds && r.sporeClouds.length > 0) {
+              for (let c = r.sporeClouds.length - 1; c >= 0; c--) {
+                const cl = r.sporeClouds[c];
+                const triggerR = (cl.radius || 68) + hitTarget.radius + 16;
+                if (distSq(hitTarget.x, hitTarget.y, cl.x, cl.y) <= triggerR * triggerR) {
+                  r.sporeClouds.splice(c, 1);
+                  const blastR = (cl.radius || 68) * 1.25;
+                  const blastDmg = Math.max(24, Math.round((cl.dps || 24) * 2.2));
+                  for (const e2 of r.enemies) {
+                    if (e2.hp <= 0) continue;
+                    const rr = blastR + e2.radius;
+                    if (distSq(cl.x, cl.y, e2.x, e2.y) <= rr * rr) {
+                      this._hitEnemy(e2, blastDmg, {
+                        sourceId: 'fungal_discipline',
+                        color: '#b4f552',
+                        knockback: 145,
+                        fromX: cl.x,
+                        fromY: cl.y,
+                        isSynergyBurst: true
+                      });
+                    }
+                  }
+                  r.shockwaves.push({
+                    kind: 'synergy_nova',
+                    x: cl.x,
+                    y: cl.y,
+                    radius: blastR,
+                    color: '#aef554',
+                    t: 0,
+                    dur: 0.42
+                  });
+                  this._spawnPhysicalBurst(cl.x, cl.y, 'dust_puff', '#bdf562', 8, 175);
+                  this._audio('synergyBurst');
+                  if (!this.headless) {
+                    this._addFloatText(cl.x, cl.y - 26, 'DETONACJA! 👟🍄', '#c8ff6e', 1.2);
+                  }
+                }
+              }
             }
 
             if ((pr.chainsLeft || 0) > 0) {
@@ -5994,6 +6524,77 @@
             }
           }
           if (hit || pr.life <= 0) r.playerProjectiles.splice(i, 1);
+        } else if (pr.kind === 'harpNote') {
+          if ((pr.delay || 0) > 0) {
+            pr.delay -= dt;
+            if (pr.delay <= 0) {
+              pr.x = pl.x + Math.cos(pr.baseAng || 0) * 16;
+              pr.y = pl.y - 8 + Math.sin(pr.baseAng || 0) * 16;
+            }
+            continue;
+          }
+          pr.life -= dt;
+          pr.age = (pr.age || 0) + dt;
+          const bAng = pr.baseAng || 0;
+          const perpX = -Math.sin(bAng);
+          const perpY = Math.cos(bAng);
+          const waveVel = Math.cos(pr.age * 11 + (pr.wavePhase || 0)) * (pr.evolved ? 175 : 135);
+          pr.x += (pr.vx + perpX * waveVel) * dt;
+          pr.y += (pr.vy + perpY * waveVel) * dt;
+          if (!this.headless) {
+            pr.trail.push({ x: pr.x, y: pr.y });
+            if (pr.trail.length > 7) pr.trail.shift();
+          }
+          const srcId = pr.sourceId || (pr.evolved ? 'astral_symphony' : 'harp');
+          for (const e of r.enemies) {
+            if (e.hp <= 0 || pr.hitIds.has(e)) continue;
+            const radSum = pr.radius + e.radius;
+            if (distSq(pr.x, pr.y, e.x, e.y) <= radSum * radSum) {
+              pr.hitIds.add(e);
+              if (pr.vulnPct > 0) {
+                e.vulnTimer = Math.max(e.vulnTimer || 0, 4.0);
+                e.vulnPct = Math.max(e.vulnPct || 0, pr.vulnPct);
+              }
+              if (pr.bonusDustChance > 0) e.astralMarked = true;
+              this._hitEnemy(e, pr.damage, {
+                sourceId: srcId,
+                color: pr.evolved ? '#f2b8ff' : '#ffe278'
+              });
+              this._spawnBurst(e.x, e.y, pr.evolved ? '#e8b4ff' : '#ffe47a', 3, 95);
+            }
+          }
+          if (pr.life <= 0) r.playerProjectiles.splice(i, 1);
+        } else if (pr.kind === 'turretBolt') {
+          pr.life -= dt;
+          pr.x += pr.vx * dt;
+          pr.y += pr.vy * dt;
+          const srcId = pr.sourceId || (pr.evolved ? 'grove_citadel' : 'totem');
+          const hasFortress = Boolean(r.activeSynergyIds && r.activeSynergyIds.has('living_fortress'));
+          let removeBolt = false;
+          for (const e of r.enemies) {
+            if (e.hp <= 0 || pr.hitIds.has(e)) continue;
+            const radSum = pr.radius + e.radius;
+            if (distSq(pr.x, pr.y, e.x, e.y) <= radSum * radSum) {
+              pr.hitIds.add(e);
+              const bonusSynergy = hasFortress && ((e.stingStacks || 0) > 0 || (e.slowTimer || 0) > 0);
+              const hitDmg = bonusSynergy ? Math.round(pr.damage * 1.25) : pr.damage;
+              this._hitEnemy(e, hitDmg, {
+                sourceId: bonusSynergy ? 'living_fortress' : srcId,
+                color: pr.evolved ? '#ffe680' : '#7ef5a8',
+                knockback: pr.evolved ? 90 : 55,
+                fromX: pr.x,
+                fromY: pr.y
+              });
+              this._spawnBurst(e.x, e.y, pr.evolved ? '#ffe680' : '#8ef5b4', 4, 110);
+              if ((pr.pierceLeft || 0) > 0) {
+                pr.pierceLeft--;
+              } else {
+                removeBolt = true;
+                break;
+              }
+            }
+          }
+          if (removeBolt || pr.life <= 0) r.playerProjectiles.splice(i, 1);
         }
       }
     }
@@ -6022,6 +6623,15 @@
           }
           this._spawnBurst(sf.x, sf.y, '#ffe47a', sf.evolved ? 20 : 12, 190);
           this._addShake(0.12, sf.evolved ? 4.5 : 2.5);
+
+          // Synergia Rój Meteorów (Świetliki + Deszcz Gwiazdek): doładowuje świetliki żarem na 2.5s!
+          if (r.activeSynergyIds && r.activeSynergyIds.has('meteor_swarm')) {
+            const wasOff = (r.fireflyMeteorTimer || 0) <= 0.1;
+            r.fireflyMeteorTimer = 2.5;
+            if (wasOff && !this.headless) {
+              this._addFloatText(r.player.x, r.player.y - 44, 'RÓJ METEORÓW! ✨🌠', '#ffae42', 1.12);
+            }
+          }
 
           // Deszcz Supernowych: zostawia strefy żaru + wystrzeliwuje wtórne odłamki!
           if (sf.evolved) {
@@ -8280,7 +8890,11 @@
       this._resetPointer();
       this.keys = Object.create(null);
 
-      this._audio(victory ? 'victory' : 'gameOver');
+      if (victory) {
+        this._audio('victory');
+      } else if (!(r.dyingAnim && r.dyingAnim.audioPlayed)) {
+        this._audio('gameOver');
+      }
 
       const { stardustEarned, metaResult } = this._recordMetaProgress(victory);
 
@@ -8912,6 +9526,23 @@
         ySorted.push({ kind: 'clone', sortY: mc.y, mc });
         lights.push({ x: mc.x, y: mc.y - 16, r: 130, color: '#b7c9ff', intensity: 0.95 });
       }
+      if (r.turrets && r.turrets.length > 0) {
+        for (let i = 0; i < r.turrets.length; i++) {
+          const tur = r.turrets[i];
+          if (tur.x < worldLeft || tur.x > worldRight || tur.y < worldTop || tur.y > worldBottom) continue;
+          ySorted.push({ kind: 'turret', sortY: tur.y, tur });
+          lights.push({
+            x: tur.x,
+            y: tur.y - 18,
+            r: tur.evolved ? 155 : 115,
+            color: tur.evolved ? '#ffe278' : '#7ef5a8',
+            intensity: tur.boosted ? 1.0 : 0.78
+          });
+        }
+      }
+      if (r.hiveCompanion) {
+        lights.push({ x: r.hiveCompanion.x, y: r.hiveCompanion.y, r: 115, color: '#ffd858', intensity: 0.82 });
+      }
       if (r.ult && r.ult.active && r.fox.id === 'moon' && r.ult.orbits.length > 0) {
         for (let i = 0; i < r.ult.orbits.length; i++) {
           const cl = r.ult.orbits[i];
@@ -9113,6 +9744,16 @@
           vfx.drawProp(ctx, this.assets, { type: 'chest', x: item.ch.x, y: item.ch.y, scale: 1.05, seed: item.ch.seed }, this.time);
         } else if (item.kind === 'clone') {
           this._renderMoonClone(ctx, vfx, item.mc);
+        } else if (item.kind === 'turret' && typeof vfx.drawSummonObject === 'function') {
+          const tur = item.tur;
+          vfx.drawSummonObject(ctx, 'turret', tur.x, tur.y, {
+            aimAngle: tur.aimAngle || 0,
+            recoil: tur.recoil || 0,
+            evolved: tur.evolved,
+            boosted: tur.boosted,
+            lifeFrac: clamp(tur.life / Math.max(0.1, tur.maxLife || 16), 0, 1),
+            time: this.time
+          });
         } else if (item.kind === 'ult_clone') {
           const img = this.assets[r.fox.asset];
           const sz = fitSpriteSize(img, 64);
@@ -9131,19 +9772,35 @@
         }
       }
 
-      // 10. Zaklęcia nad postaciami (Świetliki, Pszczółki, Pociski, Błyskawice, Uderzenia Gwiazd)
+      // 10. Zaklęcia nad postaciami (Świetliki, Pszczółki, Towarzysz Ul, Emblemat Harfy, Pociski, Błyskawice, Uderzenia Gwiazd)
       if (r._currentFireflyOrbs && r.weapons.fireflies > 0) {
         const lvl = r.evolutions.fireflies ? 6 : r.weapons.fireflies;
+        const meteorBoost = (r.fireflyMeteorTimer || 0) > 0;
         for (let i = 0; i < r._currentFireflyOrbs.length; i++) {
           const orb = r._currentFireflyOrbs[i];
-          vfx.drawSpellFirefly(ctx, orb.x, orb.y, r.fireflyTrails[i], this.time, lvl);
-          lights.push({ x: orb.x, y: orb.y, r: 75, color: lvl >= 6 ? '#ffb84d' : '#ffe066', intensity: 0.75 });
+          vfx.drawSpellFirefly(ctx, orb.x, orb.y, r.fireflyTrails[i], this.time, meteorBoost ? 6 : lvl);
+          lights.push({ x: orb.x, y: orb.y, r: 75, color: meteorBoost ? '#ff8b38' : (lvl >= 6 ? '#ffb84d' : '#ffe066'), intensity: meteorBoost ? 0.92 : 0.75 });
         }
+      }
+
+      if (r.hiveCompanion && typeof vfx.drawSummonObject === 'function') {
+        vfx.drawSummonObject(ctx, 'hive', r.hiveCompanion.x, r.hiveCompanion.y, {
+          time: this.time,
+          bob: Math.sin(this.time * 3.6) * 4
+        });
       }
 
       for (let i = 0; i < r.bees.length; i++) {
         const bee = r.bees[i];
         vfx.drawSpellBee(ctx, bee.x, bee.y, bee.angle, bee.trail, this.time);
+      }
+
+      if ((r.harpEmblemTimer || 0) > 0 && typeof vfx.drawSummonObject === 'function') {
+        vfx.drawSummonObject(ctx, 'harpEmblem', pl.x, pl.y - 44, {
+          evolved: r.harpEmblemEvolved,
+          alpha: clamp(r.harpEmblemTimer / 0.25, 0, 1),
+          time: this.time
+        });
       }
 
       if (r.brooms && typeof vfx.drawJokeObject === 'function') {
@@ -9163,10 +9820,29 @@
           vfx.drawSpellLantern(ctx, pr.x, pr.y, pr.angle, this.time, pr.evolved);
           lights.push({ x: pr.x, y: pr.y, r: 95, color: '#ff9642', intensity: 0.85 });
         } else if (pr.kind === 'crescent') {
-          vfx.drawSpellCrescent(ctx, pr.x, pr.y, pr.angle, pr.radius, clamp(pr.life / pr.maxLife, 0, 1), this.time);
+          vfx.drawSpellCrescent(ctx, pr.x, pr.y, pr.angle, pr.radius, clamp(pr.life / pr.maxLife, 0, 1), this.time, pr.evolved);
         } else if (pr.kind === 'comet' && typeof vfx.drawSpellComet === 'function') {
           vfx.drawSpellComet(ctx, pr.x, pr.y, pr.vx, pr.vy, pr.radius, pr.trail, pr.evolved, this.time);
           lights.push({ x: pr.x, y: pr.y, r: pr.evolved ? 130 : 100, color: '#ff9648', intensity: 0.95 });
+        } else if (pr.kind === 'harpNote' && typeof vfx.drawSummonObject === 'function') {
+          if ((pr.delay || 0) <= 0) {
+            vfx.drawSummonObject(ctx, 'harpNote', pr.x, pr.y, {
+              evolved: pr.evolved,
+              noteType: pr.noteType,
+              colorIdx: pr.colorIdx,
+              radius: pr.radius,
+              trail: pr.trail,
+              alpha: clamp(pr.life / Math.min(0.22, pr.maxLife || 0.5), 0, 1),
+              time: this.time
+            });
+          }
+        } else if (pr.kind === 'turretBolt' && typeof vfx.drawSummonObject === 'function') {
+          vfx.drawSummonObject(ctx, 'turretBolt', pr.x, pr.y, {
+            angle: pr.angle || 0,
+            radius: pr.radius || 10,
+            evolved: pr.evolved,
+            time: this.time
+          });
         } else if ((pr.kind === 'duck' || pr.kind === 'slipper' || pr.kind === 'puffball' || pr.kind === 'deflected') && typeof vfx.drawJokeObject === 'function') {
           const hopFrac = pr.kind === 'puffball' ? clamp(1 - (pr.hopTimer || 0) / Math.max(0.05, pr.hopDur || 0.42), 0, 1) : 0;
           vfx.drawJokeObject(ctx, pr.kind, pr.x, pr.y, {
@@ -9344,23 +10020,150 @@
       const sz = (useAtlas || inTurnPivot) ? { w: 96, h: 96 } : fitSpriteSize(baseImg, 76);
       const anchorY = (useAtlas || inTurnPivot) ? 0.9375 : 0.78;
 
-      // Subtelny złoty wskaźnik kierunku (pomaga celować Sierpami i Bumerangiem)
-      const aimAng = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
-      ctx.save();
-      ctx.translate(pl.x + Math.cos(aimAng) * 34, pl.y + 4 + Math.sin(aimAng) * 24);
-      ctx.rotate(aimAng);
-      ctx.fillStyle = 'rgba(255, 232, 148, 0.55)';
-      ctx.strokeStyle = 'rgba(20, 14, 6, 0.45)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(6, 0);
-      ctx.lineTo(-3, -4.5);
-      ctx.lineTo(-1, 0);
-      ctx.lineTo(-3, 4.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
+      // Subtelny złoty wskaźnik kierunku (ukryty gdy lisek poległ!)
+      if (!r.dyingAnim) {
+        const aimAng = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
+        ctx.save();
+        ctx.translate(pl.x + Math.cos(aimAng) * 34, pl.y + 4 + Math.sin(aimAng) * 24);
+        ctx.rotate(aimAng);
+        ctx.fillStyle = 'rgba(255, 232, 148, 0.55)';
+        ctx.strokeStyle = 'rgba(20, 14, 6, 0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(6, 0);
+        ctx.lineTo(-3, -4.5);
+        ctx.lineTo(-1, 0);
+        ctx.lineTo(-3, 4.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Kinowa animacja porażki Liska (3 fazy + unikalny motyw dla każdego z 6 lisków!)
+      if (r.dyingAnim) {
+        const da = r.dyingAnim;
+        const p = clamp(da.t / Math.max(0.1, da.dur || 2.05), 0, 1);
+        const fDir = da.fallDir || -1;
+        let dX = pl.x;
+        let dY = pl.y;
+        let dHop = 0;
+        let dTilt = 0;
+        let dSX = 1;
+        let dSY = 1;
+        if (da.t < 0.44) {
+          const u = clamp(da.t / 0.44, 0, 1);
+          dHop = Math.sin(u * Math.PI) * 28;
+          dX += fDir * (u * 14);
+          dTilt = fDir * (u * 1.18);
+          dSX = 1.04 - 0.08 * Math.sin(u * Math.PI);
+          dSY = 0.96 + 0.12 * Math.sin(u * Math.PI);
+        } else {
+          const settle = clamp((da.t - 0.44) / 0.22, 0, 1);
+          const bounce = Math.sin(settle * Math.PI) * (1 - settle) * 5.5;
+          const pant = Math.sin(this.time * 3.8);
+          dHop = bounce;
+          dX += fDir * 14;
+          dY += 8;
+          dTilt = fDir * (1.18 + 0.14 * settle);
+          dSX = 1.07 + pant * 0.025;
+          dSY = 0.88 - pant * 0.025;
+        }
+        const fadeOut = p > 0.78 ? lerp(1, 0.72, (p - 0.78) / 0.22) : 1;
+        const hurtRect = useAtlas ? { sx: 0, sy: 3 * CELL, sw: CELL, sh: CELL } : null;
+        const foxImg = useAtlas ? atlasImg : baseImg;
+
+        // Miękka aureola pod poległym liskiem
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = r.fox.palette.accent || '#ff9eb8';
+        ctx.globalAlpha = (1 - p * 0.45) * 0.55;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(dX, pl.y + 6, 36 + p * 12, 15 + p * 5, 0, 0, TAU);
+        ctx.stroke();
+        ctx.restore();
+
+        // Sam lisek (przewrotka + spoczynek na boku)
+        vfx.drawSpriteEntity(ctx, foxImg, dX, dY, sz.w, sz.h, {
+          srcRect: hurtRect,
+          anchorY,
+          facing: pl.facing,
+          facingScale: pl.facing < 0 ? -1 : 1,
+          hopY: dHop,
+          scaleX: dSX,
+          scaleY: dSY,
+          tilt: dTilt,
+          flash: pl.hitFlash,
+          shadowRadius: 30,
+          shadowAlpha: 0.36 * fadeOut,
+          glowColor: r.fox.palette.lightColor,
+          glowRadius: 32 * (1 - p * 0.4),
+          alpha: fadeOut,
+          time: this.time
+        });
+
+        // Unikalny bajkowy motyw pożegnalny konkretnego Liska!
+        if (da.foxId === 'royal' && typeof vfx.drawSummonObject === 'function') {
+          vfx.drawSummonObject(ctx, 'fallen_crown', da.crownX, da.crownY, { rot: da.crownRot, time: this.time });
+        } else if (da.foxId === 'moon' && da.t > 0.35) {
+          const sp = clamp((da.t - 0.35) / 1.5, 0, 1);
+          const spiritA = Math.sin(sp * Math.PI) * 0.48;
+          vfx.drawSpriteEntity(ctx, foxImg, dX, dY - 10 - sp * 46, sz.w, sz.h, {
+            srcRect: useAtlas ? { sx: 0, sy: 0, sw: CELL, sh: CELL } : null,
+            anchorY,
+            facing: pl.facing,
+            facingScale: pl.facing < 0 ? -1 : 1,
+            alpha: spiritA,
+            shadowAlpha: 0,
+            glowColor: '#b8ccff',
+            glowRadius: 52,
+            time: this.time
+          });
+        } else if (da.foxId === 'star' && da.t > 0.30) {
+          const sp = clamp((da.t - 0.30) / 1.4, 0, 1);
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = '#ffe878';
+          ctx.globalAlpha = Math.sin(sp * Math.PI) * 0.92;
+          for (let k = 0; k < 5; k++) {
+            const a = -Math.PI * 0.85 + (k / 4) * Math.PI * 0.7;
+            const sx2 = dX + Math.cos(a) * (30 + sp * 22);
+            const sy2 = dY - 22 + Math.sin(a) * (20 + sp * 16) - sp * 26;
+            ctx.beginPath();
+            ctx.arc(sx2, sy2, 3.2 + (k % 2) * 1.4, 0, TAU);
+            ctx.fill();
+          }
+          ctx.restore();
+        } else if (da.foxId === 'frost' && da.t > 0.25) {
+          const sp = clamp((da.t - 0.25) / 1.5, 0, 1);
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = '#b4f4ff';
+          ctx.globalAlpha = (1 - sp * 0.65) * 0.8;
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.ellipse(dX, pl.y + 4, 24 + sp * 42, 11 + sp * 18, 0, 0, TAU);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Wirujące bajkowe gwiazdki oszołomienia nad głową poległego liska
+        if (da.t >= 0.32 && typeof vfx.drawJokeObject === 'function') {
+          const headX = dX + fDir * 20;
+          const headY = dY - 28;
+          vfx.drawJokeObject(ctx, 'dizzy_stars', headX, headY, { radius: 18, confused: false, time: this.time });
+        }
+
+        // Pęknięte rubinowe serduszko (100% czytelny sygnał: skończyło się HP!)
+        if (da.t < 1.38 && typeof vfx.drawSummonObject === 'function') {
+          const hpP = clamp(da.t / 1.38, 0, 1);
+          const hA = hpP < 0.15 ? hpP / 0.15 : (hpP > 0.72 ? (1 - hpP) / 0.28 : 1);
+          const hScale = 1.0 + Math.sin(Math.min(1, da.t * 4) * Math.PI) * 0.28;
+          vfx.drawSummonObject(ctx, 'broken_heart', dX, dY - 56 - hpP * 26, { scale: hScale, alpha: hA, time: this.time });
+        }
+        return;
+      }
 
       // Magiczny krąg lewitacji pod Liskiem podczas Wielkiego Czaru (Ultimate)
       if (r.ult && r.ult.active) {

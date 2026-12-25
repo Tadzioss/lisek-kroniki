@@ -1841,9 +1841,34 @@
           break;
         }
 
+        // Summoner Guardian Turret wooden planting THUNK + emerald crystal chime
+        case 'totem':
+        case 'grove_citadel': {
+          const evo = weaponId === 'grove_citadel';
+          this._playTone({ freq: 145, freqEnd: 72, dur: 0.14, type: 'triangle', vol: 0.088, attack: 0.004, time: t });
+          this._playTone({ freq: evo ? 784 : 659, freqEnd: evo ? 1175 : 880, dur: 0.22, type: 'sine', vol: 0.068, attack: 0.012, time: t + 0.04 });
+          this._playTone({ freq: evo ? 1175 : 988, freqEnd: evo ? 1568 : 1318, dur: 0.20, type: 'triangle', vol: 0.046, attack: 0.01, time: t + 0.08 });
+          break;
+        }
+
+        // Crisp rapid Guardian Turret crystal dart shot
+        case 'turretShot': {
+          const p = 0.94 + Math.random() * 0.14;
+          this._playTone({ freq: 880 * p, freqEnd: 460 * p, dur: 0.075, type: 'triangle', vol: 0.042, attack: 0.003, time: t });
+          break;
+        }
+
+        // Blood Eclipse resonant dark-crimson slash
+        case 'blood_eclipse': {
+          this._playTone({ freq: 310, freqEnd: 148, dur: 0.22, type: 'sawtooth', vol: 0.058, attack: 0.006, time: t });
+          this._playTone({ freq: 620, freqEnd: 930, dur: 0.18, type: 'sine', vol: 0.052, attack: 0.005, time: t + 0.02 });
+          break;
+        }
+
         // Cute, soft fairy-bee buzz (warm modulated hum)
         case 'bees':
         case 'bee':
+        case 'hive_queen':
         case 'honey_bees': {
           const osc = ctx.createOscillator();
           osc.type = 'triangle';

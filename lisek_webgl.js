@@ -2220,6 +2220,53 @@ void main() {
             g.restore();
           });
         }
+        if (typeof vfx.drawSummonObject === 'function') {
+          this.stamps.turret_base = this._bakeStamp(128, 128, (g) => {
+            g.save(); g.translate(64, 92); g.scale(2.1, 2.1);
+            vfx.drawSummonObject(g, 'turret_base', 0, 0, { evolved: false, time: 0 });
+            g.restore();
+          });
+          this.stamps.turret_base_evo = this._bakeStamp(128, 128, (g) => {
+            g.save(); g.translate(64, 94); g.scale(2.05, 2.05);
+            vfx.drawSummonObject(g, 'turret_base', 0, 0, { evolved: true, time: 0 });
+            g.restore();
+          });
+          this.stamps.turret_head = this._bakeStamp(96, 96, (g) => {
+            g.save(); g.translate(44, 48); g.scale(2.0, 2.0);
+            vfx.drawSummonObject(g, 'turret_head', 0, 0, { aimAngle: 0, evolved: false, time: 0 });
+            g.restore();
+          });
+          this.stamps.turret_head_evo = this._bakeStamp(96, 96, (g) => {
+            g.save(); g.translate(42, 48); g.scale(1.9, 1.9);
+            vfx.drawSummonObject(g, 'turret_head', 0, 0, { aimAngle: 0, evolved: true, time: 0 });
+            g.restore();
+          });
+          this.stamps.hive_queen = this._bakeStamp(112, 112, (g) => {
+            g.save(); g.translate(56, 62); g.scale(1.9, 1.9);
+            vfx.drawSummonObject(g, 'hive', 0, 0, { bob: 0, time: 0 });
+            g.restore();
+          });
+          this.stamps.turret_bolt = this._bakeStamp(72, 72, (g) => {
+            g.save(); g.translate(36, 36); g.scale(2.1, 2.1);
+            vfx.drawSummonObject(g, 'turretBolt', 0, 0, { angle: 0, radius: 10, evolved: false, time: 0 });
+            g.restore();
+          });
+          this.stamps.turret_bolt_evo = this._bakeStamp(72, 72, (g) => {
+            g.save(); g.translate(36, 36); g.scale(2.1, 2.1);
+            vfx.drawSummonObject(g, 'turretBolt', 0, 0, { angle: 0, radius: 11, evolved: true, time: 0 });
+            g.restore();
+          });
+          this.stamps.broken_heart = this._bakeStamp(72, 72, (g) => {
+            g.save(); g.translate(36, 36); g.scale(1.85, 1.85);
+            vfx.drawSummonObject(g, 'broken_heart', 0, 0, { scale: 1, time: 0 });
+            g.restore();
+          });
+          this.stamps.fallen_crown = this._bakeStamp(72, 72, (g) => {
+            g.save(); g.translate(36, 40); g.scale(2.0, 2.0);
+            vfx.drawSummonObject(g, 'fallen_crown', 0, 0, { rot: 0, time: 0 });
+            g.restore();
+          });
+        }
       }
 
       // Edge indicator icon stamps
@@ -3449,6 +3496,40 @@ void main() {
           this._drawPropGL({ type: 'chest', x: item.ch.x, y: item.ch.y, scale: 1.05, seed: item.ch.seed }, A, PROP_SPECS, time, 1);
         } else if (item.kind === 'clone') {
           this._drawMoonCloneGL(engine, item.mc, time);
+        } else if (item.kind === 'turret') {
+          const tur = item.tur;
+          const evo = Boolean(tur.evolved);
+          const aim = tur.aimAngle || 0;
+          const recoil = tur.recoil || 0;
+          const bob = Math.sin(time * 4.2 + tur.x * 0.03) * 1.6;
+          const lifeFrac = clamp(tur.life / Math.max(0.1, tur.maxLife || 16), 0, 1);
+          const auraR = evo ? 42 : 34;
+          if (tur.boosted) {
+            this._drawCircleSDF(tur.x, tur.y + 3, auraR * 1.12, auraR * 0.50, 1.0, 0.88, 0.36, 0.48 * spellAlpha, 0.86, true);
+          } else {
+            this._drawCircleSDF(tur.x, tur.y + 3, auraR, auraR * 0.45, evo ? 0.52 : 0.44, 0.96, evo ? 0.78 : 0.58, 0.28 * spellAlpha, 0.88, true);
+          }
+          const bSt = evo ? this.stamps.turret_base_evo : this.stamps.turret_base;
+          const hSt = evo ? this.stamps.turret_head_evo : this.stamps.turret_head;
+          this._setBlend('normal');
+          if (bSt) {
+            const bSz = evo ? 64 : 60;
+            this._drawTexRect(bSt, tur.x, tur.y, bSz, bSz, 0.72, 0, false, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+          }
+          const hx = tur.x - Math.cos(aim) * recoil * 5.5;
+          const hy = tur.y - 23 + bob - Math.sin(aim) * recoil * 5.5;
+          if (hSt) {
+            const hSz = evo ? 52 : 48;
+            this._drawTexRect(hSt, hx, hy, hSz, hSz, 0.5, aim, false, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+          }
+          // Compact lifespan bar beneath turret
+          const bw = 28;
+          this._drawLineQuad(tur.x - bw * 0.5, tur.y + 11, tur.x + bw * 0.5, tur.y + 11, 4.0, 0.08, 0.11, 0.09, 0.72, false);
+          if (lifeFrac > 0.01) {
+            const fc = tur.boosted ? [1.0, 0.90, 0.38] : (evo ? [0.44, 0.96, 0.78] : [0.48, 0.92, 0.54]);
+            this._drawLineQuad(tur.x - bw * 0.5 + 1, tur.y + 11, tur.x - bw * 0.5 + 1 + (bw - 2) * lifeFrac, tur.y + 11, 2.2, fc[0], fc[1], fc[2], 0.95, false);
+          }
+          this._queueGlow(hx + Math.cos(aim) * 10, hy + Math.sin(aim) * 10, evo ? 26 : 20, evo ? '#ffe478' : '#7ef5a8', (tur.boosted ? 0.62 : 0.40) * spellAlpha);
         } else if (item.kind === 'ult_clone') {
           const img = A[r.fox.asset];
           if (isImageReady(img)) {
@@ -3470,36 +3551,64 @@ void main() {
       // ---- PASS 4: SPELLS OVER CHARACTERS & ALL PARTICLES (Batched!) ----
       if (r._currentFireflyOrbs && r.weapons.fireflies > 0) {
         const lvl = r.evolutions.fireflies ? 6 : r.weapons.fireflies;
-        const col = lvl >= 6 ? '#ffb84d' : '#ffe066';
-        // Korona Słońca (ewolucja Świetlików): delikatny świetlisty pierścień łączący słoneczne świetliki wokół Liska!
-        if (lvl >= 6 && r._currentFireflyOrbs.length > 0) {
+        const meteorBoost = (r.fireflyMeteorTimer || 0) > 0;
+        const col = meteorBoost ? '#ff8b38' : (lvl >= 6 ? '#ffb84d' : '#ffe066');
+        // Korona Słońca (ewolucja Świetlików) lub Rój Meteorów: świetlisty pierścień łączący świetliki!
+        if ((lvl >= 6 || meteorBoost) && r._currentFireflyOrbs.length > 0) {
           const orb0 = r._currentFireflyOrbs[0];
           const crownR = Math.hypot(orb0.x - pl.x, orb0.y - pl.y);
           if (crownR > 16) {
-            this._drawCircleSDF(pl.x, pl.y, crownR, crownR, 1.0, 0.80, 0.34, 0.28 * spellAlpha, 0.94, true);
+            this._drawCircleSDF(pl.x, pl.y, crownR, crownR, 1.0, meteorBoost ? 0.56 : 0.80, meteorBoost ? 0.22 : 0.34, (meteorBoost ? 0.36 : 0.28) * spellAlpha, 0.94, true);
           }
         }
         for (let i = 0; i < r._currentFireflyOrbs.length; i++) {
           const orb = r._currentFireflyOrbs[i];
           const orbAng = Math.atan2(orb.y - pl.y, orb.x - pl.x) + Math.PI * 0.5;
           const buzz = 0.88 + 0.22 * Math.sin(time * 42 + i * 2.1);
-          const fSz = (lvl >= 6 ? 32 : 26);
-          this._drawRibbon(r.fireflyTrails[i], orb.x, orb.y, lvl >= 6 ? 12 : 9, col, '#ffffff', 0.85 * spellAlpha);
-          this._drawGlow(orb.x, orb.y, lvl >= 6 ? 28 : 21, col, 0.72 * spellAlpha);
+          const fSz = (lvl >= 6 || meteorBoost ? 32 : 26);
+          this._drawRibbon(r.fireflyTrails[i], orb.x, orb.y, (lvl >= 6 || meteorBoost) ? 11 : 8, col, '#ffffff', 0.72 * spellAlpha);
+          this._drawGlow(orb.x, orb.y, (lvl >= 6 || meteorBoost) ? 24 : 19, col, 0.48 * spellAlpha);
           this._setBlend('additive');
-          this._drawTexRect(this.stamps.firefly_bug, orb.x, orb.y, fSz * buzz, fSz, 0.5, orbAng, false, 1.0, lvl >= 6 ? 0.84 : 0.98, lvl >= 6 ? 0.50 : 0.78, 0.96 * spellAlpha, 0, 0, 0, 1, 1);
-          this._drawTexRect(this.stamps.sparkle, orb.x, orb.y, lvl >= 6 ? 19 : 14, lvl >= 6 ? 19 : 14, 0.5, time * 5 + i, false, 1, 0.98, 0.86, 0.88 * spellAlpha, 0, 0, 0, 1, 1);
-          lights.push({ x: orb.x, y: orb.y, r: 78, color: col, intensity: 0.78 });
+          this._drawTexRect(this.stamps.firefly_bug, orb.x, orb.y, fSz * buzz, fSz, 0.5, orbAng, false, 1.0, meteorBoost ? 0.62 : (lvl >= 6 ? 0.84 : 0.98), meteorBoost ? 0.28 : (lvl >= 6 ? 0.50 : 0.78), 0.92 * spellAlpha, 0, 0, 0, 1, 1);
+          this._drawTexRect(this.stamps.sparkle, orb.x, orb.y, (lvl >= 6 || meteorBoost) ? 16 : 13, (lvl >= 6 || meteorBoost) ? 16 : 13, 0.5, time * 5 + i, false, 1, 0.98, 0.86, 0.76 * spellAlpha, 0, 0, 0, 1, 1);
+          lights.push({ x: orb.x, y: orb.y, r: 74, color: col, intensity: meteorBoost ? 0.76 : 0.68 });
         }
+      }
+
+      if (r.hiveCompanion && this.stamps.hive_queen) {
+        const hc = r.hiveCompanion;
+        const hbob = Math.sin(time * 3.8) * 4.5;
+        this._drawGlow(hc.x, hc.y + hbob, 30, '#ffd858', 0.26 * spellAlpha);
+        this._setBlend('normal');
+        this._drawTexRect(this.stamps.hive_queen, hc.x, hc.y + hbob, 58, 58, 0.52, Math.sin(time * 2.6) * 0.08, false, 1, 1, 1, 1, 0, 0, 0, 1, 1);
       }
 
       for (let i = 0; i < r.bees.length; i++) {
         const bee = r.bees[i];
-        const bSz = 36 + Math.sin(time * 48 + i * 1.9) * 3.2;
-        this._drawRibbon(bee.trail, bee.x, bee.y, 7, '#ffd858', '#fff8d4', 0.72 * spellAlpha);
-        this._drawGlow(bee.x, bee.y, 20, '#ffd858', 0.42 * spellAlpha);
+        const bSz = (bee.evolved ? 40 : 36) + Math.sin(time * 48 + i * 1.9) * 3.2;
+        this._drawRibbon(bee.trail, bee.x, bee.y, bee.evolved ? 8.5 : 7, bee.evolved ? '#ffbe30' : '#ffd858', '#fff8d4', 0.62 * spellAlpha);
+        this._drawGlow(bee.x, bee.y, bee.evolved ? 20 : 17, bee.evolved ? '#ffc438' : '#ffd858', 0.28 * spellAlpha);
         this._setBlend('normal');
         this._drawTexRect(this.stamps.bee, bee.x, bee.y, bSz, bSz, 0.5, bee.angle, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1);
+      }
+
+      if ((r.harpEmblemTimer || 0) > 0 && this.stamps.harp_emblem) {
+        const evo = Boolean(r.harpEmblemEvolved);
+        const hFade = clamp(r.harpEmblemTimer / 0.25, 0, 1) * spellAlpha;
+        const hx = pl.x + 28;
+        const hy = pl.y - 58 - (1 - hFade) * 6;
+        const hSz = evo ? 62 : 54;
+        this._drawGlow(hx, hy, hSz * 0.62, evo ? '#c892ff' : '#ffe066', hFade * 0.22);
+        this._setBlend('additive');
+        this._drawTexRect(this.stamps.harp_emblem, hx, hy, hSz, hSz, 0.5, Math.sin(time * 8) * 0.06, false, 1.0, evo ? 0.90 : 0.98, evo ? 1.0 : 0.76, hFade * 0.78, 0, 0, 0, 1, 1);
+        for (let s = 0; s < 5; s++) {
+          const frac = (s - 2) / 2;
+          const sx = hx + frac * (evo ? 18 : 15);
+          const sH = (evo ? 25 : 20) - Math.abs(frac) * 7;
+          const vib = Math.sin(time * 52 + s * 1.7) * 3.4 * hFade;
+          this._drawLineQuad(sx, hy - sH * 0.5, sx + vib, hy, 1.6, evo && (s & 1) ? 0.72 : 1.0, evo && (s & 1) ? 0.90 : 0.94, evo && (s & 1) ? 1.0 : 0.58, hFade * 0.50, true);
+          this._drawLineQuad(sx + vib, hy, sx, hy + sH * 0.5, 1.6, evo && (s & 1) ? 0.72 : 1.0, evo && (s & 1) ? 0.90 : 0.94, evo && (s & 1) ? 1.0 : 0.58, hFade * 0.50, true);
+        }
       }
 
       if (r.brooms && r.brooms.length > 0) {
@@ -3554,18 +3663,59 @@ void main() {
           this._drawTexRect(this.stamps.sparkle, pr.x, pr.y - 4, 16, 16, 0.5, time * 7 + i, false, 1.0, 0.90, 0.55, 0.72 * spellAlpha, 0, 0, 0, 1, 1);
           lights.push({ x: pr.x, y: pr.y, r: 95, color: '#ff9642', intensity: 0.85 });
         } else if (pr.kind === 'crescent') {
+          const evo = Boolean(pr.evolved);
           const lifeA = clamp(pr.life / pr.maxLife, 0, 1) * spellAlpha;
           const sz = Math.max(52, (pr.radius || 32) * 2.55);
           this._setBlend('additive');
-          // Srebrno-księżycowa poświata echa za pędzącym Sierpem
           const bx = pr.x - (pr.vx || 0) * 0.032;
           const by = pr.y - (pr.vy || 0) * 0.032;
-          this._drawTexRect(this.stamps.crescent, bx, by, sz * 0.94, sz * 0.94, 0.5, pr.angle, false, 0.56, 0.78, 1.0, lifeA * 0.42, 0, 0, 0, 1, 1);
-          this._drawTexRect(this.stamps.crescent, pr.x, pr.y, sz, sz, 0.5, pr.angle, false, 0.82, 0.93, 1.0, lifeA, 0, 0, 0, 1, 1);
-          const gx = pr.x + Math.cos(pr.angle) * (sz * 0.26);
-          const gy = pr.y + Math.sin(pr.angle) * (sz * 0.26);
-          this._drawTexRect(this.stamps.sparkle, gx, gy, 20, 20, 0.5, time * 6 + i, false, 0.86, 0.96, 1.0, lifeA * 0.92, 0, 0, 0, 1, 1);
-          lights.push({ x: pr.x, y: pr.y, r: 80, color: '#9ed2ff', intensity: 0.65 * lifeA });
+          if (evo) {
+            // Zaćmienie Krwawego Księżyca: szkarłatno-purpurowe ostrze z krwawym echem!
+            this._drawGlow(pr.x, pr.y, sz * 0.55, '#ff3660', lifeA * 0.50);
+            this._setBlend('additive');
+            this._drawTexRect(this.stamps.crescent, bx, by, sz * 0.94, sz * 0.94, 0.5, pr.angle, false, 0.68, 0.10, 0.34, lifeA * 0.52, 0, 0, 0, 1, 1);
+            this._drawTexRect(this.stamps.crescent, pr.x, pr.y, sz, sz, 0.5, pr.angle, false, 1.0, 0.28, 0.44, lifeA, 0, 0, 0, 1, 1);
+            const gx = pr.x + Math.cos(pr.angle) * (sz * 0.26);
+            const gy = pr.y + Math.sin(pr.angle) * (sz * 0.26);
+            this._drawTexRect(this.stamps.sparkle, gx, gy, 24, 24, 0.5, time * 6 + i, false, 1.0, 0.72, 0.84, lifeA * 0.96, 0, 0, 0, 1, 1);
+            lights.push({ x: pr.x, y: pr.y, r: 100, color: '#ff4268', intensity: 0.80 * lifeA });
+          } else {
+            this._drawTexRect(this.stamps.crescent, bx, by, sz * 0.94, sz * 0.94, 0.5, pr.angle, false, 0.56, 0.78, 1.0, lifeA * 0.42, 0, 0, 0, 1, 1);
+            this._drawTexRect(this.stamps.crescent, pr.x, pr.y, sz, sz, 0.5, pr.angle, false, 0.82, 0.93, 1.0, lifeA, 0, 0, 0, 1, 1);
+            const gx = pr.x + Math.cos(pr.angle) * (sz * 0.26);
+            const gy = pr.y + Math.sin(pr.angle) * (sz * 0.26);
+            this._drawTexRect(this.stamps.sparkle, gx, gy, 20, 20, 0.5, time * 6 + i, false, 0.86, 0.96, 1.0, lifeA * 0.92, 0, 0, 0, 1, 1);
+            lights.push({ x: pr.x, y: pr.y, r: 80, color: '#9ed2ff', intensity: 0.65 * lifeA });
+          }
+        } else if (pr.kind === 'harpNote') {
+          if ((pr.delay || 0) > 0) continue;
+          const evo = Boolean(pr.evolved);
+          const lifeA = clamp(pr.life / Math.min(0.22, pr.maxLife || 0.5), 0, 1) * spellAlpha;
+          let nr = 1.0, ng = 0.92, nb = 0.52, hexCol = '#ffe266';
+          if (evo) {
+            if (pr.colorIdx === 1) { nr = 0.52; ng = 0.96; nb = 1.0; hexCol = '#7ef4ff'; }
+            else if (pr.colorIdx === 2) { nr = 0.92; ng = 0.64; nb = 1.0; hexCol = '#e69cff'; }
+            else { nr = 1.0; ng = 0.94; nb = 0.64; hexCol = '#ffe878'; }
+          } else if (pr.colorIdx === 1) {
+            nr = 1.0; ng = 0.98; nb = 0.82; hexCol = '#fff4b0';
+          }
+          this._drawRibbon(pr.trail, pr.x, pr.y, evo ? 9.5 : 7.5, hexCol, '#ffffff', 0.78 * lifeA);
+          this._drawGlow(pr.x, pr.y, evo ? 26 : 21, hexCol, 0.50 * lifeA);
+          this._setBlend('additive');
+          const nTex = pr.noteType ? this.stamps.note_beamed : this.stamps.note_eighth;
+          const nSz = (evo ? 35 : 30) * (0.88 + 0.14 * Math.sin(time * 12 + i));
+          const nRot = Math.sin(time * 7.5 + (pr.wavePhase || 0)) * 0.22;
+          this._drawTexRect(nTex, pr.x, pr.y, nSz, nSz, 0.5, nRot, false, nr, ng, nb, 0.98 * lifeA, 0, 0, 0, 1, 1);
+          this._drawTexRect(this.stamps.sparkle, pr.x + 8, pr.y - 8, 12, 12, 0.5, time * 6 + i, false, nr, ng, nb, 0.72 * lifeA, 0, 0, 0, 1, 1);
+        } else if (pr.kind === 'turretBolt') {
+          const evo = Boolean(pr.evolved);
+          const st = evo ? this.stamps.turret_bolt_evo : this.stamps.turret_bolt;
+          const sz = Math.max(30, (pr.radius || 10) * (evo ? 2.9 : 2.75));
+          this._drawGlow(pr.x, pr.y, sz * 0.65, evo ? '#ffe678' : '#7ef5a8', 0.52 * spellAlpha);
+          this._setBlend('normal');
+          if (st) {
+            this._drawTexRect(st, pr.x, pr.y, sz, sz, 0.5, pr.angle || 0, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1);
+          }
         } else if (pr.kind === 'comet') {
           const col = pr.evolved ? '#ff5c30' : '#ff9848';
           const cRad = pr.radius || 18;
@@ -3853,7 +4003,10 @@ void main() {
       // ---- PASS 5.5 (ULTRA ONLY): CINEMATIC GAUSSIAN BLOOM + SHOCKWAVE REFRACTION + GHIBLI GRADING ----
       if (usePost) {
         const hpRatio = pl.maxHp > 0 ? (pl.hp / pl.maxHp) : 1;
-        const lowHp = hpRatio < 0.28 ? clamp((0.28 - hpRatio) / 0.24, 0, 1) : 0;
+        let lowHp = hpRatio < 0.28 ? clamp((0.28 - hpRatio) / 0.24, 0, 1) : 0;
+        if (r.dyingAnim) {
+          lowHp = clamp(1.0 - r.dyingAnim.t / 1.45, 0.35, 1.0);
+        }
         this._renderPostProcess(W, H, time, dayProgress, bossActive, frostFreeze, lowHp, waveCount);
       }
 
@@ -4081,11 +4234,152 @@ void main() {
       const sz = (useAtlas || inTurnPivot) ? { w: 96, h: 96 } : this._fitSize(baseImg, 76);
       const anchorY = (useAtlas || inTurnPivot) ? 0.9375 : 0.78;
 
-      // Subtle golden aim indicator chevron
-      const aimAng = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
-      const ax = pl.x + Math.cos(aimAng) * 34;
-      const ay = pl.y + 4 + Math.sin(aimAng) * 24;
-      this._drawCircleSDF(ax, ay, 4.5, 4.5, 1.0, 0.91, 0.58, 0.65, 0, true);
+      // Subtle golden aim indicator chevron (hidden when fox has fallen!)
+      if (!r.dyingAnim) {
+        const aimAng = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
+        const ax = pl.x + Math.cos(aimAng) * 34;
+        const ay = pl.y + 4 + Math.sin(aimAng) * 24;
+        this._drawCircleSDF(ax, ay, 4.5, 4.5, 1.0, 0.91, 0.58, 0.65, 0, true);
+      }
+
+      // Kinowa animacja porażki Liska w WebGL2 (3 fazy + unikalny motyw dla każdego z 6 lisków!)
+      if (r.dyingAnim) {
+        const da = r.dyingAnim;
+        const p = clamp(da.t / Math.max(0.1, da.dur || 2.05), 0, 1);
+        const fDir = da.fallDir || -1;
+        let dX = pl.x;
+        let dY = pl.y;
+        let dHop = 0;
+        let dTilt = 0;
+        let dSX = 1;
+        let dSY = 1;
+        if (da.t < 0.44) {
+          const u = clamp(da.t / 0.44, 0, 1);
+          dHop = Math.sin(u * Math.PI) * 28;
+          dX += fDir * (u * 14);
+          dTilt = fDir * (u * 1.18);
+          dSX = 1.04 - 0.08 * Math.sin(u * Math.PI);
+          dSY = 0.96 + 0.12 * Math.sin(u * Math.PI);
+        } else {
+          const settle = clamp((da.t - 0.44) / 0.22, 0, 1);
+          const bounce = Math.sin(settle * Math.PI) * (1 - settle) * 5.5;
+          const pant = Math.sin(time * 3.8);
+          dHop = bounce;
+          dX += fDir * 14;
+          dY += 8;
+          dTilt = fDir * (1.18 + 0.14 * settle);
+          dSX = 1.07 + pant * 0.025;
+          dSY = 0.88 - pant * 0.025;
+        }
+        const fadeOut = p > 0.78 ? lerp(1, 0.72, (p - 0.78) / 0.22) : 1;
+        const hurtRect = useAtlas ? { sx: 0, sy: 3 * CELL, sw: CELL, sh: CELL } : null;
+        const foxImg = useAtlas ? atlasImg : baseImg;
+        const foxCol = getColorRGB(r.fox.palette.accent || '#ff9eb8');
+
+        // Subtelny krąg skupienia pod poległym liskiem
+        this._drawCircleSDF(dX, pl.y + 6, 36 + p * 12, 15 + p * 5, foxCol[0], foxCol[1], foxCol[2], (1 - p * 0.42) * 0.56, 0.86, true);
+        if (da.foxId === 'flame') {
+          this._drawCircleSDF(dX, pl.y + 5, 42, 18, 1.0, 0.48, 0.18, (1 - p) * 0.42, -1.6, true);
+        }
+
+        // Lisek w fazie przewrotki / spoczynku na boku
+        this._drawSpriteEntityGL(foxImg, dX, dY, sz.w, sz.h, {
+          srcRect: hurtRect,
+          anchorY,
+          facing: pl.facing,
+          facingScale: pl.facing < 0 ? -1 : 1,
+          hopY: dHop,
+          scaleX: dSX,
+          scaleY: dSY,
+          tilt: dTilt,
+          flash: pl.hitFlash,
+          alpha: fadeOut,
+          shadowRadius: 30,
+          shadowAlpha: 0.36 * fadeOut,
+          glowColor: r.fox.palette.lightColor || '#ffe494',
+          glowRadius: 34 * (1 - p * 0.35),
+          time
+        });
+
+        // Unikalny motyw pożegnalny dla każdego z 6 lisków!
+        if (da.foxId === 'royal' && this.stamps.fallen_crown) {
+          this._setBlend('normal');
+          this._drawTexRect(this.stamps.fallen_crown, da.crownX, da.crownY, 40, 40, 0.56, da.crownRot, false, 1, 1, 1, fadeOut, 0, 0, 0, 1, 1);
+          this._queueGlow(da.crownX, da.crownY - 4, 24, '#ffe066', 0.45 * fadeOut);
+        } else if (da.foxId === 'moon' && da.t > 0.32) {
+          const sp = clamp((da.t - 0.32) / 1.55, 0, 1);
+          const spiritA = Math.sin(sp * Math.PI) * 0.50;
+          this._drawSpriteEntityGL(foxImg, dX, dY - 12 - sp * 48, sz.w, sz.h, {
+            srcRect: useAtlas ? { sx: 0, sy: 0, sw: CELL, sh: CELL } : null,
+            anchorY,
+            facing: pl.facing,
+            facingScale: pl.facing < 0 ? -1 : 1,
+            alpha: spiritA,
+            shadowAlpha: 0,
+            tintColor: '#b8d0ff',
+            glowColor: '#b4c6ff',
+            glowRadius: 56,
+            time
+          });
+        } else if (da.foxId === 'star' && da.t > 0.28 && this.stamps.star5) {
+          const sp = clamp((da.t - 0.28) / 1.45, 0, 1);
+          const sa = Math.sin(sp * Math.PI) * 0.94;
+          this._setBlend('additive');
+          for (let k = 0; k < 5; k++) {
+            const a = -Math.PI * 0.85 + (k / 4) * Math.PI * 0.7;
+            const sx2 = dX + Math.cos(a) * (32 + sp * 22);
+            const sy2 = dY - 22 + Math.sin(a) * (20 + sp * 16) - sp * 28;
+            const stSz = 16 + (k % 2) * 6;
+            this._drawTexRect(this.stamps.star5, sx2, sy2, stSz, stSz, 0.5, time * 3.5 + k, false, 1.0, 0.94, 0.56, sa, 0, 0, 0, 1, 1);
+          }
+        } else if (da.foxId === 'frost' && da.t > 0.24 && this.stamps.snowflake) {
+          const sp = clamp((da.t - 0.24) / 1.5, 0, 1);
+          const fa = (1 - sp * 0.6) * 0.92;
+          this._setBlend('additive');
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * TAU + time * 1.1;
+            const fx2 = dX + Math.cos(a) * (24 + sp * 36);
+            const fy2 = pl.y + 2 + Math.sin(a) * (12 + sp * 18) - sp * 10;
+            this._drawTexRect(this.stamps.snowflake, fx2, fy2, 24, 24, 0.5, time * 2.6 + k, false, 0.82, 0.96, 1.0, fa, 0, 0, 0, 1, 1);
+          }
+        } else if (da.foxId === 'autumn' && da.t > 0.35 && this.stamps.leaf) {
+          const sp = clamp((da.t - 0.35) / 1.4, 0, 1);
+          this._setBlend('normal');
+          for (let k = 0; k < 5; k++) {
+            const a = k * 1.25 + 0.4;
+            const lx = dX + Math.cos(a) * (16 + k * 4);
+            const ly = pl.y + 4 + Math.sin(a) * 8 - (1 - sp) * 14;
+            const lc = k % 2 === 0 ? [0.92, 0.36, 0.16] : [0.96, 0.70, 0.22];
+            this._drawTexRect(this.stamps.leaf, lx, ly, 22, 16, 0.5, a + sp * 1.2, false, lc[0], lc[1], lc[2], Math.min(1, sp * 2) * fadeOut, 0, 0, 0, 1, 1);
+          }
+        }
+
+        // Wirujące złote gwiazdki oszołomienia nad głową liska
+        if (da.t >= 0.32 && this.stamps.dizzy_star) {
+          const headX = dX + fDir * 20;
+          const headY = dY - 28;
+          this._setBlend('normal');
+          for (let k = 0; k < 3; k++) {
+            const a = time * 5.2 + (k / 3) * TAU;
+            const sx2 = headX + Math.cos(a) * 18;
+            const sy2 = headY + Math.sin(a) * 6.5;
+            this._drawTexRect(this.stamps.dizzy_star, sx2, sy2, 16, 16, 0.5, time * 4 + k, false, 1.0, 0.90, 0.30, fadeOut, 0, 0, 0, 1, 1);
+          }
+        }
+
+        // Pęknięte rubinowe serduszko (natychmiast jasny sygnał: 0 HP!)
+        if (da.t < 1.38 && this.stamps.broken_heart) {
+          const hpP = clamp(da.t / 1.38, 0, 1);
+          const hA = hpP < 0.15 ? hpP / 0.15 : (hpP > 0.72 ? (1 - hpP) / 0.28 : 1);
+          const hScale = 1.0 + Math.sin(Math.min(1, da.t * 4) * Math.PI) * 0.26;
+          const hSz = 42 * hScale;
+          const hy = dY - 56 - hpP * 26;
+          this._queueGlow(dX, hy, 34, '#ff4866', 0.52 * hA);
+          this._setBlend('normal');
+          this._drawTexRect(this.stamps.broken_heart, dX, hy, hSz, hSz, 0.5, 0, false, 1, 1, 1, hA, 0, 0, 0, 1, 1);
+        }
+        return;
+      }
 
       // Ultimate levitation ring
       if (r.ult && r.ult.active) {
