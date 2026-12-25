@@ -71,6 +71,33 @@
     return global.LisekAudio || (typeof window !== 'undefined' ? window.LisekAudio : null);
   }
 
+  const _i18nModule = (typeof require === 'function' ? (() => {
+    try { return require('./lisek_i18n.js'); } catch (_) { return null; }
+  })() : null);
+
+  function getI18n() {
+    return (typeof window !== 'undefined' && window.LisekI18n) ||
+      (global && global.LisekI18n) ||
+      _i18nModule ||
+      null;
+  }
+
+  function getActiveLang() {
+    const i18n = getI18n();
+    if (i18n && typeof i18n.getLang === 'function') return i18n.getLang();
+    return 'pl';
+  }
+
+  function _tr(pl, en, vars) {
+    const i18n = getI18n();
+    if (i18n && typeof i18n.fmt === 'function') {
+      return vars ? i18n.fmt(pl, en, vars) : i18n.pick(pl, en);
+    }
+    const base = (i18n && typeof i18n.isEn === 'function' && i18n.isEn() && en !== undefined && en !== null) ? en : pl;
+    if (!vars || typeof base !== 'string') return base;
+    return base.replace(/\{([a-zA-Z0-9_]+)\}/g, (m, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : m));
+  }
+
   function safeAudio(fnName, ...args) {
     const audio = getAudio();
     if (audio && typeof audio[fnName] === 'function') {
@@ -196,6 +223,13 @@
   };
 
   function pickMerchantGreeting(foxId) {
+    const i18n = getI18n();
+    if (i18n && typeof i18n.getMerchantGreetings === 'function') {
+      const locList = i18n.getMerchantGreetings(foxId);
+      if (Array.isArray(locList) && locList.length > 0) {
+        return locList[randInt(0, locList.length - 1)];
+      }
+    }
     const list = (foxId && MERCHANT_GREETINGS_BY_HERO[foxId]) || MERCHANT_GREETINGS;
     return list[randInt(0, list.length - 1)];
   }
@@ -891,7 +925,7 @@
 
       const ultDef = typeof data.getUltimate === 'function'
         ? data.getUltimate(fox.id)
-        : { id: 'star_supernova', foxId: fox.id, name: 'Supernowa Gwiazd', icon: '🌟', color: '#ffe484', chargeKills: 38, duration: 1.8, params: {} };
+        : { id: 'star_supernova', foxId: fox.id, name: _tr('Supernowa Gwiazd', 'Starlight Supernova'), icon: '🌟', color: '#ffe484', chargeKills: 38, duration: 1.8, params: {} };
 
       const baseMaxHp = Math.max(25, Math.round((100 + (fox.bonuses.maxHpBonus || 0) + (meta.maxHpBonus || 0)) * (dailyMods.maxHpMult || 1)));
       const startWeaponId = fox.startWeapon || 'fireflies';
@@ -905,10 +939,11 @@
       const startBanner = daily
         ? `📅 ${daily.title} — ${daily.specialRuleDesc || stage.name}`
         : darkMoon.level > 0
-          ? `${stage.name} — 🌙 Mroczny Księżyc ${darkMoon.level}`
+          ? _tr('{stage} — 🌙 Mroczny Księżyc {lvl}', '{stage} — 🌙 Dark Moon {lvl}', { stage: stage.name, lvl: darkMoon.level })
           : `${stage.name} — ${stage.subtitle}`;
 
       this.run = {
+        localeLang: getActiveLang(),
         fox,
         foxSkinId: foxSkinDef ? foxSkinDef.id : null,
         foxAsset,
@@ -1187,10 +1222,14 @@
       this._pushHudUpdate(true);
       this._emit('onToast',
         mode.isBossRush
-          ? `⚔️ Polowanie na Bossów: Zbierz startowy krąg XP i pokonaj ${this.run.bossRush.total} Bossów!`
+          ? _tr(
+              '⚔️ Polowanie na Bossów: Zbierz startowy krąg XP i pokonaj {total} Bossów!',
+              '⚔️ Boss Rush: Gather the starting XP ring and defeat all {total} Bosses!',
+              { total: this.run.bossRush.total }
+            )
           : daily
-            ? `📅 Wyzwanie Dnia: ${daily.title}!`
-            : `🗺️ Rozpoczynasz wyprawę: ${stage.name}!`,
+            ? _tr('📅 Wyzwanie Dnia: {title}!', '📅 Daily Challenge: {title}!', { title: daily.title })
+            : _tr('🗺️ Rozpoczynasz wyprawę: {stage}!', '🗺️ Beginning expedition: {stage}!', { stage: stage.name }),
         (daily || mode.isBossRush) ? 'gold' : 'info'
       );
     }
@@ -1300,7 +1339,7 @@
             r.newlyUnlockedWeaponsInRun.push(wid);
             const w = data.WEAPONS[wid];
             if (w) {
-              this._pushBanner(`🔓 ODBLOKOWANO BROŃ: ${w.icon} ${w.name}!`, 3.8);
+              this._pushBanner(_tr('🔓 ODBLOKOWANO BROŃ: {icon} {name}!', '🔓 WEAPON UNLOCKED: {icon} {name}!', { icon: w.icon, name: w.name }), 3.8);
               this._audio('weaponUnlock');
               this._addFloatText(r.player.x, r.player.y - 52, `🔓 ${w.icon} ${w.name}!`, '#ffe875', 1.4);
             }
@@ -1329,7 +1368,7 @@
       if (!o.silentSynergies) {
         for (const syn of activeSyns) {
           if (!prevSynSet.has(syn.id)) {
-            this._pushBanner(`✨ SYNERGIA ŻYWIOŁÓW: ${syn.icon} ${syn.name}!`, 3.6);
+            this._pushBanner(_tr('✨ SYNERGIA ŻYWIOŁÓW: {icon} {name}!', '✨ ELEMENTAL SYNERGY: {icon} {name}!', { icon: syn.icon, name: syn.name }), 3.6);
             this._audio('synergyBurst');
           }
         }
@@ -1485,12 +1524,92 @@
       if (!this.run) return;
       this.run.endless = true;
       this.run.nextEndlessBossAt = this.run.elapsed + 135;
-      this._pushBanner('∞ Tryb Nieskończony — Kronika trwa dalej!', 4.0);
+      this._pushBanner(_tr('∞ Tryb Nieskończony — Kronika trwa dalej!', '∞ Endless Mode — The Chronicle continues!'), 4.0);
       this.modeState = 'playing';
       this._audio('setBiome', this.run.stage.biomeStyle || 'meadow');
-      this._emit('onToast', '∞ Wkraczasz w Tryb Nieskończony! Fale rosną w siłę!', 'gold');
+      this._emit('onToast', _tr('∞ Wkraczasz w Tryb Nieskończony! Fale rosną w siłę!', '∞ Entering Endless Mode! The waves grow ever stronger!'), 'gold');
       this.saveSessionSnapshot();
       this._pushHudUpdate(true);
+    }
+
+    _localizeBuffName(id, fallbackName) {
+      if (id === 'star_bless') return _tr('Blask Świetlików (+20% Dmg)', 'Firefly Glow (+20% Dmg)');
+      if (id === 'wind_surge') return _tr('Zryw Wiatru (+22% Prędk.)', 'Wind Surge (+22% SPD)');
+      if (id === 'shrine_power') return _tr('Moc Kapliczki (+30% Dmg)', 'Shrine Might (+30% Dmg)');
+      return fallbackName || id;
+    }
+
+    refreshLocale() {
+      const r = this.run;
+      if (!r) return false;
+      const data = getData();
+      const curLang = getActiveLang();
+
+      if (r.localeLang && r.localeLang !== curLang) {
+        r.bannerText = '';
+        r.bannerTimer = 0;
+        r.bannerQueue = [];
+      }
+      r.localeLang = curLang;
+
+      if (r.dailyChallenge && r.dailyChallenge.dateKey && data && typeof data.getDailyChallenge === 'function') {
+        const freshDaily = data.getDailyChallenge(r.dailyChallenge.dateKey);
+        if (freshDaily) {
+          r.dailyChallenge = {
+            ...r.dailyChallenge,
+            title: freshDaily.title,
+            subtitle: freshDaily.subtitle,
+            specialRuleName: freshDaily.specialRuleName,
+            specialRuleDesc: freshDaily.specialRuleDesc
+          };
+        }
+      }
+
+      if (r.ult && r.ult.def) {
+        if (data && typeof data.getUltimate === 'function' && r.fox) {
+          r.ult.def = data.getUltimate(r.fox.id);
+        } else if (r.ult.def.id === 'star_supernova') {
+          r.ult.def.name = _tr('Supernowa Gwiazd', 'Starlight Supernova');
+        }
+      }
+
+      if (data && typeof data.getActiveSynergies === 'function') {
+        r.activeSynergies = data.getActiveSynergies(r.weapons);
+      }
+
+      if (Array.isArray(r.activeBuffs)) {
+        for (const b of r.activeBuffs) {
+          if (b && b.id) b.name = this._localizeBuffName(b.id, b.name);
+        }
+      }
+
+      if (Array.isArray(r.currentCards)) {
+        r.currentCards = r.currentCards.map((c) => this._refreshCardLocale(c));
+      }
+      if (r.pendingChest) {
+        r.pendingChest = this._refreshChestLocale(r.pendingChest);
+      }
+      if (r.merchant && r.merchant.greetingLang !== curLang) {
+        r.merchant.greeting = pickMerchantGreeting(r.fox && r.fox.id);
+        r.merchant.greetingLang = curLang;
+      }
+
+      this._pushHudUpdate(true);
+      if (this.modeState === 'paused') {
+        this._emit('onPauseChange', true, this._buildPauseSummary());
+      } else if (this.modeState === 'merchant' && r.merchant) {
+        this._emit('onMerchantOpen', this._buildMerchantPayload());
+      } else if (this.modeState === 'pact' && r.pactAltar) {
+        this._emit('onPactOpen', this._buildPactPayload());
+      } else if (this.modeState === 'levelup' && Array.isArray(r.currentCards)) {
+        this._emit('onLevelUp', {
+          level: r.player.level,
+          cards: r.currentCards,
+          rerollsLeft: r.rerollsLeft,
+          banishesLeft: r.banishesLeft
+        });
+      }
+      return true;
     }
 
     quitToHub() {
@@ -1856,8 +1975,18 @@
         const snap = JSON.parse(raw);
         if (!snap || snap.v !== 1 || !snap.summary || !snap.foxId || !snap.stageId) return null;
         const data = getData();
-        if (data && (!data.getFox(snap.foxId) || !data.getStage(snap.stageId))) return null;
-        return { ...snap.summary, savedAt: snap.savedAt || 0, modeState: snap.modeState || 'paused' };
+        const fox = data ? data.getFox(snap.foxId) : null;
+        const stage = data ? data.getStage(snap.stageId) : null;
+        const mode = data ? data.getSessionMode(snap.modeId || 'classic') : null;
+        if (data && (!fox || !stage)) return null;
+        return {
+          ...snap.summary,
+          foxName: (fox && fox.name) || snap.summary.foxName,
+          stageName: (stage && stage.name) || snap.summary.stageName,
+          modeName: (mode && mode.name) || snap.summary.modeName,
+          savedAt: snap.savedAt || 0,
+          modeState: snap.modeState || 'paused'
+        };
       } catch (_) {
         return null;
       }
@@ -1907,7 +2036,19 @@
       const darkMoon = typeof data.computeDarkMoonTotals === 'function'
         ? data.computeDarkMoonTotals(rawDarkMoonIds)
         : { level: 0, stardustBonusPct: 0, stardustMult: 1, enemySpeedMult: 1, enemyHpMult: 1, bossHpMult: 1, bossSpeedMult: 1, spawnRateMult: 1, healMult: 1, enemyDmgMult: 1 };
-      const daily = snap.dailyChallenge || null;
+      let daily = snap.dailyChallenge ? { ...snap.dailyChallenge } : null;
+      if (daily && daily.dateKey && typeof data.getDailyChallenge === 'function') {
+        const freshDaily = data.getDailyChallenge(daily.dateKey);
+        if (freshDaily) {
+          daily = {
+            ...daily,
+            title: freshDaily.title,
+            subtitle: freshDaily.subtitle,
+            specialRuleName: freshDaily.specialRuleName,
+            specialRuleDesc: freshDaily.specialRuleDesc
+          };
+        }
+      }
       let dailyMods = {};
       if (daily) {
         if (daily.specialRuleModifiers && typeof daily.specialRuleModifiers === 'object') {
@@ -1918,7 +2059,7 @@
       }
       const ultDef = typeof data.getUltimate === 'function'
         ? data.getUltimate(fox.id)
-        : { id: 'star_supernova', foxId: fox.id, name: 'Supernowa Gwiazd', icon: '🌟', color: '#ffe484', chargeKills: 38, duration: 1.8, params: {} };
+        : { id: 'star_supernova', foxId: fox.id, name: _tr('Supernowa Gwiazd', 'Starlight Supernova'), icon: '🌟', color: '#ffe484', chargeKills: 38, duration: 1.8, params: {} };
 
       this.chunkCache.clear();
       this.chunkBiome = stage.biomeStyle || 'meadow';
@@ -2027,6 +2168,7 @@
         : new Set((typeof data.getActiveSynergies === 'function' ? data.getActiveSynergies(weaponsObj) : []).map((s) => s.id));
 
       this.run = {
+        localeLang: getActiveLang(),
         fox,
         foxSkinId: foxSkinDef ? foxSkinDef.id : null,
         foxAsset,
@@ -2051,7 +2193,7 @@
         musicIntensityTimer: 0,
         hitStopTimer: 0,
         hitStopCd: 0,
-        bannerText: `▶ Wznowiono wyprawę: ${stage.name}`,
+        bannerText: _tr('▶ Wznowiono wyprawę: {stage}', '▶ Run resumed: {stage}', { stage: stage.name }),
         bannerTimer: 2.6,
         bannerQueue: [],
 
@@ -2340,7 +2482,7 @@
         pact2Spawned: Boolean(snap.pact2Spawned),
         nextEndlessPactAt: Number(snap.nextEndlessPactAt) || (mode.durationSec + 220),
 
-        activeBuffs: Array.isArray(snap.activeBuffs) ? snap.activeBuffs.map((b) => ({ ...b })) : [],
+        activeBuffs: Array.isArray(snap.activeBuffs) ? snap.activeBuffs.map((b) => ({ ...b, name: b && b.id ? this._localizeBuffName(b.id, b.name) : b.name })) : [],
 
         phoenixAnim: null,
         evoBannerAnim: null,
@@ -2351,6 +2493,12 @@
       if (!this.headless) this.audio = getAudio();
       this._recomputeStats({ silentSynergies: true });
       this.run.player.hp = clamp(Number(sp.hp) || this.run.player.maxHp, 1, this.run.player.maxHp);
+      if (Array.isArray(this.run.currentCards)) {
+        this.run.currentCards = this.run.currentCards.map((c) => this._refreshCardLocale(c));
+      }
+      if (this.run.pendingChest) {
+        this.run.pendingChest = this._refreshChestLocale(this.run.pendingChest);
+      }
 
       this._audio('unlock');
       this._audio('startMusic', mode.isBossRush ? 'boss' : (stage.biomeStyle || 'meadow'));
@@ -2377,11 +2525,7 @@
       } else if (savedMode === 'pact' && this.run.pactAltar) {
         this.modeState = 'pact';
         this._pushHudUpdate(true);
-        this._emit('onPactOpen', {
-          hp: Math.max(0, Math.round(this.run.player.hp)),
-          maxHp: this.run.player.maxHp,
-          offers: this.run.pactAltar.offers
-        });
+        this._emit('onPactOpen', this._buildPactPayload());
       } else {
         // Bezpiecznie otwórz z pauzą, aby gracz zdążył złapać joystick po powrocie!
         this.modeState = 'paused';
@@ -2389,7 +2533,8 @@
         this._emit('onPauseChange', true, this._buildPauseSummary());
       }
 
-      this._emit('onToast', `▶ Wznowiono wyprawę (${stage.name}, ${Math.floor(this.run.elapsed / 60)}:${String(Math.floor(this.run.elapsed % 60)).padStart(2, '0')})!`, 'gold');
+      const resumeTime = `${Math.floor(this.run.elapsed / 60)}:${String(Math.floor(this.run.elapsed % 60)).padStart(2, '0')}`;
+      this._emit('onToast', _tr('▶ Wznowiono wyprawę ({stage}, {time})!', '▶ Run resumed ({stage}, {time})!', { stage: stage.name, time: resumeTime }), 'gold');
       return {
         foxId: fox.id,
         stageId: stage.id,
@@ -2512,7 +2657,7 @@
       u.royalDustEarned = 0;
       r.ultimatesUsed++;
 
-      r.bannerText = `${def.icon} WIELKI CZAR: ${def.name}!`;
+      r.bannerText = _tr('{icon} WIELKI CZAR: {name}!', '{icon} GRAND SPELL: {name}!', { icon: def.icon, name: def.name });
       r.bannerTimer = 2.8;
       this._triggerFoxAnim('ult');
 
@@ -2669,7 +2814,7 @@
           });
         }
         this._spawnBurst(pl.x, pl.y, '#ffd066', 26, 260);
-        this._addFloatText(pl.x, pl.y - 46, '🍳 BONK! UCZTA!', '#ffe078', 1.35);
+        this._addFloatText(pl.x, pl.y - 46, _tr('🍳 BONK! UCZTA!', '🍳 BONK! FEAST!'), '#ffe078', 1.35);
         this._recomputeStats();
       }
 
@@ -2866,14 +3011,23 @@
       const r = this.run;
       if (!r || !r.merchant) return null;
       const pl = r.player;
+      const data = getData();
+      const curLang = getActiveLang();
+      if (!r.merchant.greeting || r.merchant.greetingLang !== curLang) {
+        r.merchant.greeting = pickMerchantGreeting(r.fox && r.fox.id);
+        r.merchant.greetingLang = curLang;
+      }
       const roundedHp = Math.max(0, Math.round(pl.hp));
       const items = r.merchant.items.map((it, idx) => {
+        const live = data && Array.isArray(data.MERCHANT_ITEMS)
+          ? data.MERCHANT_ITEMS.find((m) => m.id === it.id)
+          : null;
         const hpCost = it.costType === 'hp_pct' ? Math.max(1, Math.round(roundedHp * (it.hpCostPct || 0.20))) : 0;
         const canAfford = !it.bought && (it.costType === 'hp_pct' ? roundedHp > hpCost : r.stardustInRun >= it.cost);
         return {
           index: idx,
           id: it.id,
-          name: it.name,
+          name: (live && live.name) || it.name,
           icon: it.icon,
           iconSrc: it.iconSrc || null,
           color: it.color,
@@ -2881,8 +3035,8 @@
           cost: it.cost,
           hpCostPct: it.hpCostPct || 0,
           hpCost,
-          shortEffect: it.shortEffect,
-          description: it.description,
+          shortEffect: (live && live.shortEffect) || it.shortEffect,
+          description: (live && live.description) || it.description,
           bought: Boolean(it.bought),
           canAfford
         };
@@ -2892,8 +3046,32 @@
         stardustInRun: Math.round(r.stardustInRun),
         hp: roundedHp,
         maxHp: Math.round(pl.maxHp),
-        greeting: r.merchant.greeting || pickMerchantGreeting(r.fox && r.fox.id),
+        greeting: r.merchant.greeting,
         items
+      };
+    }
+
+    _buildPactPayload() {
+      const r = this.run;
+      if (!r || !r.pactAltar) return null;
+      const data = getData();
+      const offers = (r.pactAltar.offers || []).map((of) => {
+        const live = data && Array.isArray(data.PACT_OFFERS)
+          ? data.PACT_OFFERS.find((p) => p.id === of.id)
+          : null;
+        if (!live) return { ...of };
+        return {
+          ...of,
+          name: live.name,
+          rewardText: live.rewardText,
+          costText: live.costText,
+          description: live.description
+        };
+      });
+      return {
+        hp: Math.max(0, Math.round(r.player.hp)),
+        maxHp: r.player.maxHp,
+        offers
       };
     }
 
@@ -2910,14 +3088,14 @@
         const roundedHp = Math.max(0, Math.round(pl.hp));
         const hpCost = Math.max(1, Math.round(roundedHp * (item.hpCostPct || 0.20)));
         if (roundedHp <= hpCost) {
-          this._emit('onToast', '❤️ Zbyt mało HP na Przeklętą Fiolkę!', 'danger');
+          this._emit('onToast', _tr('❤️ Zbyt mało HP na Przeklętą Fiolkę!', '❤️ Not enough HP for the Cursed Vial!'), 'danger');
           return false;
         }
         pl.hp = Math.max(1, roundedHp - hpCost);
         this._addFloatText(pl.x, pl.y - 34, `-${hpCost} HP`, '#ff5e7e', 1.15);
       } else {
         if (r.stardustInRun < item.cost) {
-          this._emit('onToast', '✨ Za mało Gwiezdnego Pyłu w tej rundzie!', 'info');
+          this._emit('onToast', _tr('✨ Za mało Gwiezdnego Pyłu w tej rundzie!', '✨ Not enough Stardust this run!'), 'info');
           return false;
         }
         r.stardustInRun -= item.cost;
@@ -2932,7 +3110,7 @@
         const healAmt = this._healPlayer(pl.maxHp * (eff.value || 0.65));
         this._addFloatText(pl.x, pl.y - 38, `+${healAmt} HP`, '#7ef2a6', 1.25);
         this._audio('heal');
-        this._emit('onToast', `🧪 Eliksir Pełni przywrócił +${healAmt} HP!`, 'gold');
+        this._emit('onToast', _tr('🧪 Eliksir Pełni przywrócił +{amt} HP!', '🧪 Full Moon Elixir restored +{amt} HP!', { amt: healAmt }), 'gold');
       } else if (eff.type === 'upgrade_random_weapon') {
         const upgradeable = [];
         for (const wId of r.weaponOrder) {
@@ -2943,7 +3121,7 @@
         if (upgradeable.length > 0) {
           const pick = upgradeable[randInt(0, upgradeable.length - 1)];
           r.weapons[pick.def.id] = (r.weapons[pick.def.id] || 0) + 1;
-          this._emit('onToast', `📜 Zwój Mistrzostwa: ${pick.def.icon} ${pick.def.name} Poz. ${r.weapons[pick.def.id]}!`, 'gold');
+          this._emit('onToast', _tr('📜 Zwój Mistrzostwa: {icon} {name} Poz. {lvl}!', '📜 Scroll of Mastery: {icon} {name} Lv. {lvl}!', { icon: pick.def.icon, name: pick.def.name, lvl: r.weapons[pick.def.id] }), 'gold');
         } else {
           // Fallback jeśli bronie wymaksowane — ulepsz losowy relikt lub daj +15% obrażeń
           const passUp = [];
@@ -2954,29 +3132,29 @@
           if (passUp.length > 0) {
             const pickP = passUp[randInt(0, passUp.length - 1)];
             r.passives[pickP.id] = (r.passives[pickP.id] || 0) + 1;
-            this._emit('onToast', `📜 Zwój Mistrzostwa: ${pickP.icon} ${pickP.name} Poz. ${r.passives[pickP.id]}!`, 'gold');
+            this._emit('onToast', _tr('📜 Zwój Mistrzostwa: {icon} {name} Poz. {lvl}!', '📜 Scroll of Mastery: {icon} {name} Lv. {lvl}!', { icon: pickP.icon, name: pickP.name, lvl: r.passives[pickP.id] }), 'gold');
           } else {
             r.runBonuses.dmgPct += 0.15;
-            this._emit('onToast', '📜 Zwój Mistrzostwa: +15% obrażeń do końca rundy!', 'gold');
+            this._emit('onToast', _tr('📜 Zwój Mistrzostwa: +15% obrażeń do końca rundy!', '📜 Scroll of Mastery: +15% damage for the rest of the run!'), 'gold');
           }
         }
       } else if (eff.type === 'open_chest') {
         r.queuedPocketChests = (r.queuedPocketChests || 0) + 1;
-        this._emit('onToast', '🎁 Kieszonkowa Skrzynia kupiona! Otworzy się po wyjściu z kramu!', 'gold');
+        this._emit('onToast', _tr('🎁 Kieszonkowa Skrzynia kupiona! Otworzy się po wyjściu z kramu!', '🎁 Pocket Chest purchased! It will open once you leave the stall!'), 'gold');
       } else if (eff.type === 'magnet_all_and_buff') {
         for (const pk of r.pickups) {
           if (pk.type === 'xp' || pk.type === 'stardust') pk.magnetized = true;
         }
         r.runBonuses.pickupRadiusPct += (eff.pickupRadiusPct || 0.25);
         this._audio('magnet');
-        this._emit('onToast', '🧲 Złoty Magnes Borsuka: całe XP leci do bohatera (+25% zasięgu)!', 'gold');
+        this._emit('onToast', _tr('🧲 Złoty Magnes Borsuka: całe XP leci do bohatera (+25% zasięgu)!', "🧲 Badger's Golden Magnet: all XP rushes to you (+25% pickup radius)!"), 'gold');
       } else if (eff.type === 'buff_damage') {
         r.runBonuses.dmgPct += (eff.dmgPct || 0.35);
-        this._emit('onToast', '⚗️ Przeklęta Fiolka Furii: +35% obrażeń do końca rundy!', 'gold');
+        this._emit('onToast', _tr('⚗️ Przeklęta Fiolka Furii: +35% obrażeń do końca rundy!', '⚗️ Cursed Fury Vial: +35% damage for the rest of the run!'), 'gold');
       } else if (eff.type === 'buff_speed_haste') {
         r.runBonuses.speedPct += (eff.speedPct || 0.15);
         r.runBonuses.cdReductionPct += (eff.cooldownReductionPct || 0.12);
-        this._emit('onToast', '⚡ Esencja Szybkości: +15% prędkości i -12% CD!', 'gold');
+        this._emit('onToast', _tr('⚡ Esencja Szybkości: +15% prędkości i -12% CD!', '⚡ Essence of Swiftness: +15% move speed & -12% CD!'), 'gold');
       }
 
       this._recomputeStats();
@@ -3030,11 +3208,11 @@
         const dust = (offer.reward && offer.reward.stardust) || 22;
         r.stardustInRun += dust;
         shouldOpenChest = true;
-        this._emit('onToast', `🩸 Pakt Krwi zawarty! -25% maks. HP, +${dust} ✨ i Skrzynia Skarbów!`, 'gold');
+        this._emit('onToast', _tr('🩸 Pakt Krwi zawarty! -25% maks. HP, +{dust} ✨ i Skrzynia Skarbów!', '🩸 Blood Pact sealed! -25% max HP, +{dust} ✨ & Treasure Chest!', { dust }), 'gold');
       } else if (offer.id === 'wrath_pact') {
         r.runBonuses.dmgPct += (offer.reward && offer.reward.dmgPct) || 0.40;
         r.runBonuses.pactEnemySpeedMult *= (offer.risk && offer.risk.enemySpeedMult) || 1.20;
-        this._emit('onToast', '🔥 Pakt Gniewu: +40% obrażeń (wrogowie +20% szybsi)!', 'gold');
+        this._emit('onToast', _tr('🔥 Pakt Gniewu: +40% obrażeń (wrogowie +20% szybsi)!', '🔥 Pact of Wrath: +40% damage (enemies +20% faster)!'), 'gold');
       } else if (offer.id === 'hunter_pact') {
         r.runBonuses.eliteChestDrop = true;
         r.runBonuses.eliteStardustDrop = Math.max(r.runBonuses.eliteStardustDrop, (offer.reward && offer.reward.eliteStardustDrop) || 25);
@@ -3053,18 +3231,18 @@
             sizeMult: 1.38
           });
         }
-        this._emit('onToast', '🎯 Pakt Łowcy: przyzwano 2 Elity! (1. = Skrzynia, 2. = +25 ✨ i Magnes!)', 'gold');
+        this._emit('onToast', _tr('🎯 Pakt Łowcy: przyzwano 2 Elity! (1. = Skrzynia, 2. = +25 ✨ i Magnes!)', "🎯 Hunter's Pact: 2 Elites summoned! (1st = Chest, 2nd = +25 ✨ & Magnet!)"), 'gold');
       } else if (offer.id === 'golden_storm_pact') {
         r.ult.charge = r.ult.maxCharge;
         r.ult.ready = true;
         r.runBonuses.stardustPct += (offer.reward && offer.reward.stardustPct) || 0.30;
         r.runBonuses.pactEnemyDmgMult *= (offer.risk && offer.risk.enemyDmgMult) || 1.20;
         this._audio('ultReady');
-        this._emit('onToast', '⚡ Pakt Złotej Burzy: Wielki Czar 100% i +30% Pyłu (wrogowie +20% dmg)!', 'gold');
+        this._emit('onToast', _tr('⚡ Pakt Złotej Burzy: Wielki Czar 100% i +30% Pyłu (wrogowie +20% dmg)!', '⚡ Golden Storm Pact: Grand Spell 100% & +30% Stardust (enemies +20% dmg)!'), 'gold');
       } else if (offer.id === 'rebirth_pact') {
         r.runBonuses.maxHpMult *= (1 - (offer.risk && offer.risk.maxHpPctLoss || 0.15));
         pl.revivesLeft += (offer.reward && offer.reward.extraRevives) || 1;
-        this._emit('onToast', '🪶 Pakt Odrodzenia: +1 Odrodzenie Feniksa (-15% maks. HP)!', 'gold');
+        this._emit('onToast', _tr('🪶 Pakt Odrodzenia: +1 Odrodzenie Feniksa (-15% maks. HP)!', '🪶 Pact of Rebirth: +1 Phoenix Revival (-15% max HP)!'), 'gold');
       }
 
       this._recomputeStats();
@@ -3099,6 +3277,420 @@
        3. AWANS POZIOMU, KARTY, PRZELOSOWANIE, WYGNANIE, SKRZYNIE
     ------------------------------------------------------------------------ */
 
+    _buildLimitBreakPool(r) {
+      const rb = (r && r.runBonuses) || {};
+      const lbTotal = rb.limitBreakTotal || 0;
+      const nextXpPct = (lbTotal + 1) * 25;
+      const lbDmgLvl = (rb.limitBreakDmg || 0) + 1;
+      const lbAreaLvl = (rb.limitBreakArea || 0) + 1;
+      const lbCdLvl = (rb.limitBreakCd || 0) + 1;
+      const canLbCd = (rb.cdReductionPct || 0) < 0.36;
+
+      return [
+        {
+          kind: 'limitbreak',
+          id: 'lb_damage',
+          name: _tr('Przełamanie Mocy', 'Limit Break: Might'),
+          icon: '🔥',
+          color: '#ff7e5f',
+          rarity: 'epic',
+          tag: `LIMIT BREAK +${lbDmgLvl}`,
+          desc: _tr(
+            'Trwale zwiększa obrażenia wszystkich zaklęć o +8% (koszt kolejnego poziomu: +{pct}% XP).',
+            'Permanently increases all spell damage by +8% (next level cost: +{pct}% XP).',
+            { pct: nextXpPct }
+          ),
+          pairHint: _tr('⚡ Stackuje się bez limitu ponad Poz. 5', '⚡ Stacks infinitely beyond Lv. 5'),
+          evoHint: null
+        },
+        {
+          kind: 'limitbreak',
+          id: 'lb_area',
+          name: _tr('Przełamanie Zasięgu', 'Limit Break: Reach'),
+          icon: '🌌',
+          color: '#7ee0ff',
+          rarity: 'epic',
+          tag: `LIMIT BREAK +${lbAreaLvl}`,
+          desc: _tr(
+            'Trwale zwiększa obszar i zasięg zaklęć o +7% (koszt kolejnego poziomu: +{pct}% XP).',
+            'Permanently increases all spell area and reach by +7% (next level cost: +{pct}% XP).',
+            { pct: nextXpPct }
+          ),
+          pairHint: _tr('⚡ Stackuje się bez limitu ponad Poz. 5', '⚡ Stacks infinitely beyond Lv. 5'),
+          evoHint: null
+        },
+        canLbCd
+          ? {
+              kind: 'limitbreak',
+              id: 'lb_cooldown',
+              name: _tr('Przełamanie Tempa', 'Limit Break: Haste'),
+              icon: '⚡',
+              color: '#ffe066',
+              rarity: 'epic',
+              tag: `LIMIT BREAK +${lbCdLvl}`,
+              desc: _tr(
+                'Trwale skraca czas odnowienia zaklęć o -4% (koszt kolejnego poziomu: +{pct}% XP).',
+                'Permanently reduces all spell cooldowns by -4% (next level cost: +{pct}% XP).',
+                { pct: nextXpPct }
+              ),
+              pairHint: _tr('⚡ Stackuje się aż do limitu tempa', '⚡ Stacks up to the haste cap'),
+              evoHint: null
+            }
+          : {
+              kind: 'limitbreak',
+              id: 'lb_crit',
+              name: _tr('Przełamanie Krytyka', 'Limit Break: Crit'),
+              icon: '🎯',
+              color: '#ffd166',
+              rarity: 'epic',
+              tag: `LIMIT BREAK +${lbTotal + 1}`,
+              desc: _tr(
+                'Trwale dodaje +5% szansy na krytyk i +10% obrażeń krytycznych (kolejny poziom: +{pct}% XP).',
+                'Permanently adds +5% crit chance and +10% crit damage (next level cost: +{pct}% XP).',
+                { pct: nextXpPct }
+              ),
+              pairHint: _tr('⚡ Stackuje się bez limitu ponad Poz. 5', '⚡ Stacks infinitely beyond Lv. 5'),
+              evoHint: null
+            }
+      ];
+    }
+
+    _buildFillerPool() {
+      return [
+        {
+          kind: 'heal',
+          id: 'meadow_feast',
+          name: _tr('Miodowa Uczta Polany', 'Glade Honey Feast'),
+          icon: '🍓',
+          color: '#78f0a8',
+          rarity: 'rare',
+          tag: _tr('LECZENIE', 'HEALING'),
+          desc: _tr(
+            'Przywraca 45% maksymalnego zdrowia i rozsyła falę ochronną odpychającą wrogów.',
+            'Restores 45% max HP and unleashes a protective wave pushing enemies back.'
+          ),
+          pairHint: '',
+          evoHint: null
+        },
+        {
+          kind: 'stardust',
+          id: 'star_cache',
+          name: _tr('Garść Gwiezdnego Pyłu', 'Handful of Stardust'),
+          icon: '✨',
+          color: '#ffe066',
+          rarity: 'epic',
+          tag: _tr('SKARB', 'TREASURE'),
+          desc: _tr(
+            'Dodaje +25 Gwiezdnego Pyłu do łupów wyprawy oraz +500 pkt wyniku.',
+            'Adds +25 Stardust to your expedition loot and +500 score points.'
+          ),
+          pairHint: '',
+          evoHint: null
+        },
+        {
+          kind: 'heal',
+          id: 'starlight_blessing',
+          name: _tr('Błogosławieństwo Świetlików', 'Firefly Blessing'),
+          icon: '🌟',
+          color: '#9ee8ff',
+          rarity: 'epic',
+          tag: _tr('WZMOCNIENIE', 'BUFF'),
+          desc: _tr(
+            'Odnawia 30% HP oraz zwiększa obrażenia o +20% na 25 sekund.',
+            'Restores 30% HP and boosts damage by +20% for 25 seconds.'
+          ),
+          pairHint: '',
+          evoHint: null
+        },
+        {
+          kind: 'utility',
+          id: 'wind_surge',
+          name: _tr('Zryw Leśnego Wiatru', 'Woodland Wind Surge'),
+          icon: '🍃',
+          color: '#7ef2a6',
+          rarity: 'rare',
+          tag: _tr('IMPULS', 'SURGE'),
+          desc: _tr(
+            'Zwiększa prędkość o +22% na 30 s i przyciąga wszystkie kryształy XP oraz Pył na mapie.',
+            'Boosts move speed by +22% for 30 s and pulls every XP gem and Stardust on the map.'
+          ),
+          pairHint: '',
+          evoHint: null
+        },
+        {
+          kind: 'utility',
+          id: 'ult_overcharge',
+          name: _tr('Astralne Przeładowanie', 'Astral Overcharge'),
+          icon: '🌠',
+          color: '#c89cff',
+          rarity: 'epic',
+          tag: _tr('WIELKI CZAR', 'GRAND SPELL'),
+          desc: _tr(
+            'Natychmiast ładuje +60% paska Wielkiego Czaru i odnawia 20% maksymalnego HP.',
+            'Instantly charges +60% of your Grand Spell gauge and restores 20% max HP.'
+          ),
+          pairHint: '',
+          evoHint: null
+        },
+        {
+          kind: 'utility',
+          id: 'iron_bark_tonic',
+          name: _tr('Nektar Żelaznej Kory', 'Ironbark Nectar'),
+          icon: '🛡️',
+          color: '#f2b866',
+          rarity: 'rare',
+          tag: _tr('WYTRZYMAŁOŚĆ', 'VITALITY'),
+          desc: _tr(
+            'Trwale zwiększa maksymalne zdrowie o +18 HP i natychmiast przywraca 25% HP.',
+            'Permanently increases max HP by +18 and instantly restores 25% HP.'
+          ),
+          pairHint: '',
+          evoHint: null
+        }
+      ];
+    }
+
+    _refreshCardLocale(card) {
+      if (!card || !this.run) return card;
+      const r = this.run;
+      const data = getData();
+      const metaStore = this._getMetaStore();
+
+      if (card.kind === 'evolution' && data && data.EVOLUTIONS && data.EVOLUTIONS[card.id]) {
+        const evo = data.EVOLUTIONS[card.id];
+        const wDef = data.WEAPONS && data.WEAPONS[evo.weaponId];
+        const pDef = data.PASSIVES && data.PASSIVES[evo.passiveId];
+        return {
+          ...card,
+          name: evo.name,
+          tag: _tr('✨ EWOLUCJA!', '✨ EVOLUTION!'),
+          desc: evo.description,
+          pairHint: _tr('🌟 Połączenie: {w} + {p}', '🌟 Combo: {w} + {p}', { w: wDef ? wDef.name : evo.weaponId, p: pDef ? pDef.name : evo.passiveId })
+        };
+      }
+      if (card.kind === 'weapon' && data && data.WEAPONS && data.WEAPONS[card.id]) {
+        const w = data.WEAPONS[card.id];
+        const curLvl = r.weapons[w.id] || 0;
+        const nextLvl = Math.min(w.maxLevel || 5, curLvl + 1);
+        const pDef = w.pairPassiveId ? data.PASSIVES[w.pairPassiveId] : null;
+        const eDef = w.evolutionId ? data.EVOLUTIONS[w.evolutionId] : null;
+        let pairHint = '';
+        let evoHint = null;
+        if (pDef && eDef) {
+          const hasPair = (r.passives[pDef.id] || 0) > 0;
+          pairHint = hasPair
+            ? _tr('✨ Para gotowa: {icon} {pName} → {eName}', '✨ Pair ready: {icon} {pName} → {eName}', { icon: pDef.icon, pName: pDef.name, eName: eDef.name })
+            : _tr('🔗 Ewolucja z: {icon} {pName} → {eName}', '🔗 Evolves with: {icon} {pName} → {eName}', { icon: pDef.icon, pName: pDef.name, eName: eDef.name });
+          evoHint = {
+            partnerId: pDef.id,
+            partnerName: pDef.name,
+            partnerIcon: pDef.icon,
+            partnerIconSrc: pDef.iconSrc || null,
+            evoId: eDef.id,
+            evoName: eDef.name,
+            evoIcon: eDef.icon,
+            evoIconSrc: eDef.iconSrc || null,
+            ownedPartner: hasPair
+          };
+        }
+        return {
+          ...card,
+          name: w.name,
+          tag: curLvl === 0 ? _tr('NOWE ZAKLĘCIE', 'NEW SPELL') : _tr('POZ. {lvl}', 'LV. {lvl}', { lvl: nextLvl }),
+          desc: w.levelDescs[nextLvl - 1] || w.shortDesc,
+          pairHint,
+          evoHint,
+          synergyHint: this._buildSynergyHint(w.id)
+        };
+      }
+      if (card.kind === 'passive' && data && data.PASSIVES && data.PASSIVES[card.id]) {
+        const p = data.PASSIVES[card.id];
+        const curLvl = r.passives[p.id] || 0;
+        const nextLvl = Math.min(p.maxLevel || 5, curLvl + 1);
+        const pairedEvos = (data.EVOLUTIONS_LIST || []).filter((e) => e.passiveId === p.id && data.WEAPONS[e.weaponId]);
+        const ownedReadyEvos = pairedEvos
+          .filter((e) => (r.weapons[e.weaponId] || 0) > 0 && !r.evolutions[e.weaponId])
+          .sort((a, b) => (r.weapons[b.weaponId] || 0) - (r.weapons[a.weaponId] || 0));
+        let pairHint = '';
+        let evoHint = null;
+        if (pairedEvos.length > 0) {
+          if (ownedReadyEvos.length > 0) {
+            const primary = ownedReadyEvos[0];
+            const w0 = data.WEAPONS[primary.weaponId];
+            const partnerNames = ownedReadyEvos.map((ev, idx) => {
+              const wd = data.WEAPONS[ev.weaponId];
+              return idx === 0 ? wd.name : `${wd.icon} ${wd.name}`;
+            }).join(', ');
+            const evoLabel = ownedReadyEvos.length > 1
+              ? `${primary.name} (+${ownedReadyEvos.length - 1})`
+              : primary.name;
+            pairHint = _tr('✨ Ewoluuje: {icon} {names} → {evo}', '✨ Evolves: {icon} {names} → {evo}', { icon: w0.icon, names: partnerNames, evo: evoLabel });
+            evoHint = {
+              partnerId: w0.id,
+              partnerName: partnerNames,
+              partnerIcon: w0.icon,
+              partnerIconSrc: w0.iconSrc || null,
+              evoId: primary.id,
+              evoName: evoLabel,
+              evoIcon: primary.icon,
+              evoIconSrc: primary.iconSrc || null,
+              ownedPartner: true,
+              allPairs: ownedReadyEvos.map((ev) => ({ weaponId: ev.weaponId, evoId: ev.id, evoName: ev.name }))
+            };
+          } else {
+            const visiblePairs = pairedEvos.filter((ev) => !metaStore || typeof metaStore.isWeaponUnlocked !== 'function' || metaStore.isWeaponUnlocked(ev.weaponId));
+            const displayPairs = visiblePairs.length > 0 ? visiblePairs : pairedEvos;
+            const firstW = data.WEAPONS[displayPairs[0].weaponId];
+            const partnerNames = displayPairs.map((ev, idx) => {
+              const wd = data.WEAPONS[ev.weaponId];
+              return idx === 0 ? wd.name : `${wd.icon} ${wd.name}`;
+            }).join(', ');
+            pairHint = _tr('🔗 Para dla: {icon} {names}', '🔗 Pairs with: {icon} {names}', { icon: firstW.icon, names: partnerNames });
+            evoHint = {
+              partnerId: firstW.id,
+              partnerName: partnerNames,
+              partnerIcon: firstW.icon,
+              partnerIconSrc: firstW.iconSrc || null,
+              evoId: displayPairs[0].id,
+              evoName: displayPairs[0].name,
+              evoIcon: displayPairs[0].icon,
+              evoIconSrc: displayPairs[0].iconSrc || null,
+              ownedPartner: false,
+              allPairs: displayPairs.map((ev) => ({ weaponId: ev.weaponId, evoId: ev.id, evoName: ev.name }))
+            };
+          }
+        }
+        return {
+          ...card,
+          name: p.name,
+          tag: curLvl === 0 ? _tr('NOWY RELIKT', 'NEW RELIC') : _tr('POZ. {lvl}', 'LV. {lvl}', { lvl: nextLvl }),
+          desc: p.levelDescs[nextLvl - 1] || p.descPerLevel,
+          pairHint,
+          evoHint
+        };
+      }
+      if (card.kind === 'limitbreak') {
+        const rb = r.runBonuses || {};
+        const lbTotal = rb.limitBreakTotal || 0;
+        const nextXpPct = (lbTotal + 1) * 25;
+        if (card.id === 'lb_damage') {
+          return {
+            ...card,
+            name: _tr('Przełamanie Mocy', 'Limit Break: Might'),
+            desc: _tr('Trwale zwiększa obrażenia wszystkich zaklęć o +8% (koszt kolejnego poziomu: +{pct}% XP).', 'Permanently increases all spell damage by +8% (next level cost: +{pct}% XP).', { pct: nextXpPct }),
+            pairHint: _tr('⚡ Stackuje się bez limitu ponad Poz. 5', '⚡ Stacks infinitely beyond Lv. 5')
+          };
+        }
+        if (card.id === 'lb_area') {
+          return {
+            ...card,
+            name: _tr('Przełamanie Zasięgu', 'Limit Break: Reach'),
+            desc: _tr('Trwale zwiększa obszar i zasięg zaklęć o +7% (koszt kolejnego poziomu: +{pct}% XP).', 'Permanently increases all spell area and reach by +7% (next level cost: +{pct}% XP).', { pct: nextXpPct }),
+            pairHint: _tr('⚡ Stackuje się bez limitu ponad Poz. 5', '⚡ Stacks infinitely beyond Lv. 5')
+          };
+        }
+        if (card.id === 'lb_cooldown') {
+          return {
+            ...card,
+            name: _tr('Przełamanie Tempa', 'Limit Break: Haste'),
+            desc: _tr('Trwale skraca czas odnowienia zaklęć o -4% (koszt kolejnego poziomu: +{pct}% XP).', 'Permanently reduces all spell cooldowns by -4% (next level cost: +{pct}% XP).', { pct: nextXpPct }),
+            pairHint: _tr('⚡ Stackuje się aż do limitu tempa', '⚡ Stacks up to the haste cap')
+          };
+        }
+        if (card.id === 'lb_crit') {
+          return {
+            ...card,
+            name: _tr('Przełamanie Krytyka', 'Limit Break: Crit'),
+            desc: _tr('Trwale dodaje +5% szansy na krytyk i +10% obrażeń krytycznych (kolejny poziom: +{pct}% XP).', 'Permanently adds +5% crit chance and +10% crit damage (next level cost: +{pct}% XP).', { pct: nextXpPct }),
+            pairHint: _tr('⚡ Stackuje się bez limitu ponad Poz. 5', '⚡ Stacks infinitely beyond Lv. 5')
+          };
+        }
+      }
+      const fillerMatch = this._buildFillerPool().find((f) => f.id === card.id);
+      if (fillerMatch) {
+        return { ...card, name: fillerMatch.name, tag: fillerMatch.tag, desc: fillerMatch.desc };
+      }
+      return card;
+    }
+
+    _refreshChestLocale(chestPayload) {
+      if (!chestPayload || typeof chestPayload !== 'object') return chestPayload;
+      const data = getData();
+      const tier = Number(chestPayload.tier) || 1;
+      const tierLabel = tier >= 5
+        ? _tr('👑 LEGENDARNA PIĘCIOKROTNA SKRZYNIA!', '👑 LEGENDARY QUINTUPLE CHEST!')
+        : tier >= 3
+          ? _tr('✨ POTRÓJNA ZŁOTA SKRZYNIA!', '✨ TRIPLE GOLDEN CHEST!')
+          : _tr('🎁 ZŁOTA SKRZYNIA SKARBÓW', '🎁 GOLDEN TREASURE CHEST');
+      const items = Array.isArray(chestPayload.items)
+        ? chestPayload.items.map((it) => {
+            if (!it) return it;
+            if (it.kind === 'evolution' && data && data.EVOLUTIONS && data.EVOLUTIONS[it.id]) {
+              const ev = data.EVOLUTIONS[it.id];
+              return { ...it, name: ev.name, tag: _tr('✨ EWOLUCJA!', '✨ EVOLUTION!'), desc: ev.description };
+            }
+            if (it.kind === 'weapon' && data && data.WEAPONS && data.WEAPONS[it.id]) {
+              const w = data.WEAPONS[it.id];
+              const m = /(\d+)/.exec(String(it.tag || ''));
+              const lvl = m ? Number(m[1]) : 1;
+              const isNew = /NOWE|NEW/i.test(String(it.tag || ''));
+              return {
+                ...it,
+                name: w.name,
+                tag: isNew ? _tr('NOWE ZAKLĘCIE', 'NEW SPELL') : _tr('POZ. {lvl}', 'LV. {lvl}', { lvl }),
+                desc: w.levelDescs[Math.max(0, lvl - 1)] || w.shortDesc
+              };
+            }
+            if (it.kind === 'passive' && data && data.PASSIVES && data.PASSIVES[it.id]) {
+              const p = data.PASSIVES[it.id];
+              const m = /(\d+)/.exec(String(it.tag || ''));
+              const lvl = m ? Number(m[1]) : 1;
+              const isNew = /NOWY|NEW/i.test(String(it.tag || ''));
+              return {
+                ...it,
+                name: p.name,
+                tag: isNew ? _tr('NOWY RELIKT', 'NEW RELIC') : _tr('POZ. {lvl}', 'LV. {lvl}', { lvl }),
+                desc: p.levelDescs[Math.max(0, lvl - 1)] || p.descPerLevel
+              };
+            }
+            if (it.id === 'chest_mastery_blessing') {
+              return {
+                ...it,
+                name: _tr('Błogosławieństwo Mistrza', "Master's Blessing"),
+                tag: _tr('+5% OBR.', '+5% DMG'),
+                desc: _tr('Starożytna pieczęć wzmacnia wszystkie Twoje zaklęcia o +5% obrażeń do końca wyprawy.', 'An ancient seal empowers all your spells with +5% damage for the rest of the run.')
+              };
+            }
+            if (it.id === 'chest_lb_area') {
+              return {
+                ...it,
+                name: _tr('Przełamanie Zasięgu', 'Limit Break: Reach'),
+                tag: 'LIMIT BREAK',
+                desc: _tr('Starożytna runa rozszerza obszar wszystkich zaklęć o +5% do końca wyprawy.', 'An ancient rune expands the area of all your spells by +5% for the rest of the run.')
+              };
+            }
+            if (it.id === 'chest_lb_damage') {
+              return {
+                ...it,
+                name: _tr('Przełamanie Mocy', 'Limit Break: Might'),
+                tag: 'LIMIT BREAK',
+                desc: _tr('Skarb skrzyni wzmacnia wszystkie Twoje zaklęcia o +6% obrażeń do końca wyprawy.', 'Chest treasure empowers all your spells with +6% damage for the rest of the run.')
+              };
+            }
+            if (it.id === 'chest_stardust_cache') {
+              return {
+                ...it,
+                name: _tr('Sakiewka Gwiezdnego Pyłu', 'Stardust Pouch'),
+                tag: '+10 ✨',
+                desc: _tr('Lśniąca garść Gwiezdnego Pyłu z głębi skrzyni.', 'A gleaming handful of Stardust from deep within the chest.')
+              };
+            }
+            return it;
+          })
+        : [];
+      return { ...chestPayload, tierLabel, items };
+    }
+
     _generateLevelUpCards() {
       const data = getData();
       const r = this.run;
@@ -3125,9 +3717,9 @@
           iconSrc: evo.iconSrc || null,
           color: evo.color,
           rarity: 'legendary',
-          tag: '✨ EWOLUCJA!',
+          tag: _tr('✨ EWOLUCJA!', '✨ EVOLUTION!'),
           desc: evo.description,
-          pairHint: `🌟 Połączenie: ${wDef ? wDef.name : evo.weaponId} + ${pDef ? pDef.name : evo.passiveId}`,
+          pairHint: _tr('🌟 Połączenie: {w} + {p}', '🌟 Combo: {w} + {p}', { w: wDef ? wDef.name : evo.weaponId, p: pDef ? pDef.name : evo.passiveId }),
           evoHint: null
         });
         usedKeys.add('evo:' + evo.id);
@@ -3161,8 +3753,8 @@
         if (pDef && eDef) {
           const hasPair = (r.passives[pDef.id] || 0) > 0;
           pairHint = hasPair
-            ? `✨ Para gotowa: ${pDef.icon} ${pDef.name} → ${eDef.name}`
-            : `🔗 Ewolucja z: ${pDef.icon} ${pDef.name} → ${eDef.name}`;
+            ? _tr('✨ Para gotowa: {icon} {pName} → {eName}', '✨ Pair ready: {icon} {pName} → {eName}', { icon: pDef.icon, pName: pDef.name, eName: eDef.name })
+            : _tr('🔗 Ewolucja z: {icon} {pName} → {eName}', '🔗 Evolves with: {icon} {pName} → {eName}', { icon: pDef.icon, pName: pDef.name, eName: eDef.name });
           evoHint = {
             partnerId: pDef.id,
             partnerName: pDef.name,
@@ -3187,7 +3779,7 @@
             iconSrc: w.iconSrc || null,
             color: w.color,
             rarity: nextLvl >= 5 ? 'epic' : nextLvl >= 3 ? 'rare' : 'common',
-            tag: curLvl === 0 ? 'NOWE ZAKLĘCIE' : `POZ. ${nextLvl}`,
+            tag: curLvl === 0 ? _tr('NOWE ZAKLĘCIE', 'NEW SPELL') : _tr('POZ. {lvl}', 'LV. {lvl}', { lvl: nextLvl }),
             desc: w.levelDescs[nextLvl - 1] || w.shortDesc,
             pairHint,
             evoHint,
@@ -3227,7 +3819,7 @@
             const evoLabel = ownedReadyEvos.length > 1
               ? `${primary.name} (+${ownedReadyEvos.length - 1})`
               : primary.name;
-            pairHint = `✨ Ewoluuje: ${w0.icon} ${partnerNames} → ${evoLabel}`;
+            pairHint = _tr('✨ Ewoluuje: {icon} {names} → {evo}', '✨ Evolves: {icon} {names} → {evo}', { icon: w0.icon, names: partnerNames, evo: evoLabel });
             evoHint = {
               partnerId: w0.id,
               partnerName: partnerNames,
@@ -3248,7 +3840,7 @@
               const wd = data.WEAPONS[ev.weaponId];
               return idx === 0 ? wd.name : `${wd.icon} ${wd.name}`;
             }).join(', ');
-            pairHint = `🔗 Para dla: ${firstW.icon} ${partnerNames}`;
+            pairHint = _tr('🔗 Para dla: {icon} {names}', '🔗 Pairs with: {icon} {names}', { icon: firstW.icon, names: partnerNames });
             evoHint = {
               partnerId: firstW.id,
               partnerName: partnerNames,
@@ -3274,7 +3866,7 @@
             icon: p.icon,
             color: p.color,
             rarity: nextLvl >= 5 ? 'epic' : nextLvl >= 3 ? 'rare' : 'common',
-            tag: curLvl === 0 ? 'NOWY RELIKT' : `POZ. ${nextLvl}`,
+            tag: curLvl === 0 ? _tr('NOWY RELIKT', 'NEW RELIC') : _tr('POZ. {lvl}', 'LV. {lvl}', { lvl: nextLvl }),
             desc: p.levelDescs[nextLvl - 1] || p.descPerLevel,
             pairHint,
             evoHint
@@ -3301,140 +3893,8 @@
 
       // Karty LIMIT BREAK i zapasowe (gdy wszystkie sloty broni/reliktów wymaksowane lub wygnane)
       if (cards.length < 3) {
-        const rb = r.runBonuses || {};
-        const lbTotal = rb.limitBreakTotal || 0;
-        const nextXpPct = (lbTotal + 1) * 25;
-        const lbDmgLvl = (rb.limitBreakDmg || 0) + 1;
-        const lbAreaLvl = (rb.limitBreakArea || 0) + 1;
-        const lbCdLvl = (rb.limitBreakCd || 0) + 1;
-        const canLbCd = (rb.cdReductionPct || 0) < 0.36;
-
-        const limitBreakPool = [
-          {
-            kind: 'limitbreak',
-            id: 'lb_damage',
-            name: 'Przełamanie Mocy',
-            icon: '🔥',
-            color: '#ff7e5f',
-            rarity: 'epic',
-            tag: `LIMIT BREAK +${lbDmgLvl}`,
-            desc: `Trwale zwiększa obrażenia wszystkich zaklęć o +8% (koszt kolejnego poziomu: +${nextXpPct}% XP).`,
-            pairHint: '⚡ Stackuje się bez limitu ponad Poz. 5',
-            evoHint: null
-          },
-          {
-            kind: 'limitbreak',
-            id: 'lb_area',
-            name: 'Przełamanie Zasięgu',
-            icon: '🌌',
-            color: '#7ee0ff',
-            rarity: 'epic',
-            tag: `LIMIT BREAK +${lbAreaLvl}`,
-            desc: `Trwale zwiększa obszar i zasięg zaklęć o +7% (koszt kolejnego poziomu: +${nextXpPct}% XP).`,
-            pairHint: '⚡ Stackuje się bez limitu ponad Poz. 5',
-            evoHint: null
-          },
-          canLbCd
-            ? {
-                kind: 'limitbreak',
-                id: 'lb_cooldown',
-                name: 'Przełamanie Tempa',
-                icon: '⚡',
-                color: '#ffe066',
-                rarity: 'epic',
-                tag: `LIMIT BREAK +${lbCdLvl}`,
-                desc: `Trwale skraca czas odnowienia zaklęć o -4% (koszt kolejnego poziomu: +${nextXpPct}% XP).`,
-                pairHint: '⚡ Stackuje się aż do limitu tempa',
-                evoHint: null
-              }
-            : {
-                kind: 'limitbreak',
-                id: 'lb_crit',
-                name: 'Przełamanie Krytyka',
-                icon: '🎯',
-                color: '#ffd166',
-                rarity: 'epic',
-                tag: `LIMIT BREAK +${lbTotal + 1}`,
-                desc: `Trwale dodaje +5% szansy na krytyk i +10% obrażeń krytycznych (kolejny poziom: +${nextXpPct}% XP).`,
-                pairHint: '⚡ Stackuje się bez limitu ponad Poz. 5',
-                evoHint: null
-              }
-        ];
-
-        const fillerPool = [
-          {
-            kind: 'heal',
-            id: 'meadow_feast',
-            name: 'Miodowa Uczta Polany',
-            icon: '🍓',
-            color: '#78f0a8',
-            rarity: 'rare',
-            tag: 'LECZENIE',
-            desc: 'Przywraca 45% maksymalnego zdrowia i rozsyła falę ochronną odpychającą wrogów.',
-            pairHint: '',
-            evoHint: null
-          },
-          {
-            kind: 'stardust',
-            id: 'star_cache',
-            name: 'Garść Gwiezdnego Pyłu',
-            icon: '✨',
-            color: '#ffe066',
-            rarity: 'epic',
-            tag: 'SKARB',
-            desc: 'Dodaje +25 Gwiezdnego Pyłu do łupów wyprawy oraz +500 pkt wyniku.',
-            pairHint: '',
-            evoHint: null
-          },
-          {
-            kind: 'heal',
-            id: 'starlight_blessing',
-            name: 'Błogosławieństwo Świetlików',
-            icon: '🌟',
-            color: '#9ee8ff',
-            rarity: 'epic',
-            tag: 'WZMOCNIENIE',
-            desc: 'Odnawia 30% HP oraz zwiększa obrażenia o +20% na 25 sekund.',
-            pairHint: '',
-            evoHint: null
-          },
-          {
-            kind: 'utility',
-            id: 'wind_surge',
-            name: 'Zryw Leśnego Wiatru',
-            icon: '🍃',
-            color: '#7ef2a6',
-            rarity: 'rare',
-            tag: 'IMPULS',
-            desc: 'Zwiększa prędkość o +22% na 30 s i przyciąga wszystkie kryształy XP oraz Pył na mapie.',
-            pairHint: '',
-            evoHint: null
-          },
-          {
-            kind: 'utility',
-            id: 'ult_overcharge',
-            name: 'Astralne Przeładowanie',
-            icon: '🌠',
-            color: '#c89cff',
-            rarity: 'epic',
-            tag: 'WIELKI CZAR',
-            desc: 'Natychmiast ładuje +60% paska Wielkiego Czaru i odnawia 20% maksymalnego HP.',
-            pairHint: '',
-            evoHint: null
-          },
-          {
-            kind: 'utility',
-            id: 'iron_bark_tonic',
-            name: 'Nektar Żelaznej Kory',
-            icon: '🛡️',
-            color: '#f2b866',
-            rarity: 'rare',
-            tag: 'WYTRZYMAŁOŚĆ',
-            desc: 'Trwale zwiększa maksymalne zdrowie o +18 HP i natychmiast przywraca 25% HP.',
-            pairHint: '',
-            evoHint: null
-          }
-        ];
+        const limitBreakPool = this._buildLimitBreakPool(r);
+        const fillerPool = this._buildFillerPool();
 
         // Najpierw przetasuj pulę Limit Break i dobierz do 2 kart Limit Break (zostawiając miejsce na 1 kartę użytkową)
         for (let i = limitBreakPool.length - 1; i > 0; i--) {
@@ -3536,11 +3996,11 @@
         if (card.id === 'lb_damage') {
           rb.dmgPct = (rb.dmgPct || 0) + 0.08;
           rb.limitBreakDmg = (rb.limitBreakDmg || 0) + 1;
-          label = 'LIMIT BREAK: +8% OBR.!';
+          label = _tr('LIMIT BREAK: +8% OBR.!', 'LIMIT BREAK: +8% DMG!');
         } else if (card.id === 'lb_area') {
           rb.areaPct = (rb.areaPct || 0) + 0.07;
           rb.limitBreakArea = (rb.limitBreakArea || 0) + 1;
-          label = 'LIMIT BREAK: +7% OBSZ.!';
+          label = _tr('LIMIT BREAK: +7% OBSZ.!', 'LIMIT BREAK: +7% AOE!');
         } else if (card.id === 'lb_cooldown') {
           rb.cdReductionPct = Math.min(0.45, (rb.cdReductionPct || 0) + 0.04);
           rb.limitBreakCd = (rb.limitBreakCd || 0) + 1;
@@ -3548,7 +4008,7 @@
         } else if (card.id === 'lb_crit') {
           rb.critPct = (rb.critPct || 0) + 0.05;
           rb.critMultBonus = (rb.critMultBonus || 0) + 0.10;
-          label = 'LIMIT BREAK: +5% KRYT!';
+          label = _tr('LIMIT BREAK: +5% KRYT!', 'LIMIT BREAK: +5% CRIT!');
         }
         r.score += 650;
         this._addFloatText(r.player.x, r.player.y - 42, label, card.color || '#ffe066', 1.25);
@@ -3581,17 +4041,17 @@
             }
           }
         } else if (card.id === 'starlight_blessing') {
-          this._addBuff('star_bless', 'Blask Świetlików (+20% Dmg)', '🌟', 25, 0.20, 0);
+          this._addBuff('star_bless', this._localizeBuffName('star_bless'), '🌟', 25, 0.20, 0);
         }
         this._audio('heal');
       } else if (card.kind === 'utility') {
         const pl = r.player;
         if (card.id === 'wind_surge') {
-          this._addBuff('wind_surge', 'Zryw Wiatru (+22% Prędk.)', '🍃', 30, 0, 0.22);
+          this._addBuff('wind_surge', this._localizeBuffName('wind_surge'), '🍃', 30, 0, 0.22);
           for (const pk of r.pickups) {
             if (pk.type === 'xp' || pk.type === 'stardust') pk.magnetized = true;
           }
-          this._addFloatText(pl.x, pl.y - 38, 'ZRYW + MAGNES! 🍃', '#7ef2a6', 1.2);
+          this._addFloatText(pl.x, pl.y - 38, _tr('ZRYW + MAGNES! 🍃', 'SURGE + MAGNET! 🍃'), '#7ef2a6', 1.2);
           this._audio('magnet');
         } else if (card.id === 'ult_overcharge') {
           if (r.ult && !r.ult.active) {
@@ -3624,7 +4084,7 @@
       r.evolutions[evo.weaponId] = evo.id;
       if (!r.evolutionIds.includes(evo.id)) r.evolutionIds.push(evo.id);
       r.score += 1000;
-      this._pushBanner(`✨ EWOLUCJA: ${evo.name}!`, 4.2);
+      this._pushBanner(_tr('✨ EWOLUCJA: {name}!', '✨ EVOLUTION: {name}!', { name: evo.name }), 4.2);
       r.evoBannerAnim = { evo, timer: 0, dur: 2.2 };
       this._triggerFoxAnim('celebrate');
       this._triggerSlowMo(0.42);
@@ -3633,7 +4093,7 @@
       this._spawnBurst(r.player.x, r.player.y, evo.color || '#ffe066', 32, 260);
       this._addShake(0.32, 8);
       this._emit('onEvolution', evo);
-      this._emit('onToast', `✨ Legendarna Ewolucja: ${evo.icon} ${evo.name}!`, 'evo');
+      this._emit('onToast', _tr('✨ Legendarna Ewolucja: {icon} {name}!', '✨ Legendary Evolution: {icon} {name}!', { icon: evo.icon, name: evo.name }), 'evo');
     }
 
     rerollCards() {
@@ -3664,13 +4124,13 @@
         r.banishedPassives.add(card.id);
       } else {
         // Nie pozwalamy zmarnować wygnania na ewolucję lub leczenie — jeśli jednak kliknięto, zwracamy false z podpowiedzią
-        this._emit('onToast', 'Wygnanie działa na karty zaklęć i reliktów!', 'info');
+        this._emit('onToast', _tr('Wygnanie działa na karty zaklęć i reliktów!', 'Banish only works on spell and relic cards!'), 'info');
         return false;
       }
 
       r.banishesLeft--;
       this._audio('uiClick');
-      this._emit('onToast', `🚫 Wygnano z puli: ${card.name}`, 'info');
+      this._emit('onToast', _tr('🚫 Wygnano z puli: {name}', '🚫 Banished from pool: {name}', { name: card.name }), 'info');
 
       // Wylosuj świeżą kartę zastępczą (lub nowy zestaw 3 kart bez wygnanej)
       const freshSet = this._generateLevelUpCards();
@@ -3707,13 +4167,13 @@
       const p3 = clamp(0.28 + luck * 0.24 + dailyChestBoost, 0.28, 0.56);
       const roll = Math.random();
       let tier = 1;
-      let tierLabel = '🎁 ZŁOTA SKRZYNIA SKARBÓW';
+      let tierLabel = _tr('🎁 ZŁOTA SKRZYNIA SKARBÓW', '🎁 GOLDEN TREASURE CHEST');
       if (roll < p5) {
         tier = 5;
-        tierLabel = '👑 LEGENDARNA PIĘCIOKROTNA SKRZYNIA!';
+        tierLabel = _tr('👑 LEGENDARNA PIĘCIOKROTNA SKRZYNIA!', '👑 LEGENDARY QUINTUPLE CHEST!');
       } else if (roll < p5 + p3) {
         tier = 3;
-        tierLabel = '✨ POTRÓJNA ZŁOTA SKRZYNIA!';
+        tierLabel = _tr('✨ POTRÓJNA ZŁOTA SKRZYNIA!', '✨ TRIPLE GOLDEN CHEST!');
       }
 
       const items = [];
@@ -3731,7 +4191,7 @@
           icon: evoGranted.icon,
           iconSrc: evoGranted.iconSrc || null,
           color: evoGranted.color,
-          tag: '✨ EWOLUCJA!',
+          tag: _tr('✨ EWOLUCJA!', '✨ EVOLUTION!'),
           desc: evoGranted.description,
           isEvolution: true
         });
@@ -3766,7 +4226,7 @@
               icon: pick.def.icon,
               iconSrc: pick.def.iconSrc || null,
               color: pick.def.color,
-              tag: `POZ. ${nextLvl}`,
+              tag: _tr('POZ. {lvl}', 'LV. {lvl}', { lvl: nextLvl }),
               desc: pick.def.levelDescs[nextLvl - 1] || pick.def.shortDesc,
               isEvolution: false
             });
@@ -3778,7 +4238,7 @@
               name: pick.def.name,
               icon: pick.def.icon,
               color: pick.def.color,
-              tag: `POZ. ${nextLvl}`,
+              tag: _tr('POZ. {lvl}', 'LV. {lvl}', { lvl: nextLvl }),
               desc: pick.def.levelDescs[nextLvl - 1] || pick.def.descPerLevel,
               isEvolution: false
             });
@@ -3795,7 +4255,7 @@
               icon: ev.icon,
               iconSrc: ev.iconSrc || null,
               color: ev.color,
-              tag: '✨ EWOLUCJA!',
+              tag: _tr('✨ EWOLUCJA!', '✨ EVOLUTION!'),
               desc: ev.description,
               isEvolution: true
             });
@@ -3828,7 +4288,7 @@
                 icon: np.def.icon,
                 iconSrc: np.def.iconSrc || null,
                 color: np.def.color,
-                tag: 'NOWE ZAKLĘCIE',
+                tag: _tr('NOWE ZAKLĘCIE', 'NEW SPELL'),
                 desc: np.def.levelDescs[0] || np.def.shortDesc,
                 isEvolution: false
               });
@@ -3841,7 +4301,7 @@
                 name: np.def.name,
                 icon: np.def.icon,
                 color: np.def.color,
-                tag: 'NOWY RELIKT',
+                tag: _tr('NOWY RELIKT', 'NEW RELIC'),
                 desc: np.def.levelDescs[0] || np.def.descPerLevel,
                 isEvolution: false
               });
@@ -3852,11 +4312,14 @@
             items.push({
               kind: 'buff',
               id: 'chest_mastery_blessing',
-              name: 'Błogosławieństwo Mistrza',
+              name: _tr('Błogosławieństwo Mistrza', "Master's Blessing"),
               icon: '⚔️',
               color: '#ffbe66',
-              tag: '+5% OBR.',
-              desc: 'Starożytna pieczęć wzmacnia wszystkie Twoje zaklęcia o +5% obrażeń do końca wyprawy.',
+              tag: _tr('+5% OBR.', '+5% DMG'),
+              desc: _tr(
+                'Starożytna pieczęć wzmacnia wszystkie Twoje zaklęcia o +5% obrażeń do końca wyprawy.',
+                'An ancient seal empowers all your spells with +5% damage for the rest of the run.'
+              ),
               isEvolution: false
             });
           } else if (Math.random() < 0.60) {
@@ -3868,11 +4331,14 @@
               items.push({
                 kind: 'limitbreak',
                 id: 'chest_lb_area',
-                name: 'Przełamanie Zasięgu',
+                name: _tr('Przełamanie Zasięgu', 'Limit Break: Reach'),
                 icon: '🌌',
                 color: '#7ee0ff',
                 tag: 'LIMIT BREAK',
-                desc: 'Starożytna runa rozszerza obszar wszystkich zaklęć o +5% do końca wyprawy.',
+                desc: _tr(
+                  'Starożytna runa rozszerza obszar wszystkich zaklęć o +5% do końca wyprawy.',
+                  'An ancient rune expands the area of all your spells by +5% for the rest of the run.'
+                ),
                 isEvolution: false
               });
             } else {
@@ -3881,11 +4347,14 @@
               items.push({
                 kind: 'limitbreak',
                 id: 'chest_lb_damage',
-                name: 'Przełamanie Mocy',
+                name: _tr('Przełamanie Mocy', 'Limit Break: Might'),
                 icon: '🔥',
                 color: '#ff7e5f',
                 tag: 'LIMIT BREAK',
-                desc: 'Skarb skrzyni wzmacnia wszystkie Twoje zaklęcia o +6% obrażeń do końca wyprawy.',
+                desc: _tr(
+                  'Skarb skrzyni wzmacnia wszystkie Twoje zaklęcia o +6% obrażeń do końca wyprawy.',
+                  'Chest treasure empowers all your spells with +6% damage for the rest of the run.'
+                ),
                 isEvolution: false
               });
             }
@@ -3895,11 +4364,14 @@
             items.push({
               kind: 'stardust',
               id: 'chest_stardust_cache',
-              name: 'Sakiewka Gwiezdnego Pyłu',
+              name: _tr('Sakiewka Gwiezdnego Pyłu', 'Stardust Pouch'),
               icon: '✨',
               color: '#ffe066',
               tag: '+10 ✨',
-              desc: 'Lśniąca garść Gwiezdnego Pyłu z głębi skrzyni.',
+              desc: _tr(
+                'Lśniąca garść Gwiezdnego Pyłu z głębi skrzyni.',
+                'A gleaming handful of Stardust from deep within the chest.'
+              ),
               isEvolution: false
             });
           }
@@ -4613,7 +5085,7 @@
           this._triggerPhoenixRevive();
         } else {
           pl.hp = 0;
-          r.causeOfDeath = r.lastDamageSource || 'Nieznany wróg';
+          r.causeOfDeath = r.lastDamageSource || _tr('Nieznany wróg', 'Unknown foe');
           if (this.headless) {
             this._finishRun(false);
           } else {
@@ -4630,7 +5102,7 @@
       if (!r || r.dyingAnim) return;
       const pl = r.player;
       const foxId = (r.fox && r.fox.id) || 'star';
-      const cause = causeOfDeath || 'Nieznany wróg';
+      const cause = causeOfDeath || _tr('Nieznany wróg', 'Unknown foe');
 
       this.clearSavedSession();
       this._resetPointer();
@@ -4673,7 +5145,10 @@
         audioPlayed: true
       };
 
-      r.bannerText = `💔 ${r.fox ? r.fox.name : 'Bohater'} poległ! (${cause})`;
+      r.bannerText = _tr('💔 {hero} poległ! ({cause})', '💔 {hero} has fallen! ({cause})', {
+        hero: r.fox ? r.fox.name : _tr('Bohater', 'Hero'),
+        cause
+      });
       r.bannerTimer = 2.2;
       this._addFloatText(pl.x, pl.y - 54, '💔 0 HP!', '#ff5c72', 1.38);
       this._addShake(0.32, 11);
@@ -4910,7 +5385,7 @@
       pl.hitFlash = 0;
 
       r.phoenixAnim = { x: pl.x, y: pl.y, t: 0, dur: 1.45 };
-      r.bannerText = '🔥 ODRODZENIE FENIKSA!';
+      r.bannerText = _tr('🔥 ODRODZENIE FENIKSA!', '🔥 PHOENIX REVIVAL!');
       r.bannerTimer = 3.0;
 
       this._audio('revive');
@@ -4931,7 +5406,7 @@
       }
       r.enemyProjectiles.length = 0;
 
-      this._emit('onToast', '🔥 Pióro Feniksa! Odradzasz się z 60% HP i falą ognia!', 'gold');
+      this._emit('onToast', _tr('🔥 Pióro Feniksa! Odradzasz się z 60% HP i falą ognia!', '🔥 Phoenix Feather! You revive with 60% HP and a wave of flame!'), 'gold');
     }
 
     /* ------------------------------------------------------------------------
@@ -4951,8 +5426,8 @@
     _getPhaseLabel() {
       const r = this.run;
       if (!r) return '';
-      if (r.endless) return '∞ Nieskończona Noc';
-      const labels = r.stage.phaseLabels || ['Polana'];
+      if (r.endless) return _tr('∞ Nieskończona Noc', '∞ Endless Night');
+      const labels = r.stage.phaseLabels || [_tr('Polana', 'Glade')];
       const p = this._getDayProgress();
       const idx = Math.min(labels.length - 1, Math.floor(p * labels.length));
       return labels[idx];
@@ -5012,18 +5487,18 @@
           const pt = this._getViewportSpawnPoint(a, 34, 66);
           this._spawnEnemy(ringEnemy, pt.x, pt.y);
         }
-        r.bannerText = '🌀 KRĄG LEŚNYCH STWORÓW OTACZA BOHATERA!';
+        r.bannerText = _tr('🌀 KRĄG LEŚNYCH STWORÓW OTACZA BOHATERA!', '🌀 A RING OF WOODLAND FOES SURROUNDS THE HERO!');
         r.bannerTimer = 3.6;
-        this._emit('onToast', '🌀 Wydarzenie Falowe: Krąg Stworów otacza polanę!', 'danger');
+        this._emit('onToast', _tr('🌀 Wydarzenie Falowe: Krąg Stworów otacza polanę!', '🌀 Wave Event: A Ring of Foes encircles the glade!'), 'danger');
       } else {
         for (let i = 0; i < 3; i++) {
           const a = (i / 3) * TAU + Math.random() * 0.5;
           const pt = this._getViewportSpawnPoint(a, 24, 54);
           this._spawnEnemy(r.stage.rareEnemyId || 'scarab', pt.x, pt.y);
         }
-        r.bannerText = '🪲 ZŁOTA GORĄCZKA ŻUCZKÓW (3×)!';
+        r.bannerText = _tr('🪲 ZŁOTA GORĄCZKA ŻUCZKÓW (3×)!', '🪲 GOLDEN SCARAB RUSH (3×)!');
         r.bannerTimer = 3.8;
-        this._emit('onToast', '🪲 Złota Gorączka Żuczków! Złap 3 Złote Żuczki naraz!', 'gold');
+        this._emit('onToast', _tr('🪲 Złota Gorączka Żuczków! Złap 3 Złote Żuczki naraz!', '🪲 Golden Scarab Rush! Catch all 3 Golden Scarabs!'), 'gold');
       }
       this._pushHudUpdate(true);
     }
@@ -5111,7 +5586,7 @@
         r.rareScarabTimer = randRange(65, 95) / scarabRate;
         const pt = this._getViewportSpawnPoint(Math.random() * TAU, 24, 52);
         this._spawnEnemy(stage.rareEnemyId || 'scarab', pt.x, pt.y);
-        this._emit('onToast', '🪲 Pojawił się rzadki Złoty Żuczek! Złap go po Skrzynię!', 'gold');
+        this._emit('onToast', _tr('🪲 Pojawił się rzadki Złoty Żuczek! Złap go po Skrzynię!', '🪲 A rare Golden Scarab appeared! Catch it for a Treasure Chest!'), 'gold');
       }
 
       // Regularne fale (skalowane przez Mroczny Księżyc: Chmara Lasu)
@@ -5163,10 +5638,11 @@
         life: 85,
         seed: Math.random() * 100,
         greeting: pickMerchantGreeting(r.fox && r.fox.id),
+        greetingLang: getActiveLang(),
         items: rolled.map((it) => ({ ...it, bought: false }))
       };
-      this._pushBanner('🦡 Stary Borsuk Zielarz rozbił swój wędrowny kram w pobliżu!', 4.0);
-      this._emit('onToast', '🦡 Stary Borsuk Zielarz zawitał na polanę! Znajdź zieloną ikonę B na radarze!', 'gold');
+      this._pushBanner(_tr('🦡 Stary Borsuk Zielarz rozbił swój wędrowny kram w pobliżu!', '🦡 Old Herbalist Badger has set up his traveling stall nearby!'), 4.0);
+      this._emit('onToast', _tr('🦡 Stary Borsuk Zielarz zawitał na polanę! Znajdź zieloną ikonę B na radarze!', '🦡 Old Herbalist Badger visited the glade! Find the green B icon on the radar!'), 'gold');
       this._pushHudUpdate(true);
     }
 
@@ -5186,8 +5662,8 @@
         seed: Math.random() * 100,
         offers
       };
-      this._pushBanner('🔮 Starożytny Ołtarz Paktu wyłonił się z mgły!', 3.8);
-      this._emit('onToast', '🔮 Pojawił się Ołtarz Paktu! Podejdź, jeśli odważysz się zawrzeć umowę!', 'gold');
+      this._pushBanner(_tr('🔮 Starożytny Ołtarz Paktu wyłonił się z mgły!', '🔮 An Ancient Pact Altar has emerged from the mist!'), 3.8);
+      this._emit('onToast', _tr('🔮 Pojawił się Ołtarz Paktu! Podejdź, jeśli odważysz się zawrzeć umowę!', '🔮 A Pact Altar has appeared! Approach if you dare strike a bargain!'), 'gold');
       this._pushHudUpdate(true);
     }
 
@@ -5245,11 +5721,7 @@
           this.modeState = 'pact';
           this._resetPointer();
           this.keys = Object.create(null);
-          this._emit('onPactOpen', {
-            hp: Math.max(0, Math.round(pl.hp)),
-            maxHp: pl.maxHp,
-            offers: r.pactAltar.offers
-          });
+          this._emit('onPactOpen', this._buildPactPayload());
           this._pushHudUpdate(true);
           return;
         }
@@ -5486,8 +5958,8 @@
       r.activeBoss = boss;
       const brTag = r.bossRush ? ` (${r.bossRush.index}/${r.bossRush.total})` : '';
       r.bannerText = isFinalBoss
-        ? `👑 FINAŁOWY BOSS${brTag}: ${def.name}!`
-        : `⚠️ BOSS${brTag}: ${def.name}!`;
+        ? _tr('👑 FINAŁOWY BOSS{br}: {name}!', '👑 FINAL BOSS{br}: {name}!', { br: brTag, name: def.name })
+        : _tr('⚠️ BOSS{br}: {name}!', '⚠️ BOSS{br}: {name}!', { br: brTag, name: def.name });
       r.bannerTimer = 4.2;
 
       const useFinaleMusic = isFinalBoss || (r.bossRush && r.bossRush.index >= 4);
@@ -5505,7 +5977,11 @@
         bossNum: r.bossRush ? r.bossRush.index : null,
         totalBosses: r.bossRush ? r.bossRush.total : null
       });
-      this._emit('onToast', `${isFinalBoss ? '👑' : '⚠️'} Nadciąga ${def.name} — ${def.title}!`, 'danger');
+      this._emit('onToast', _tr('{icon} Nadciąga {name} — {title}!', '{icon} {name} approaches — {title}!', {
+        icon: isFinalBoss ? '👑' : '⚠️',
+        name: def.name,
+        title: def.title
+      }), 'danger');
       this._pushHudUpdate(true);
       return boss;
     }
@@ -5523,9 +5999,9 @@
           playerInside: false,
           soundTick: 0
         };
-        r.bannerText = '⛩️ Kapliczka Runiczna przebudziła się w pobliżu!';
+        r.bannerText = _tr('⛩️ Kapliczka Runiczna przebudziła się w pobliżu!', '⛩️ A Runic Shrine has awakened nearby!');
         r.bannerTimer = 3.5;
-        this._emit('onToast', '⛩️ Odnajdź Kapliczkę Runiczną i postój w kręgu po Błogosławieństwo!', 'gold');
+        this._emit('onToast', _tr('⛩️ Odnajdź Kapliczkę Runiczną i postój w kręgu po Błogosławieństwo!', '⛩️ Find the Runic Shrine and stand in the circle for a Blessing!'), 'gold');
         this._pushHudUpdate(true);
       }
 
@@ -5559,24 +6035,24 @@
       const roll = randInt(0, 3);
       if (roll === 0) {
         r.player.hp = r.player.maxHp;
-        this._addFloatText(r.player.x, r.player.y - 42, 'PEŁNE HP!', '#7ef5ad', 1.35);
-        this._emit('onToast', '⛩️ Błogosławieństwo Kapliczki: Pełne Uzdrowienie!', 'gold');
+        this._addFloatText(r.player.x, r.player.y - 42, _tr('PEŁNE HP!', 'FULL HP!'), '#7ef5ad', 1.35);
+        this._emit('onToast', _tr('⛩️ Błogosławieństwo Kapliczki: Pełne Uzdrowienie!', '⛩️ Shrine Blessing: Full Healing!'), 'gold');
       } else if (roll === 1) {
         for (const pk of r.pickups) {
           if (pk.type === 'xp' || pk.type === 'stardust') pk.magnetized = true;
         }
         this._audio('magnet');
-        this._addFloatText(r.player.x, r.player.y - 42, 'WIELKI MAGNES!', '#8ce8ff', 1.35);
-        this._emit('onToast', '⛩️ Błogosławieństwo Kapliczki: Wielki Magnes Wróżek!', 'gold');
+        this._addFloatText(r.player.x, r.player.y - 42, _tr('WIELKI MAGNES!', 'GRAND MAGNET!'), '#8ce8ff', 1.35);
+        this._emit('onToast', _tr('⛩️ Błogosławieństwo Kapliczki: Wielki Magnes Wróżek!', '⛩️ Shrine Blessing: Grand Fairy Magnet!'), 'gold');
       } else if (roll === 2) {
-        this._addBuff('shrine_power', 'Moc Kapliczki (+30% Dmg)', '⛩️', 25, 0.30, 0.15);
-        this._addFloatText(r.player.x, r.player.y - 42, '+30% MOCY (25s)!', '#ffd670', 1.35);
-        this._emit('onToast', '⛩️ Błogosławieństwo Kapliczki: +30% Obrażeń i +15% Prędkości (25s)!', 'gold');
+        this._addBuff('shrine_power', this._localizeBuffName('shrine_power'), '⛩️', 25, 0.30, 0.15);
+        this._addFloatText(r.player.x, r.player.y - 42, _tr('+30% MOCY (25s)!', '+30% MIGHT (25s)!'), '#ffd670', 1.35);
+        this._emit('onToast', _tr('⛩️ Błogosławieństwo Kapliczki: +30% Obrażeń i +15% Prędkości (25s)!', '⛩️ Shrine Blessing: +30% Damage & +15% Move Speed (25s)!'), 'gold');
       } else {
         r.stardustInRun += 8;
         r.chests.push({ x: sh.x, y: sh.y, stardust: 10, seed: Math.random() * 100 });
-        this._addFloatText(sh.x, sh.y - 36, 'ZŁOTA SKRZYNIA +8 ✨', '#ffe066', 1.3);
-        this._emit('onToast', '⛩️ Błogosławieństwo Kapliczki: Złota Skrzynia i +8 Pyłu!', 'gold');
+        this._addFloatText(sh.x, sh.y - 36, _tr('ZŁOTA SKRZYNIA +8 ✨', 'GOLDEN CHEST +8 ✨'), '#ffe066', 1.3);
+        this._emit('onToast', _tr('⛩️ Błogosławieństwo Kapliczki: Złota Skrzynia i +8 Pyłu!', '⛩️ Shrine Blessing: Golden Chest & +8 Stardust!'), 'gold');
       }
 
       r.shrine = null;
@@ -7291,7 +7767,7 @@
             this._audio('spell', 'duckQuack');
             this._spawnPhysicalBurst(pr.x, pr.y, 'dust_puff', pr.panBoosted ? '#ffbe55' : '#9cf4ff', 3, 105);
             if (!this.headless && pr.bounceCount <= 6) {
-              this._addFloatText(pr.x, pr.y - 18, pr.evolved ? 'KWAK! ⚔️' : 'KWAK!', pr.panBoosted ? '#ff9b42' : '#ffe45c', 0.96);
+              this._addFloatText(pr.x, pr.y - 18, pr.evolved ? _tr('KWAK! ⚔️', 'QUACK! ⚔️') : _tr('KWAK!', 'QUACK!'), pr.panBoosted ? '#ff9b42' : '#ffe45c', 0.96);
             }
           }
 
@@ -7411,7 +7887,7 @@
             this._audio('spell', 'slipperSlap');
             this._spawnPhysicalBurst(hitTarget.x, hitTarget.y - 8, 'claw_chip', pr.evolved ? '#ffe46b' : '#f7d5e8', 5, 165);
             if (!this.headless) {
-              this._addFloatText(hitTarget.x, hitTarget.y - hitTarget.radius - 20, pr.evolved ? 'ZŁOTY KLAP!' : 'KLAP!', pr.evolved ? '#ffe46b' : '#ffd2e4', 1.15);
+              this._addFloatText(hitTarget.x, hitTarget.y - hitTarget.radius - 20, pr.evolved ? _tr('ZŁOTY KLAP!', 'GOLDEN SLAP!') : _tr('KLAP!', 'SLAP!'), pr.evolved ? '#ffe46b' : '#ffd2e4', 1.15);
             }
 
             // Synergia Grzybowa Dyscyplina (Kapeć + Purchawka): trafienie wroga w chmurze zarodników detonuje chmurę bez jej kasowania!
@@ -7450,7 +7926,7 @@
                   this._spawnPhysicalBurst(cl.x, cl.y, 'dust_puff', '#bdf562', 8, 175);
                   this._audio('synergyBurst');
                   if (!this.headless) {
-                    this._addFloatText(cl.x, cl.y - 26, 'DETONACJA! 🥿🍄', '#c8ff6e', 1.2);
+                    this._addFloatText(cl.x, cl.y - 26, _tr('DETONACJA! 🥿🍄', 'SPORE BLAST! 🥿🍄'), '#c8ff6e', 1.2);
                   }
                 }
               }
@@ -7703,7 +8179,7 @@
             const wasOff = (r.fireflyMeteorTimer || 0) <= 0.1;
             r.fireflyMeteorTimer = 2.5;
             if (wasOff && !this.headless) {
-              this._addFloatText(r.player.x, r.player.y - 44, 'RÓJ METEORÓW! ✨🌠', '#ffae42', 1.12);
+              this._addFloatText(r.player.x, r.player.y - 44, _tr('RÓJ METEORÓW! ✨🌠', 'METEOR SWARM! ✨🌠'), '#ffae42', 1.12);
             }
           }
 
@@ -8092,7 +8568,7 @@
                 this._audio('spell', 'skillet');
                 this._spawnBurst(ep.x, ep.y, '#ffe878', 10, 170);
                 if (!this.headless) {
-                  this._addFloatText(ep.x, ep.y - 16, 'ODBITE! 🍳', '#ffe878', 1.18);
+                  this._addFloatText(ep.x, ep.y - 16, _tr('ODBITE! 🍳', 'PARRIED! 🍳'), '#ffe878', 1.18);
                 }
               }
             }
@@ -8115,7 +8591,7 @@
                   this._audio('synergyBurst');
                   this._spawnBurst(pr.x, pr.y, '#ffae42', 12, 165);
                   if (!this.headless) {
-                    this._addFloatText(pr.x, pr.y - 22, 'KLAPS PATELNIĄ! 🍳🦆', '#ffbe55', 1.22);
+                    this._addFloatText(pr.x, pr.y - 22, _tr('KLAPS PATELNIĄ! 🍳🦆', 'SKILLET SMACK! 🍳🦆'), '#ffbe55', 1.22);
                   }
                 }
               }
@@ -8196,7 +8672,7 @@
               this._audio('spell', 'bananaSlip');
               this._spawnPhysicalBurst(peel.x, peel.y, 'leaf_chip', '#ffe852', 4, 130);
               if (!this.headless && (!e.isBoss || e.slipTimer > 0)) {
-                this._addFloatText(e.x, e.y - e.radius - 16, peel.evolved ? 'KRÓLEWSKI POŚLIZG!' : 'POŚLIZG!', '#ffe852', 1.08);
+                this._addFloatText(e.x, e.y - e.radius - 16, peel.evolved ? _tr('KRÓLEWSKI POŚLIZG!', 'ROYAL SLIP!') : _tr('POŚLIZG!', 'SLIP!'), '#ffe852', 1.08);
               }
               break;
             }
@@ -8279,7 +8755,7 @@
         b.slowFactor = Math.min(b.slowFactor || 1, 0.86);
         if (!this.headless && (b.ccImmuneToastCd || 0) <= 0) {
           b.ccImmuneToastCd = 1.6;
-          this._addFloatText(b.x, b.y - b.radius - 16, 'ODPORNY! 🛡️', '#ffd884', 0.95);
+          this._addFloatText(b.x, b.y - b.radius - 16, _tr('ODPORNY! 🛡️', 'RESISTANT! 🛡️'), '#ffd884', 0.95);
         }
         return 0;
       }
@@ -8299,7 +8775,7 @@
         b.ccImmuneTimer = 6.0;
         this._spawnBurst(b.x, b.y, '#ffe48c', 16, 175);
         if (!this.headless) {
-          this._addFloatText(b.x, b.y - b.radius - 20, 'NIEPOWSTRZYMANY! 🛡️', '#ffe48c', 1.12);
+          this._addFloatText(b.x, b.y - b.radius - 20, _tr('NIEPOWSTRZYMANY! 🛡️', 'UNSTOPPABLE! 🛡️'), '#ffe48c', 1.12);
         }
       } else {
         b.ccImmuneTimer = Math.max(b.ccImmuneTimer || 0, 2.4);
@@ -8550,7 +9026,7 @@
         if (r.ult.charge >= r.ult.maxCharge) {
           r.ult.ready = true;
           this._audio('ultReady');
-          this._emit('onToast', `${r.ult.def.icon} Wielki Czar GOTOWY: ${r.ult.def.name}! (E / PPM)`, 'gold');
+          this._emit('onToast', _tr('{icon} Wielki Czar GOTOWY: {name}! (E / PPM)', '{icon} Grand Spell READY: {name}! (E / RMB)', { icon: r.ult.def.icon, name: r.ult.def.name }), 'gold');
           this._pushHudUpdate(true);
         }
       }
@@ -8610,8 +9086,8 @@
         if (e.eliteDropsChest) {
           const cpt = this._snapTowardPlayerGround(e.x, e.y, 24);
           r.chests.push({ x: cpt.x, y: cpt.y, stardust: 8, seed: Math.random() * 100 });
-          this._addFloatText(cpt.x, cpt.y - 34, 'SKRZYNIA SKARBÓW!', '#ffe066', 1.3);
-          this._emit('onToast', '🎯 Pokonano Elitę! Upuściła Skrzynię Skarbów!', 'gold');
+          this._addFloatText(cpt.x, cpt.y - 34, _tr('SKRZYNIA SKARBÓW!', 'TREASURE CHEST!'), '#ffe066', 1.3);
+          this._emit('onToast', _tr('🎯 Pokonano Elitę! Upuściła Skrzynię Skarbów!', '🎯 Elite defeated! It dropped a Treasure Chest!'), 'gold');
         } else if (e.isPactElite) {
           const eliteDust = r.runBonuses.eliteStardustDrop || 25;
           r.stardustInRun += eliteDust;
@@ -8619,21 +9095,21 @@
             if (pk.type === 'xp' || pk.type === 'stardust') pk.magnetized = true;
           }
           this._audio('magnet');
-          this._addFloatText(e.x, e.y - 34, `+${eliteDust} ✨ MAGNES!`, '#8ce8ff', 1.3);
-          this._emit('onToast', `🎯 Pokonano 2. Elitę! (+${eliteDust} ✨ i Wielki Magnes!)`, 'gold');
+          this._addFloatText(e.x, e.y - 34, _tr('+{dust} ✨ MAGNES!', '+{dust} ✨ MAGNET!', { dust: eliteDust }), '#8ce8ff', 1.3);
+          this._emit('onToast', _tr('🎯 Pokonano 2. Elitę! (+{dust} ✨ i Wielki Magnes!)', '🎯 2nd Elite defeated! (+{dust} ✨ & Grand Magnet!)', { dust: eliteDust }), 'gold');
         } else {
           const waveEliteDust = 4;
           r.stardustInRun += waveEliteDust;
           this._spawnPickup('stardust', e.x + randRange(-14, 14), e.y + randRange(-14, 14), 2, 2);
-          this._addFloatText(e.x, e.y - 34, `+${waveEliteDust} ✨ ELITA!`, '#ffd86b', 1.18);
-          this._emit('onToast', `⭐ Pokonano Elitę fali! (+${waveEliteDust} ✨)`, 'info');
+          this._addFloatText(e.x, e.y - 34, _tr('+{dust} ✨ ELITA!', '+{dust} ✨ ELITE!', { dust: waveEliteDust }), '#ffd86b', 1.18);
+          this._emit('onToast', _tr('⭐ Pokonano Elitę fali! (+{dust} ✨)', '⭐ Wave Elite defeated! (+{dust} ✨)', { dust: waveEliteDust }), 'info');
         }
       } else if (e.id === 'scarab') {
         // Rzadki Złoty Żuczek: upuszcza Skrzynię Skarbów + Gwiezdny Pył!
         const cpt = this._snapTowardPlayerGround(e.x, e.y, 24);
         r.chests.push({ x: cpt.x, y: cpt.y, stardust: e.def.stardustDrop || 7, seed: Math.random() * 100 });
         this._spawnPickup('stardust', cpt.x + 18, cpt.y, 3, 2);
-        this._emit('onToast', '🪲 Złoty Żuczek pokonany! Upuścił Skrzynię Skarbów!', 'gold');
+        this._emit('onToast', _tr('🪲 Złoty Żuczek pokonany! Upuścił Skrzynię Skarbów!', '🪲 Golden Scarab caught! It dropped a Treasure Chest!'), 'gold');
       } else if (!e.isBoss) {
         // Losowe jagody leczenia i magnesy
         const roll = Math.random();
@@ -8677,10 +9153,10 @@
           this._finishRun(true);
         } else {
           r.bannerText = r.bossRush
-            ? `🏆 Boss ${r.bossRush.index}/${r.bossRush.total} pokonany! Zbierz Skrzynię — kolejny za chwilę!`
-            : `🏆 Pokonano: ${e.def.name}! Otwórz Skrzynię Skarbów!`;
+            ? _tr('🏆 Boss {idx}/{total} pokonany! Zbierz Skrzynię — kolejny za chwilę!', '🏆 Boss {idx}/{total} defeated! Grab the Chest — next one incoming!', { idx: r.bossRush.index, total: r.bossRush.total })
+            : _tr('🏆 Pokonano: {name}! Otwórz Skrzynię Skarbów!', '🏆 Defeated: {name}! Open the Treasure Chest!', { name: e.def.name });
           r.bannerTimer = 4.0;
-          this._emit('onToast', `🏆 ${e.def.name} pokonany! (+${bossDust} ✨ i Skrzynia!)`, 'gold');
+          this._emit('onToast', _tr('🏆 {name} pokonany! (+{dust} ✨ i Skrzynia!)', '🏆 {name} defeated! (+{dust} ✨ & Chest!)', { name: e.def.name, dust: bossDust }), 'gold');
           this._pushHudUpdate(true);
         }
       }
@@ -8801,7 +9277,7 @@
               });
               this._spawnPhysicalBurst(other.x, other.y, 'dust_puff', '#ffe852', 3, 125);
               if (!this.headless) {
-                this._addFloatText(other.x, other.y - other.radius - 16, 'KRĘGLE! 🎳', '#ffe45c', 1.12);
+                this._addFloatText(other.x, other.y - other.radius - 16, _tr('KRĘGLE! 🎳', 'STRIKE! 🎳'), '#ffe45c', 1.12);
               }
               if (e.cleanSweepBonus) {
                 this._spawnPickup('xp', other.x + randRange(-10, 10), other.y + randRange(-10, 10), 2, 0);
@@ -9074,7 +9550,7 @@
         // Kolizja z Liskiem
         const touchR = e.radius + pl.radius - 3;
         if (d2Player <= touchR * touchR && (!e.leapState || e.leapState.airborne === false)) {
-          const srcName = e.isElite ? `${e.def.name} (Elita)` : e.def.name;
+          const srcName = e.isElite ? _tr('{name} (Elita)', '{name} (Elite)', { name: e.def.name }) : e.def.name;
           // Łagodny start: przez pierwsze 25 s obrażenia kontaktowe rosną od 60% do 100%
           const earlyRamp = e.isBoss ? 1 : Math.min(1, 0.6 + 0.4 * ((r.elapsed || 0) / 25));
           this._damagePlayer(e.dmg * earlyRamp, srcName);
@@ -9115,7 +9591,7 @@
       const dirY = dy / dist;
       const spd = e.speed * (e.slowTimer > 0 ? e.slowFactor : 1);
       const beh = e.def.behavior;
-      const srcName = e.isElite ? `${e.def.name} (Elita)` : e.def.name;
+      const srcName = e.isElite ? _tr('{name} (Elita)', '{name} (Elite)', { name: e.def.name }) : e.def.name;
 
       if (Math.abs(dx) > 4) e.facing = beh === 'flee_treasure' ? (dx < 0 ? 1 : -1) : (dx < 0 ? -1 : 1);
 
@@ -9309,12 +9785,12 @@
           t: 0,
           dur: 0.48
         });
-        r.bannerText = `🔥 ${b.def.name} wkracza w FAZĘ II!`;
+        r.bannerText = _tr('🔥 {name} wkracza w FAZĘ II!', '🔥 {name} enters PHASE II!', { name: b.def.name });
         r.bannerTimer = 3.2;
         this._audio('bossWarn');
         this._addShake(0.35, 9);
         this._spawnBurst(b.x, b.y, b.def.color || '#ff6688', 28, 240);
-        this._emit('onToast', `🔥 ${b.def.name} — Faza II! Nowy wzór ataków!`, 'danger');
+        this._emit('onToast', _tr('🔥 {name} — Faza II! Nowy wzór ataków!', '🔥 {name} — Phase II! New attack pattern!', { name: b.def.name }), 'danger');
         this._pushHudUpdate(true);
       }
 
@@ -9847,7 +10323,7 @@
         dmg: Math.max(2, Math.round(dmg)),
         r: radius || 9,
         life: life || 2.5,
-        sourceName: sourceName || 'Pocisk wroga'
+        sourceName: sourceName || _tr('Pocisk wroga', 'Enemy projectile')
       });
     }
 
@@ -10492,7 +10968,7 @@
               const other = pickups[j];
               if (other.type === 'xp' || other.type === 'stardust') other.magnetized = true;
             }
-            this._addFloatText(pl.x, pl.y - 34, 'MAGNES!', '#8ce8ff', 1.2);
+            this._addFloatText(pl.x, pl.y - 34, _tr('MAGNES!', 'MAGNET!'), '#8ce8ff', 1.2);
             this._audio('magnet');
           } else if (pk.type === 'stardust') {
             r.stardustInRun += pk.value;
@@ -10832,32 +11308,32 @@
           category = 'weapon';
         } else if (data && data.SYNERGIES_BY_ID && data.SYNERGIES_BY_ID[id]) {
           const syn = data.SYNERGIES_BY_ID[id];
-          name = `Synergia: ${syn.name}`;
+          name = _tr('Synergia: {name}', 'Synergy: {name}', { name: syn.name });
           icon = syn.icon || '✨';
           color = syn.color || '#ffe066';
           evolved = false;
           category = 'synergy';
         } else if (id === 'ultimate') {
           const uDef = r.ult && r.ult.def;
-          name = uDef ? `Wielki Czar: ${uDef.name}` : 'Wielki Czar';
+          name = uDef ? _tr('Wielki Czar: {name}', 'Grand Spell: {name}', { name: uDef.name }) : _tr('Wielki Czar', 'Grand Spell');
           icon = uDef ? uDef.icon : '🌟';
           iconSrc = r.foxImgSrc || (r.fox && r.fox.imgSrc) || null;
           color = uDef ? uDef.color : '#ffe484';
           evolved = true;
           category = 'special';
         } else if (id === 'moon_clone') {
-          name = 'Klon Gwiezdny';
+          name = _tr('Klon Gwiezdny', 'Starlight Clone');
           icon = '🌙';
           iconSrc = r.foxImgSrc || (r.fox && r.fox.imgSrc) || null;
           color = '#b7c9ff';
           category = 'special';
         } else if (id === 'phoenix') {
-          name = 'Ogień Feniksa';
+          name = _tr('Ogień Feniksa', 'Phoenix Fire');
           icon = '🔥';
           color = '#ff8c42';
           category = 'special';
         } else if (id === 'dot') {
-          name = 'Podpalenie / Krwawienie';
+          name = _tr('Podpalenie / Krwawienie', 'Burn / Bleed');
           icon = '🔥';
           color = '#ff7b3b';
           category = 'special';
@@ -11132,7 +11608,7 @@
           specialRuleName: r.dailyChallenge.specialRuleName,
           specialRuleIcon: r.dailyChallenge.specialRuleIcon
         } : null,
-        activeBuffs: r.activeBuffs.map((b) => ({ name: b.name, icon: b.icon, timeLeft: +b.timeLeft.toFixed(1) })),
+        activeBuffs: r.activeBuffs.map((b) => ({ name: b && b.id ? this._localizeBuffName(b.id, b.name) : b.name, icon: b.icon, timeLeft: +b.timeLeft.toFixed(1) })),
         bannerText: r.bannerText
       });
     }
@@ -12787,10 +13263,20 @@
     getAssets: () => engine.getAssets(),
     getRendererInfo: () => engine.getRendererInfo(),
     isRunning: () => engine.isRunning(),
+    refreshLocale: () => engine.refreshLocale(),
     step: (dt) => engine.step(dt),
     render: () => engine.render(),
     createEngine: () => new LisekGameEngine()
   };
+
+  if (typeof window !== 'undefined') {
+    const i18nOnInit = getI18n();
+    if (i18nOnInit && typeof i18nOnInit.onChange === 'function') {
+      i18nOnInit.onChange(() => {
+        engine.refreshLocale();
+      });
+    }
+  }
 
   if (global) {
     global.LisekGame = LisekGame;

@@ -8,6 +8,32 @@
 
   const STORAGE_KEY = 'lisek_kroniki_meta_v2';
 
+  let I18n = (typeof global !== 'undefined' && global.LisekI18n) || null;
+  if (!I18n && typeof require === 'function') {
+    try {
+      I18n = require('./lisek_i18n.js');
+    } catch (_) {
+      I18n = null;
+    }
+  }
+  function getI18n() {
+    if (!I18n && typeof global !== 'undefined' && global.LisekI18n) {
+      I18n = global.LisekI18n;
+    }
+    return I18n;
+  }
+  let currentLocale = (I18n && typeof I18n.getLang === 'function') ? I18n.getLang() : 'pl';
+  function dataPick(pl, en) {
+    return currentLocale === 'en' ? (en !== undefined && en !== null ? en : pl) : pl;
+  }
+  function dataFmt(pl, en, vars) {
+    const tpl = dataPick(pl, en);
+    const mod = getI18n();
+    if (mod && typeof mod.interpolate === 'function') return mod.interpolate(tpl, vars);
+    if (typeof tpl !== 'string' || !vars || typeof vars !== 'object') return tpl;
+    return tpl.replace(/\{([a-zA-Z0-9_]+)\}/g, (m, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : m));
+  }
+
   /* ==========================================================================
      1. MAPA WSZYSTKICH ZASOBÓW GRAFICZNYCH (assets/)
   ========================================================================== */
@@ -1548,10 +1574,10 @@
       progress: (s, live) => {
         const bestSec = Math.max(Number(s?.stats?.bestSurvivalSec) || 0, Number(live?.timeSec) || 0);
         const kills = (Number(s?.stats?.totalKills) || 0) + (Number(live?.kills) || 0);
-        if (bestSec >= 120 || kills >= 60) return { current: 60, target: 60, label: 'Odblokowano!' };
+        if (bestSec >= 120 || kills >= 60) return { current: 60, target: 60, label: dataPick('Odblokowano!', 'Unlocked!') };
         return (bestSec / 120) >= (kills / 60)
           ? { current: Math.floor(bestSec), target: 120, label: `${Math.floor(bestSec / 60)}m ${Math.floor(bestSec % 60)}s / 2m` }
-          : { current: kills, target: 60, label: `${kills}/60 wrogów` };
+          : { current: kills, target: 60, label: dataFmt('{n}/60 wrogów', '{n}/60 foes', { n: kills }) };
       },
       check: (s, live) =>
         Math.max(Number(s?.stats?.bestSurvivalSec) || 0, Number(live?.timeSec) || 0) >= 120 ||
@@ -1564,8 +1590,8 @@
       progress: (s, live) => {
         const lvl = Math.max(Number(s?.stats?.bestLevel) || 0, Number(live?.level) || 0);
         const bosses = (Number(s?.stats?.totalBossKills) || 0) + (Number(live?.bossKills) || 0);
-        if (lvl >= 5 || bosses >= 1) return { current: 5, target: 5, label: 'Odblokowano!' };
-        return { current: Math.min(5, lvl), target: 5, label: `Poz. ${lvl}/5` };
+        if (lvl >= 5 || bosses >= 1) return { current: 5, target: 5, label: dataPick('Odblokowano!', 'Unlocked!') };
+        return { current: Math.min(5, lvl), target: 5, label: dataFmt('Poz. {lvl}/5', 'Lv. {lvl}/5', { lvl }) };
       },
       check: (s, live) =>
         Math.max(Number(s?.stats?.bestLevel) || 0, Number(live?.level) || 0) >= 5 ||
@@ -1579,7 +1605,7 @@
         const n =
           (Number(s?.stats?.chestsOpened) || 0) + (Number(live?.chestsOpened) || 0) +
           (Number(s?.stats?.shrinesCleared) || 0) + (Number(live?.shrinesCleared) || 0);
-        return { current: Math.min(1, n), target: 1, label: `${Math.min(1, n)}/1 odkrycie` };
+        return { current: Math.min(1, n), target: 1, label: dataFmt('{n}/1 odkrycie', '{n}/1 discovery', { n: Math.min(1, n) }) };
       },
       check: (s, live) =>
         (Number(s?.stats?.chestsOpened) || 0) + (Number(live?.chestsOpened) || 0) +
@@ -1592,8 +1618,8 @@
       progress: (s, live) => {
         const lvl = Math.max(Number(s?.stats?.bestLevel) || 0, Number(live?.level) || 0);
         const buy = (Number(s?.stats?.merchantPurchases) || 0) + (Number(live?.merchantPurchases) || 0);
-        if (lvl >= 6 || buy >= 1) return { current: 6, target: 6, label: 'Odblokowano!' };
-        return { current: Math.min(6, lvl), target: 6, label: `Poz. ${lvl}/6` };
+        if (lvl >= 6 || buy >= 1) return { current: 6, target: 6, label: dataPick('Odblokowano!', 'Unlocked!') };
+        return { current: Math.min(6, lvl), target: 6, label: dataFmt('Poz. {lvl}/6', 'Lv. {lvl}/6', { lvl }) };
       },
       check: (s, live) =>
         Math.max(Number(s?.stats?.bestLevel) || 0, Number(live?.level) || 0) >= 6 ||
@@ -1626,10 +1652,10 @@
       progress: (s, live) => {
         const bestSec = Math.max(Number(s?.stats?.bestSurvivalSec) || 0, Number(live?.timeSec) || 0);
         const bosses = (Number(s?.stats?.totalBossKills) || 0) + (Number(live?.bossKills) || 0);
-        if (bestSec >= 300 || bosses >= 2) return { current: 300, target: 300, label: 'Odblokowano!' };
+        if (bestSec >= 300 || bosses >= 2) return { current: 300, target: 300, label: dataPick('Odblokowano!', 'Unlocked!') };
         return (bestSec / 300) >= (bosses / 2)
           ? { current: Math.floor(bestSec), target: 300, label: `${Math.floor(bestSec / 60)}m ${Math.floor(bestSec % 60)}s / 5m` }
-          : { current: bosses, target: 2, label: `${bosses}/2 Bossów` };
+          : { current: bosses, target: 2, label: dataFmt('{n}/2 Bossów', '{n}/2 Bosses', { n: bosses }) };
       },
       check: (s, live) =>
         Math.max(Number(s?.stats?.bestSurvivalSec) || 0, Number(live?.timeSec) || 0) >= 300 ||
@@ -1641,7 +1667,7 @@
       shortReq: '3 Skrzynie Skarbów',
       progress: (s, live) => {
         const n = (Number(s?.stats?.chestsOpened) || 0) + (Number(live?.chestsOpened) || 0);
-        return { current: Math.min(3, n), target: 3, label: `${Math.min(3, n)}/3 skrzynie` };
+        return { current: Math.min(3, n), target: 3, label: dataFmt('{n}/3 skrzynie', '{n}/3 chests', { n: Math.min(3, n) }) };
       },
       check: (s, live) => (Number(s?.stats?.chestsOpened) || 0) + (Number(live?.chestsOpened) || 0) >= 3
     },
@@ -1653,7 +1679,7 @@
         const n =
           (Number(s?.stats?.shrinesCleared) || 0) + (Number(live?.shrinesCleared) || 0) +
           (Number(s?.stats?.merchantPurchases) || 0) + (Number(live?.merchantPurchases) || 0);
-        return { current: Math.min(2, n), target: 2, label: `${Math.min(2, n)}/2 spotkania` };
+        return { current: Math.min(2, n), target: 2, label: dataFmt('{n}/2 spotkania', '{n}/2 encounters', { n: Math.min(2, n) }) };
       },
       check: (s, live) =>
         (Number(s?.stats?.shrinesCleared) || 0) + (Number(live?.shrinesCleared) || 0) +
@@ -1668,7 +1694,7 @@
           Array.isArray(s?.discoveredEvolutions) ? s.discoveredEvolutions.length : 0,
           Number(live?.evolutionsCount) || 0
         );
-        return { current: Math.min(1, n), target: 1, label: `${Math.min(1, n)}/1 Ewolucja` };
+        return { current: Math.min(1, n), target: 1, label: dataFmt('{n}/1 Ewolucja', '{n}/1 Evolution', { n: Math.min(1, n) }) };
       },
       check: (s, live) =>
         (Array.isArray(s?.discoveredEvolutions) && s.discoveredEvolutions.length >= 1) ||
@@ -1681,8 +1707,8 @@
       progress: (s, live) => {
         const bosses = (Number(s?.stats?.totalBossKills) || 0) + (Number(live?.bossKills) || 0);
         const cleared = (Array.isArray(s?.clearedStages) && s.clearedStages.includes('crystal')) || (Number(s?.stats?.bossRushVictories) || 0) >= 1;
-        if (cleared || bosses >= 3) return { current: 3, target: 3, label: 'Odblokowano!' };
-        return { current: bosses, target: 3, label: `${bosses}/3 Bossów` };
+        if (cleared || bosses >= 3) return { current: 3, target: 3, label: dataPick('Odblokowano!', 'Unlocked!') };
+        return { current: bosses, target: 3, label: dataFmt('{n}/3 Bossów', '{n}/3 Bosses', { n: bosses }) };
       },
       check: (s, live) =>
         (Number(s?.stats?.totalBossKills) || 0) + (Number(live?.bossKills) || 0) >= 3 ||
@@ -3245,8 +3271,29 @@
       ultChargeMult: +(1 + (lvl * p.ultChargePct) / 100).toFixed(4),
       perLevel: p,
       pressureSummary: lvl > 0
-        ? `Presja Poz. ${lvl}: +${lvl * p.enemyHpPct}% HP • +${lvl * p.enemyDmgPct}% obr. • +${lvl * p.enemySpeedPct}% prędk. • +${lvl * p.bossHpPct}% HP bossów • +${lvl * p.ultChargePct}% kosztu Ulta`
-        : `Każdy aktywny poziom dodaje: +${p.enemyHpPct}% HP, +${p.enemyDmgPct}% obr., +${p.enemySpeedPct}% prędk., +${p.bossHpPct}% HP bossów i +${p.ultChargePct}% kosztu Ulta.`
+        ? dataFmt(
+            'Presja Poz. {lvl}: +{hp}% HP • +{dmg}% obr. • +{spd}% prędk. • +{bhp}% HP bossów • +{ult}% kosztu Ulta',
+            'Lv. {lvl} Pressure: +{hp}% HP • +{dmg}% dmg • +{spd}% spd • +{bhp}% boss HP • +{ult}% Ult cost',
+            {
+              lvl,
+              hp: lvl * p.enemyHpPct,
+              dmg: lvl * p.enemyDmgPct,
+              spd: lvl * p.enemySpeedPct,
+              bhp: lvl * p.bossHpPct,
+              ult: lvl * p.ultChargePct
+            }
+          )
+        : dataFmt(
+            'Każdy aktywny poziom dodaje: +{hp}% HP, +{dmg}% obr., +{spd}% prędk., +{bhp}% HP bossów i +{ult}% kosztu Ulta.',
+            'Each active level adds: +{hp}% HP, +{dmg}% dmg, +{spd}% spd, +{bhp}% boss HP, and +{ult}% Ult cost.',
+            {
+              hp: p.enemyHpPct,
+              dmg: p.enemyDmgPct,
+              spd: p.enemySpeedPct,
+              bhp: p.bossHpPct,
+              ult: p.ultChargePct
+            }
+          )
     };
 
     for (const id of validIds) {
@@ -3535,7 +3582,14 @@
     const stage = STAGES[Math.floor(rng() * STAGES.length)];
     const fox = FOXES[Math.floor(rng() * FOXES.length)];
     const rule = DAILY_SPECIAL_RULES[Math.floor(rng() * DAILY_SPECIAL_RULES.length)];
-    const prefix = DAILY_TITLE_PREFIXES[Math.floor(rng() * DAILY_TITLE_PREFIXES.length)];
+    const prefixIdx = Math.floor(rng() * DAILY_TITLE_PREFIXES.length);
+    const i18nMod = getI18n();
+    const enPrefixes = i18nMod && i18nMod.DATA_EN && Array.isArray(i18nMod.DATA_EN.DAILY_TITLE_PREFIXES)
+      ? i18nMod.DATA_EN.DAILY_TITLE_PREFIXES
+      : DAILY_TITLE_PREFIXES;
+    const prefix = currentLocale === 'en'
+      ? (enPrefixes[prefixIdx] || DAILY_TITLE_PREFIXES[prefixIdx])
+      : DAILY_TITLE_PREFIXES[prefixIdx];
 
     // Deterministycznie 1 lub 2 modyfikatory Mrocznego Księżyca
     const modCount = rng() < 0.35 ? 1 : 2;
@@ -3547,7 +3601,11 @@
     }
 
     const title = `${prefix}: ${rule.name}`;
-    const subtitle = `${fox.name} • ${stage.name} • Mroczny Księżyc ${darkMoonIds.length}`;
+    const subtitle = dataFmt(
+      '{fox} • {stage} • Mroczny Księżyc {n}',
+      '{fox} • {stage} • Dark Moon {n}',
+      { fox: fox.name, stage: stage.name, n: darkMoonIds.length }
+    );
 
     return {
       dateKey,
@@ -4061,6 +4119,72 @@
     const total = qualifiesForMin ? Math.max(10, rawTotal) : Math.max(0, rawTotal);
     const minFloorApplied = qualifiesForMin && total > rawTotal;
 
+    const dmLevel = Math.max(
+      Array.isArray(s.darkMoonIds) ? s.darkMoonIds.length : 0,
+      Math.floor(Number(s.darkMoonLevel) || 0)
+    );
+    const chips = [];
+    if (isEndlessDelta) {
+      chips.push({ key: 'endless', label: dataPick('∞ Premia Nieskończonego', '∞ Endless Bonus'), value: '' });
+    }
+    if (timePart > 0 || !isEndlessDelta) {
+      chips.push({ key: 'time', label: dataPick('Czas', 'Time'), value: `+${timePart}` });
+    }
+    if (killPart > 0 || !isEndlessDelta) {
+      chips.push({ key: 'kills', label: dataPick('Wrogowie', 'Enemies'), value: `+${killPart}` });
+    }
+    if (bossPart > 0) {
+      chips.push({ key: 'bosses', label: dataPick('Bossowie', 'Bosses'), value: `+${bossPart}` });
+    }
+    if (victoryPart > 0) {
+      chips.push({ key: 'victory', label: dataPick('Zwycięstwo', 'Victory'), value: `+${victoryPart}` });
+    }
+    if (stage.stardustMult !== 1) {
+      chips.push({ key: 'stage', label: dataPick('Etap', 'Stage'), value: `×${stage.stardustMult}` });
+    }
+    if (mode.stardustMult !== 1) {
+      chips.push({ key: 'mode', label: dataPick('Tryb', 'Mode'), value: `×${mode.stardustMult}` });
+    }
+    if (foxBonus > 0) {
+      chips.push({ key: 'fox', label: fox.name, value: `+${Math.round(foxBonus * 100)}%` });
+    }
+    if (metaBonus > 0) {
+      chips.push({ key: 'shrine', label: dataPick('Kapliczka', 'Shrine'), value: `+${Math.round(metaBonus * 100)}%` });
+    }
+    if (extraBonus > 0) {
+      chips.push({ key: 'extra', label: dataPick('Sakiewka / Pakt', 'Pouch / Pact'), value: `+${Math.round(extraBonus * 100)}%` });
+    }
+    if (dmLevel > 0) {
+      const dmMultStr = darkMoonMult > 1 ? `×${darkMoonMult.toFixed(2)}` : dataFmt('Poz. {n}', 'Lv. {n}', { n: dmLevel });
+      chips.push({
+        key: 'dark_moon',
+        label: dataFmt('🌙 Mroczny Księżyc ({n})', '🌙 Dark Moon ({n})', { n: dmLevel }),
+        value: dmMultStr
+      });
+    }
+    if (base > 0 && Math.abs(rewardMult - 1) > 0.005) {
+      chips.push({
+        key: 'base',
+        label: dataFmt('Baza ×{m}', 'Base ×{m}', { m: rewardMult.toFixed(2) }),
+        value: `+${baseReward}`
+      });
+    }
+    if (directCollected > 0) {
+      const ratePct = Math.round(directRate * 100);
+      chips.push({
+        key: 'direct',
+        label: dataFmt('Pył z rundy ({pct}% z {n})', 'Run Dust ({pct}% of {n})', { pct: ratePct, n: directCollected }),
+        value: `+${directPart}`
+      });
+    }
+    if (minFloorApplied) {
+      chips.push({
+        key: 'min_floor',
+        label: dataPick('Min. nagroda', 'Min. reward'),
+        value: `${total} ✨`
+      });
+    }
+
     return {
       timePart,
       killPart,
@@ -4081,6 +4205,7 @@
       directPart,
       minFloorApplied,
       isEndlessDelta,
+      chips,
       total
     };
   }
@@ -4105,6 +4230,13 @@
   function normalizeGraphicsQuality(v, fallback = 'ultra') {
     if (v === 'low' || v === 'medium' || v === 'ultra') return v;
     if (v === 'high') return 'ultra';
+    return fallback;
+  }
+
+  function normalizeLangSetting(v, fallback = 'auto') {
+    if (typeof v !== 'string') return fallback;
+    const s = v.trim().toLowerCase();
+    if (s === 'auto' || s === 'pl' || s === 'en') return s;
     return fallback;
   }
 
@@ -4169,7 +4301,8 @@
         autoAim: true,
         vfxOpacity: 1.0,
         graphicsQuality: 'ultra',
-        reducedFx: null
+        reducedFx: null,
+        lang: 'auto'
       }
     };
   }
@@ -4372,6 +4505,10 @@
           if (typeof raw.settings.reducedFx === 'boolean' || raw.settings.reducedFx === null) {
             state.settings.reducedFx = raw.settings.reducedFx;
           }
+        } else if (key === 'lang') {
+          if (raw.settings.lang !== undefined) {
+            state.settings.lang = normalizeLangSetting(raw.settings.lang, 'auto');
+          }
         } else if (typeof raw.settings[key] === 'boolean') {
           state.settings[key] = raw.settings[key];
         }
@@ -4474,12 +4611,18 @@
 
     function buyMetaUpgrade(id) {
       const def = META_UPGRADES_BY_ID[id];
-      if (!def) return { ok: false, reason: 'unknown_upgrade' };
+      if (!def) return { ok: false, reason: 'unknown_upgrade', message: dataPick('Nieznane ulepszenie.', 'Unknown upgrade.') };
       const lvl = state.metaUpgrades[id] || 0;
-      if (lvl >= def.maxLevel) return { ok: false, reason: 'max_level' };
+      if (lvl >= def.maxLevel) return { ok: false, reason: 'max_level', message: dataPick('Osiągnięto maksymalny poziom ulepszenia.', 'Maximum upgrade level reached.') };
       const cost = def.costs[lvl];
       if (state.stardust < cost) {
-        return { ok: false, reason: 'insufficient_stardust', required: cost, have: state.stardust };
+        return {
+          ok: false,
+          reason: 'insufficient_stardust',
+          required: cost,
+          have: state.stardust,
+          message: dataFmt('Za mało Gwiezdnego Pyłu (potrzeba {req}, masz {have}).', 'Not enough Stardust (need {req}, have {have}).', { req: cost, have: state.stardust })
+        };
       }
       state.stardust -= cost;
       state.metaUpgrades[id] = lvl + 1;
@@ -4516,12 +4659,18 @@
 
     function unlockFox(foxId) {
       const fox = FOXES_BY_ID[foxId];
-      if (!fox) return { ok: false, reason: 'unknown_fox' };
+      if (!fox) return { ok: false, reason: 'unknown_fox', message: dataPick('Nieznany bohater.', 'Unknown hero.') };
       if (state.unlockedFoxes.includes(foxId)) {
-        return { ok: false, reason: 'already_unlocked' };
+        return { ok: false, reason: 'already_unlocked', message: dataPick('Ten bohater jest już odblokowany.', 'This hero is already unlocked.') };
       }
       if (state.stardust < fox.cost) {
-        return { ok: false, reason: 'insufficient_stardust', required: fox.cost, have: state.stardust };
+        return {
+          ok: false,
+          reason: 'insufficient_stardust',
+          required: fox.cost,
+          have: state.stardust,
+          message: dataFmt('Za mało Gwiezdnego Pyłu (potrzeba {req}, masz {have}).', 'Not enough Stardust (need {req}, have {have}).', { req: fox.cost, have: state.stardust })
+        };
       }
       state.stardust -= fox.cost;
       state.unlockedFoxes.push(foxId);
@@ -4541,12 +4690,18 @@
 
     function unlockFoxSkin(skinId) {
       const skin = FOX_SKINS_BY_ID[skinId];
-      if (!skin) return { ok: false, reason: 'unknown_skin' };
+      if (!skin) return { ok: false, reason: 'unknown_skin', message: dataPick('Nieznana skórka.', 'Unknown skin.') };
       if (state.unlockedFoxSkins.includes(skinId)) {
-        return { ok: false, reason: 'already_unlocked' };
+        return { ok: false, reason: 'already_unlocked', message: dataPick('Ta skórka jest już odblokowana.', 'This skin is already unlocked.') };
       }
       if (state.stardust < skin.cost) {
-        return { ok: false, reason: 'insufficient_stardust', required: skin.cost, have: state.stardust };
+        return {
+          ok: false,
+          reason: 'insufficient_stardust',
+          required: skin.cost,
+          have: state.stardust,
+          message: dataFmt('Za mało Gwiezdnego Pyłu (potrzeba {req}, masz {have}).', 'Not enough Stardust (need {req}, have {have}).', { req: skin.cost, have: state.stardust })
+        };
       }
       state.stardust -= skin.cost;
       state.unlockedFoxSkins.push(skinId);
@@ -4564,9 +4719,9 @@
 
     function selectFoxSkin(skinId) {
       const skin = FOX_SKINS_BY_ID[skinId];
-      if (!skin) return { ok: false, reason: 'unknown_skin' };
+      if (!skin) return { ok: false, reason: 'unknown_skin', message: dataPick('Nieznana skórka.', 'Unknown skin.') };
       if (!state.unlockedFoxSkins.includes(skinId)) {
-        return { ok: false, reason: 'locked' };
+        return { ok: false, reason: 'locked', message: dataPick('Ta skórka jest jeszcze zablokowana.', 'This skin is still locked.') };
       }
       state.selectedFoxSkin = skinId;
       save();
@@ -4578,12 +4733,18 @@
 
     function unlockStage(stageId) {
       const stage = STAGES_BY_ID[stageId];
-      if (!stage) return { ok: false, reason: 'unknown_stage' };
+      if (!stage) return { ok: false, reason: 'unknown_stage', message: dataPick('Nieznany etap.', 'Unknown stage.') };
       if (state.unlockedStages.includes(stageId)) {
-        return { ok: false, reason: 'already_unlocked' };
+        return { ok: false, reason: 'already_unlocked', message: dataPick('Ten etap jest już odblokowany.', 'This stage is already unlocked.') };
       }
       if (state.stardust < stage.unlockCost) {
-        return { ok: false, reason: 'insufficient_stardust', required: stage.unlockCost, have: state.stardust };
+        return {
+          ok: false,
+          reason: 'insufficient_stardust',
+          required: stage.unlockCost,
+          have: state.stardust,
+          message: dataFmt('Za mało Gwiezdnego Pyłu (potrzeba {req}, masz {have}).', 'Not enough Stardust (need {req}, have {have}).', { req: stage.unlockCost, have: state.stardust })
+        };
       }
       state.stardust -= stage.unlockCost;
       state.unlockedStages.push(stageId);
@@ -4599,12 +4760,12 @@
 
     function claimAchievement(achId) {
       const ach = ACHIEVEMENTS_BY_ID[achId];
-      if (!ach) return { ok: false, reason: 'unknown_achievement' };
+      if (!ach) return { ok: false, reason: 'unknown_achievement', message: dataPick('Nieznane osiągnięcie.', 'Unknown achievement.') };
       if (!state.unlockedAchievements.includes(achId)) {
-        return { ok: false, reason: 'not_unlocked' };
+        return { ok: false, reason: 'not_unlocked', message: dataPick('To osiągnięcie nie zostało jeszcze odblokowane.', 'This achievement has not been unlocked yet.') };
       }
       if (state.claimedAchievements.includes(achId)) {
-        return { ok: false, reason: 'already_claimed' };
+        return { ok: false, reason: 'already_claimed', message: dataPick('Nagroda za to osiągnięcie została już odebrana.', 'Reward for this achievement has already been claimed.') };
       }
       state.claimedAchievements.push(achId);
       state.stardust += ach.reward;
@@ -4921,7 +5082,16 @@
       const unlocked = isWeaponUnlocked(weaponId);
       const rule = WEAPON_UNLOCK_RULES[weaponId];
       if (!rule) {
-        return { weaponId, unlocked: true, isStarter: true, requirementText: 'Dostępna od początku', shortReq: 'Startowa', current: 1, target: 1, label: 'Startowa' };
+        return {
+          weaponId,
+          unlocked: true,
+          isStarter: true,
+          requirementText: dataPick('Dostępna od początku', 'Available from the start'),
+          shortReq: dataPick('Startowa', 'Starter'),
+          current: 1,
+          target: 1,
+          label: dataPick('Startowa', 'Starter')
+        };
       }
       const prog = rule.progress(state, liveStats);
       return {
@@ -4932,7 +5102,7 @@
         shortReq: rule.shortReq,
         current: prog.current,
         target: prog.target,
-        label: unlocked ? 'Odblokowano!' : prog.label
+        label: unlocked ? dataPick('Odblokowano!', 'Unlocked!') : prog.label
       };
     }
 
@@ -4949,6 +5119,8 @@
             if (typeof v === 'boolean' || v === null) {
               state.settings.reducedFx = v;
             }
+          } else if (k === 'lang') {
+            state.settings.lang = normalizeLangSetting(v, state.settings.lang);
           } else if (k in state.settings && typeof v === 'boolean') {
             state.settings[k] = v;
           }
@@ -4970,11 +5142,18 @@
       return state.settings.graphicsQuality;
     }
 
+    function setLang(lang) {
+      state.settings.lang = normalizeLangSetting(lang, state.settings.lang || 'auto');
+      save();
+      return state.settings.lang;
+    }
+
     function toggleDarkMoonMod(modId) {
       if (!DARK_MOON_MODS_BY_ID[modId]) {
         return {
           ok: false,
           reason: 'unknown_mod',
+          message: dataPick('Nieznany modyfikator Mrocznego Księżyca.', 'Unknown Dark Moon modifier.'),
           activeDarkMoonIds: state.activeDarkMoonIds.slice(),
           totals: computeDarkMoonTotals(state.activeDarkMoonIds)
         };
@@ -5029,28 +5208,28 @@
 
     function importSaveJson(jsonStr) {
       if (typeof jsonStr !== 'string' || !jsonStr.trim()) {
-        return { ok: false, error: 'Puste dane zapisu.' };
+        return { ok: false, error: dataPick('Puste dane zapisu.', 'Empty save data.') };
       }
       if (jsonStr.length > 512000) {
-        return { ok: false, error: 'Plik zapisu jest zbyt duży.' };
+        return { ok: false, error: dataPick('Plik zapisu jest zbyt duży.', 'Save file is too large.') };
       }
       let parsed;
       try {
         parsed = JSON.parse(jsonStr);
       } catch (_) {
-        return { ok: false, error: 'Nieprawidłowy format JSON.' };
+        return { ok: false, error: dataPick('Nieprawidłowy format JSON.', 'Invalid JSON format.') };
       }
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return { ok: false, error: 'Zapis musi być poprawnym obiektem JSON.' };
+        return { ok: false, error: dataPick('Zapis musi być poprawnym obiektem JSON.', 'Save data must be a valid JSON object.') };
       }
       if (parsed.app !== undefined && parsed.app !== 'lisek_kroniki_gwiazd') {
-        return { ok: false, error: 'Ten plik zapisu nie należy do gry Lisek na Zaczarowanej Polanie.' };
+        return { ok: false, error: dataPick('Ten plik zapisu nie należy do gry Lisek na Zaczarowanej Polanie.', 'This save file does not belong to Fox & the Enchanted Glade.') };
       }
 
       const hasWrapper = parsed.state !== undefined;
       const candidate = hasWrapper ? parsed.state : parsed;
       if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
-        return { ok: false, error: 'Brak poprawnego obiektu stanu zapisu.' };
+        return { ok: false, error: dataPick('Brak poprawnego obiektu stanu zapisu.', 'Missing a valid save state object.') };
       }
 
       const knownKeys = [
@@ -5077,32 +5256,32 @@
       ];
       const hasAnyKnownKey = knownKeys.some((k) => Object.prototype.hasOwnProperty.call(candidate, k));
       if (!hasAnyKnownKey) {
-        return { ok: false, error: 'Brak rozpoznawalnych pól zapisu gry.' };
+        return { ok: false, error: dataPick('Brak rozpoznawalnych pól zapisu gry.', 'No recognizable game save fields found.') };
       }
 
       if (candidate.stardust !== undefined && (!Number.isFinite(Number(candidate.stardust)) || Number(candidate.stardust) < 0)) {
-        return { ok: false, error: 'Nieprawidłowa wartość Gwiezdnego Pyłu w zapisie.' };
+        return { ok: false, error: dataPick('Nieprawidłowa wartość Gwiezdnego Pyłu w zapisie.', 'Invalid Stardust value in save data.') };
       }
       if (candidate.stats !== undefined && (typeof candidate.stats !== 'object' || candidate.stats === null || Array.isArray(candidate.stats))) {
-        return { ok: false, error: 'Nieprawidłowa struktura statystyk w zapisie.' };
+        return { ok: false, error: dataPick('Nieprawidłowa struktura statystyk w zapisie.', 'Invalid stats structure in save data.') };
       }
       if (candidate.metaUpgrades !== undefined && (typeof candidate.metaUpgrades !== 'object' || candidate.metaUpgrades === null || Array.isArray(candidate.metaUpgrades))) {
-        return { ok: false, error: 'Nieprawidłowa struktura ulepszeń Kapliczki w zapisie.' };
+        return { ok: false, error: dataPick('Nieprawidłowa struktura ulepszeń Kapliczki w zapisie.', 'Invalid Shrine upgrades structure in save data.') };
       }
       if (candidate.settings !== undefined && (typeof candidate.settings !== 'object' || candidate.settings === null || Array.isArray(candidate.settings))) {
-        return { ok: false, error: 'Nieprawidłowa struktura ustawień w zapisie.' };
+        return { ok: false, error: dataPick('Nieprawidłowa struktura ustawień w zapisie.', 'Invalid settings structure in save data.') };
       }
       if (candidate.unlockedFoxes !== undefined && !Array.isArray(candidate.unlockedFoxes)) {
-        return { ok: false, error: 'Nieprawidłowa lista odblokowanych bohaterów.' };
+        return { ok: false, error: dataPick('Nieprawidłowa lista odblokowanych bohaterów.', 'Invalid unlocked heroes list.') };
       }
       if (candidate.unlockedFoxSkins !== undefined && !Array.isArray(candidate.unlockedFoxSkins)) {
-        return { ok: false, error: 'Nieprawidłowa lista odblokowanych skórek Liska.' };
+        return { ok: false, error: dataPick('Nieprawidłowa lista odblokowanych skórek Liska.', 'Invalid unlocked Fox skins list.') };
       }
       if (candidate.unlockedStages !== undefined && !Array.isArray(candidate.unlockedStages)) {
-        return { ok: false, error: 'Nieprawidłowa lista odblokowanych etapów.' };
+        return { ok: false, error: dataPick('Nieprawidłowa lista odblokowanych etapów.', 'Invalid unlocked stages list.') };
       }
       if (candidate.unlockedWeapons !== undefined && !Array.isArray(candidate.unlockedWeapons)) {
-        return { ok: false, error: 'Nieprawidłowa lista odblokowanych broni.' };
+        return { ok: false, error: dataPick('Nieprawidłowa lista odblokowanych broni.', 'Invalid unlocked weapons list.') };
       }
 
       // Automatyczna kopia zapasowa poprzedniego zapisu (1 slot na cofnięcie pomyłki)
@@ -5138,13 +5317,13 @@
         } catch (_) {}
       }
       if (!backup) {
-        return { ok: false, error: 'Brak kopii zapasowej do przywrócenia.' };
+        return { ok: false, error: dataPick('Brak kopii zapasowej do przywrócenia.', 'No backup available to restore.') };
       }
       let parsed;
       try {
         parsed = JSON.parse(backup);
       } catch (_) {
-        return { ok: false, error: 'Kopia zapasowa jest uszkodzona.' };
+        return { ok: false, error: dataPick('Kopia zapasowa jest uszkodzona.', 'Backup data is corrupted.') };
       }
       const candidate = parsed && parsed.state ? parsed.state : parsed;
       state = normalizeState(candidate);
@@ -5235,6 +5414,7 @@
       updateSettings,
       setVfxOpacity,
       setGraphicsQuality,
+      setLang,
       toggleDarkMoonMod,
       setDarkMoonMods,
       isDailyCompleted,
@@ -5249,6 +5429,23 @@
   }
 
   const MetaStore = createMetaStore();
+
+  let appliedDataLocale = 'pl';
+
+  function applyLocale(lang) {
+    const target = lang === 'en' ? 'en' : 'pl';
+    currentLocale = target;
+    const mod = getI18n();
+    if (mod && typeof mod.applyLocaleToData === 'function' && appliedDataLocale !== target) {
+      mod.applyLocaleToData(LisekData, target);
+      appliedDataLocale = target;
+    }
+    return currentLocale;
+  }
+
+  function getLocale() {
+    return currentLocale;
+  }
 
   /* ==========================================================================
      EKSPORT DO window.LisekData (+ CommonJS dla testów Node)
@@ -5317,8 +5514,22 @@
     getEnemyOrBoss,
     getUltimate,
     calculateRunStardust,
-    calculateRunStardustBreakdown
+    calculateRunStardustBreakdown,
+    applyLocale,
+    getLocale
   };
+
+  const bootI18n = getI18n();
+  if (bootI18n) {
+    if (typeof bootI18n.getLang === 'function') {
+      applyLocale(bootI18n.getLang());
+    }
+    if (typeof bootI18n.onChange === 'function') {
+      bootI18n.onChange((nextLang) => {
+        applyLocale(nextLang);
+      });
+    }
+  }
 
   if (global) {
     global.LisekData = LisekData;

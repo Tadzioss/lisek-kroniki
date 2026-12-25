@@ -1313,6 +1313,17 @@
     border-color: var(--gold);
     background: rgba(58, 52, 28, 0.85);
   }
+  .lang-toggle-btn {
+    border-color: rgba(126, 227, 255, 0.45);
+    background: rgba(18, 36, 48, 0.88);
+    min-width: 62px;
+    letter-spacing: 0.3px;
+  }
+  .lang-toggle-btn:hover {
+    border-color: var(--gold);
+    background: rgba(46, 50, 32, 0.94);
+    box-shadow: 0 0 12px rgba(246, 207, 120, 0.22);
+  }
 
   /* Expedition Footer CTA */
   .expedition-footer {
@@ -2527,17 +2538,20 @@
     transform: translateX(-50%) translateY(-10px);
     z-index: 25;
     pointer-events: none;
-    padding: 9px 22px;
-    border-radius: 999px;
+    padding: 9px 18px;
+    border-radius: 20px;
     background: linear-gradient(90deg, rgba(24, 34, 42, 0.94), rgba(54, 42, 18, 0.95), rgba(24, 34, 42, 0.94));
     border: 1.5px solid var(--gold);
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 24px rgba(246, 207, 120, 0.42);
     font-family: var(--font-display);
-    font-size: 15px;
+    font-size: clamp(12.5px, 3.4vw, 15px);
     font-weight: 700;
     color: var(--gold-bright);
     letter-spacing: 0.4px;
-    white-space: nowrap;
+    max-width: min(92vw, 720px);
+    text-align: center;
+    line-height: 1.3;
+    white-space: normal;
     opacity: 0;
     visibility: hidden;
     transition: opacity 0.28s ease, transform 0.28s ease, visibility 0.28s ease;
@@ -4420,6 +4434,13 @@
     .meta-grid { grid-template-columns: 1fr; }
     .hub-tabs { width: 100%; justify-content: flex-start; overflow-x: auto; padding: 3px 4px; }
     .hub-tab { padding: 6px 9px; font-size: 11.5px; flex-shrink: 0; }
+    .hub-right-tools { flex-wrap: wrap; justify-content: center; gap: 5px; width: 100%; }
+    .hub-right-tools .dust-pill { padding: 4px 10px; font-size: 13px; }
+    .hub-right-tools .icon-toggle-btn { height: 31px; padding: 0 8px; font-size: 12px; }
+    .hub-right-tools .icon-gear-btn { width: 31px; padding: 0; }
+    .hub-right-tools .lang-toggle-btn { min-width: 54px; }
+    .gfx-tier-btn { font-size: 12px; padding: 8px 5px; }
+    .gfx-tier-btn small { font-size: 9.8px; }
     .merchant-header, .pact-header { flex-direction: column; text-align: center; }
     .hud-fox-portrait { width: 40px; height: 40px; }
     .hp-card { min-width: 0; width: 176px; padding: 5px 9px 6px 12px; }
@@ -4683,9 +4704,9 @@
 
 <!-- Loading Overlay -->
 <div id="loadingOverlay">
-  <div class="loading-title">✨ Lisek i Zaczarowana Polana — Kroniki</div>
+  <div class="loading-title" data-i18n="loading.title">✨ Lisek i Zaczarowana Polana — Kroniki</div>
   <div class="loading-bar-wrap"><div id="loadingBarFill" class="loading-bar-fill"></div></div>
-  <div id="loadingSub" class="loading-sub">Budzenie świetlików i leśnych kronik…</div>
+  <div id="loadingSub" class="loading-sub" data-i18n="loading.sub">Budzenie świetlików i leśnych kronik…</div>
 </div>
 
 <!-- ==================== FAIRYTALE HUB ==================== -->
@@ -4700,35 +4721,36 @@
   <header class="hub-nav">
     <div class="hub-brand">
       <div class="hub-brand-crest">🦊</div>
-      <div class="hub-brand-title" title="Lisek i Zaczarowana Polana — Kroniki">Lisek — Kroniki Polany</div>
+      <div class="hub-brand-title" title="Lisek i Zaczarowana Polana — Kroniki" data-i18n="hub.brandTitle" data-i18n-title="hub.brandFull">Lisek — Kroniki Polany</div>
     </div>
 
     <nav class="hub-tabs" role="tablist">
       <button type="button" class="hub-tab active" id="tabBtn-expedition" data-tab="expedition">
-        <span>🗺️ Wyprawa</span>
+        <span data-i18n="hub.tabExpedition">🗺️ Wyprawa</span>
       </button>
       <button type="button" class="hub-tab" id="tabBtn-shrine" data-tab="shrine">
-        <span>🏛️ Kapliczka Pyłu</span>
-        <span id="shrineAffordDot" class="tab-dot" title="Stać Cię na nowe ulepszenie!"></span>
+        <span data-i18n="hub.tabShrine">🏛️ Kapliczka Pyłu</span>
+        <span id="shrineAffordDot" class="tab-dot" title="Stać Cię na nowe ulepszenie!" data-i18n-title="hub.shrineAffordTitle"></span>
       </button>
       <button type="button" class="hub-tab" id="tabBtn-chronicle" data-tab="chronicle">
-        <span>📖 Księga Kronik</span>
+        <span data-i18n="hub.tabChronicle">📖 Księga Kronik</span>
       </button>
       <button type="button" class="hub-tab" id="tabBtn-achievements" data-tab="achievements">
-        <span>🏆 Osiągnięcia</span>
+        <span data-i18n="hub.tabAchievements">🏆 Osiągnięcia</span>
         <span id="achUnclaimedBadge" class="tab-badge">0</span>
       </button>
     </nav>
 
     <div class="hub-right-tools">
-      <div id="hubDustPill" class="dust-pill" title="Twój Gwiezdny Pył">
+      <div id="hubDustPill" class="dust-pill" title="Twój Gwiezdny Pył" data-i18n-title="hub.dustTitle">
         <span>✨</span><span id="hubDustVal">0</span>
       </div>
-      <a id="hubWikiBtn" href="wiki/index.html" target="_blank" rel="noopener" class="icon-toggle-btn wiki-nav-btn" title="Otwórz Encyklopedię i Przewodnik Gry (Wiki)" aria-label="Otwórz Encyklopedię i Przewodnik Gry (Wiki)">📖 Wiki</a>
-      <button type="button" id="hubSfxBtn" class="icon-toggle-btn" title="Dźwięki SFX" aria-label="Przełącz efekty dźwiękowe SFX">🔊 SFX</button>
-      <button type="button" id="hubMusicBtn" class="icon-toggle-btn" title="Muzyka" aria-label="Przełącz muzykę w tle">🎵 Muzyka</button>
-      <button type="button" id="hubInstallBtn" class="icon-toggle-btn" title="Zainstaluj jako aplikację offline na pulpicie" aria-label="Zainstaluj grę jako aplikację offline">📲 Zainstaluj</button>
-      <button type="button" id="hubSettingsBtn" class="icon-toggle-btn icon-gear-btn" title="Ustawienia Grafiki, Dostępności i Zapisu (JSON)" aria-label="Ustawienia grafiki, dostępności i zapisu gry">⚙️</button>
+      <a id="hubWikiBtn" href="wiki/index.html" target="_blank" rel="noopener" class="icon-toggle-btn wiki-nav-btn" title="Otwórz Encyklopedię i Przewodnik Gry (Wiki)" aria-label="Otwórz Encyklopedię i Przewodnik Gry (Wiki)" data-i18n-title="hub.wikiTitle" data-i18n-aria="hub.wikiTitle">📖 Wiki</a>
+      <button type="button" id="hubLangBtn" class="icon-toggle-btn lang-toggle-btn" title="Zmień język gry (PL / EN)" aria-label="Zmień język gry (PL / EN)">🇵🇱 PL</button>
+      <button type="button" id="hubSfxBtn" class="icon-toggle-btn" title="Dźwięki SFX" aria-label="Przełącz efekty dźwiękowe SFX" data-i18n-title="hub.sfxTitle" data-i18n-aria="hub.sfxAria">🔊 SFX</button>
+      <button type="button" id="hubMusicBtn" class="icon-toggle-btn" title="Muzyka" aria-label="Przełącz muzykę w tle" data-i18n-title="hub.musicTitle" data-i18n-aria="hub.musicAria">🎵 Muzyka</button>
+      <button type="button" id="hubInstallBtn" class="icon-toggle-btn" title="Zainstaluj jako aplikację offline na pulpicie" aria-label="Zainstaluj grę jako aplikację offline" data-i18n="hub.installBtn" data-i18n-title="hub.installTitle" data-i18n-aria="hub.installAria">📲 Zainstaluj</button>
+      <button type="button" id="hubSettingsBtn" class="icon-toggle-btn icon-gear-btn" title="Ustawienia Grafiki, Dostępności i Zapisu (JSON)" aria-label="Ustawienia grafiki, dostępności i zapisu gry" data-i18n-title="hub.settingsTitle" data-i18n-aria="hub.settingsAria">⚙️</button>
     </div>
   </header>
 
@@ -4737,36 +4759,36 @@
     <section id="pane-expedition" class="hub-pane active">
       <div>
         <div class="section-label-row">
-          <div class="section-label">🗺️ Wybierz Krainę Wyprawy</div>
-          <div id="stageSelectionHint" class="section-hint">Ukończ etap lub użyj Gwiezdnego Pyłu, by otworzyć kolejne krainy</div>
+          <div class="section-label" data-i18n="exp.stagesLabel">🗺️ Wybierz Krainę Wyprawy</div>
+          <div id="stageSelectionHint" class="section-hint" data-i18n="exp.stagesHint">Ukończ etap lub użyj Gwiezdnego Pyłu, by otworzyć kolejne krainy</div>
         </div>
         <div id="stagesGrid" class="stages-grid"></div>
       </div>
 
       <div>
         <div class="section-label-row">
-          <div class="section-label">⏳ Długość Sesji i Wyzwania</div>
-          <div class="section-hint">Dłuższa wyprawa i Mroczny Księżyc mnożą Gwiezdny Pył</div>
+          <div class="section-label" data-i18n="exp.modesLabel">⏳ Długość Sesji i Wyzwania</div>
+          <div class="section-hint" data-i18n="exp.modesHint">Dłuższa wyprawa i Mroczny Księżyc mnożą Gwiezdny Pył</div>
         </div>
         <div class="modes-and-specials-row">
           <div id="modesBar" class="modes-bar"></div>
           <div class="special-modes-bar">
-            <button type="button" id="darkMoonBtn" class="special-action-card dark-moon" title="Konfiguruj modyfikatory trudności Mrocznego Księżyca">
+            <button type="button" id="darkMoonBtn" class="special-action-card dark-moon" title="Konfiguruj modyfikatory trudności Mrocznego Księżyca" data-i18n-title="exp.darkMoonBtnTitle">
               <div class="special-left">
                 <span class="special-icon">🌙</span>
                 <div style="min-width:0;">
-                  <div class="special-title">Mroczny Księżyc</div>
+                  <div class="special-title" data-i18n="exp.darkMoonTitle">Mroczny Księżyc</div>
                   <div id="darkMoonSubTxt" class="special-sub">Poz. 0 • +0% ✨</div>
                 </div>
               </div>
               <span id="darkMoonBadge" class="special-badge">Poz. 0</span>
             </button>
-            <button type="button" id="dailyChallengeBtn" class="special-action-card daily-challenge" title="Podgląd i start dzisiejszego Wyzwania Dnia">
+            <button type="button" id="dailyChallengeBtn" class="special-action-card daily-challenge" title="Podgląd i start dzisiejszego Wyzwania Dnia" data-i18n-title="exp.dailyBtnTitle">
               <div class="special-left">
                 <span class="special-icon">📅</span>
                 <div style="min-width:0;">
-                  <div class="special-title">Wyzwanie Dnia</div>
-                  <div id="dailyChallengeSubTxt" class="special-sub">Ładowanie wyzwania…</div>
+                  <div class="special-title" data-i18n="exp.dailyTitle">Wyzwanie Dnia</div>
+                  <div id="dailyChallengeSubTxt" class="special-sub" data-i18n="exp.dailyLoading">Ładowanie wyzwania…</div>
                 </div>
               </div>
               <span id="dailyChallengeBadge" class="special-badge">+180 ✨</span>
@@ -4777,30 +4799,30 @@
 
       <div>
         <div class="section-label-row">
-          <div class="section-label">🐾 Wybierz Bohatera Polany (7 Zwierząt)</div>
-          <div id="foxSelectionHint" class="section-hint">Startujesz z Liskiem (6 skórek!) — odblokuj 6 unikalnych zwierząt z własnymi statystykami i Wielkim Czarem</div>
+          <div class="section-label" data-i18n="exp.heroesLabel">🐾 Wybierz Bohatera Polany (7 Zwierząt)</div>
+          <div id="foxSelectionHint" class="section-hint" data-i18n="exp.heroesHint">Startujesz z Liskiem (6 skórek!) — odblokuj 6 unikalnych zwierząt z własnymi statystykami i Wielkim Czarem</div>
         </div>
         <div id="foxesGrid" class="foxes-grid"></div>
-        <div id="foxSkinsPanel" class="fox-skins-panel" aria-label="Skórki Liska"></div>
+        <div id="foxSkinsPanel" class="fox-skins-panel" aria-label="Skórki Liska" data-i18n-aria="exp.foxSkinsAria"></div>
       </div>
 
       <div class="expedition-footer">
         <div id="resumeSessionCard" class="resume-session-card" aria-live="polite">
           <div class="resume-session-left">
-            <img id="resumeFoxImg" class="resume-fox-img" src="assets/hero_star.webp" alt="Bohater">
+            <img id="resumeFoxImg" class="resume-fox-img" src="assets/hero_star.webp" alt="Bohater" data-i18n-alt="exp.resumeAlt">
             <div class="resume-session-info">
-              <div class="resume-session-kicker">💾 Przerwana wyprawa czeka</div>
+              <div class="resume-session-kicker" data-i18n="exp.resumeKicker">💾 Przerwana wyprawa czeka</div>
               <div id="resumeSessionTitle" class="resume-session-title">Bohater • Polana</div>
               <div id="resumeSessionMeta" class="resume-session-meta">⏱️ 00:00 • Poz. 1 • ❤️ 100/100</div>
             </div>
           </div>
           <div class="resume-session-actions">
-            <button type="button" id="resumeSessionBtn" class="btn-primary-gold resume-btn-go">▶ Wznów wyprawę</button>
-            <button type="button" id="discardSessionBtn" class="btn-secondary resume-btn-drop" title="Porzuć zapisaną wyprawę" aria-label="Porzuć zapisaną wyprawę">✕</button>
+            <button type="button" id="resumeSessionBtn" class="btn-primary-gold resume-btn-go" data-i18n="exp.resumeBtn">▶ Wznów wyprawę</button>
+            <button type="button" id="discardSessionBtn" class="btn-secondary resume-btn-drop" title="Porzuć zapisaną wyprawę" aria-label="Porzuć zapisaną wyprawę" data-i18n-title="exp.discardTitle" data-i18n-aria="exp.discardTitle">✕</button>
           </div>
         </div>
-        <button type="button" id="startRunBtn" class="cta-start-btn">✨ Rozpocznij Wyprawę</button>
-        <div class="controls-strip controls-strip-desktop">
+        <button type="button" id="startRunBtn" class="cta-start-btn" data-i18n="exp.startBtn">✨ Rozpocznij Wyprawę</button>
+        <div class="controls-strip controls-strip-desktop" data-i18n-html="exp.controlsDesktop">
           <span class="ctrl-item"><kbd>WASD</kbd> / <kbd>Strzałki</kbd> Ruch</span>
           <span class="ctrl-item"><kbd>Spacja</kbd> / <kbd>Shift</kbd> Sus</span>
           <span class="ctrl-item"><kbd>E</kbd> / <kbd>PPM</kbd> Wielki Czar</span>
@@ -4809,7 +4831,7 @@
           <span class="ctrl-item"><kbd>Mysz / Dotyk</kbd> Joystick</span>
         </div>
         <div class="controls-strip controls-strip-touch">
-          <span class="ctrl-item">👆 Przeciągnij palcem — ruch • SUS • Wielki Czar</span>
+          <span class="ctrl-item" data-i18n="exp.controlsTouch">👆 Przeciągnij palcem — ruch • SUS • Wielki Czar</span>
         </div>
       </div>
     </section>
@@ -4819,12 +4841,12 @@
       <div class="shrine-top-bar">
         <div class="shrine-summary-left">
           <div class="shrine-heading-row">
-            <div class="shrine-title">🏛️ Kapliczka Gwiezdnego Pyłu</div>
+            <div class="shrine-title" data-i18n="shrine.title">🏛️ Kapliczka Gwiezdnego Pyłu</div>
             <div class="dust-pill"><span>✨</span><span id="shrineDustVal">0</span></div>
           </div>
           <div id="shrineBonusesWrap" class="bonus-pills-wrap"></div>
         </div>
-        <button type="button" id="refundMetaBtn" class="btn-secondary">♻️ Zwróć cały Pył (Darmowy Reset)</button>
+        <button type="button" id="refundMetaBtn" class="btn-secondary" data-i18n="shrine.refundBtn">♻️ Zwróć cały Pył (Darmowy Reset)</button>
       </div>
       <div class="hub-scroll-pane">
         <div id="metaUpgradesGrid" class="meta-grid"></div>
@@ -4835,24 +4857,24 @@
     <section id="pane-chronicle" class="hub-pane">
       <div class="subtabs-bar">
         <div class="subtabs-group">
-          <button type="button" id="subTabEvo" class="subtab-btn active">✨ Receptury Ewolucji (<span id="evoCountTxt">0/21</span>)</button>
-          <button type="button" id="subTabBestiary" class="subtab-btn">🐾 Bestiariusz (<span id="bestiaryCountTxt">0/31</span>)</button>
+          <button type="button" id="subTabEvo" class="subtab-btn active"><span data-i18n="chronicle.tabEvo">✨ Receptury Ewolucji</span> (<span id="evoCountTxt">0/21</span>)</button>
+          <button type="button" id="subTabBestiary" class="subtab-btn"><span data-i18n="chronicle.tabBestiary">🐾 Bestiariusz</span> (<span id="bestiaryCountTxt">0/31</span>)</button>
         </div>
-        <div class="section-hint">Rozwiń broń do Poz. 5 i zdobądź pasujący Relikt (Poz. 1+ — jeden Relikt ewoluuje wszystkie sparowane bronie!), aby odblokować Legendarną Ewolucję!</div>
+        <div class="section-hint" data-i18n="chronicle.hint">Rozwiń broń do Poz. 5 i zdobądź pasujący Relikt (Poz. 1+ — jeden Relikt ewoluuje wszystkie sparowane bronie!), aby odblokować Legendarną Ewolucję!</div>
       </div>
       <div class="hub-scroll-pane">
         <div id="chronicleEvoView">
-          <div class="bestiary-section-title">⚔️ Arsenał Zaklęć — Odblokowania za Wyzwania (<span id="weaponsUnlockCountTxt">10/21</span>)</div>
+          <div class="bestiary-section-title"><span data-i18n="chronicle.arsenalTitle">⚔️ Arsenał Zaklęć — Odblokowania za Wyzwania</span> (<span id="weaponsUnlockCountTxt">10/21</span>)</div>
           <div id="weaponsUnlockGrid" class="weapons-unlock-grid"></div>
-          <div class="bestiary-section-title">✨ Synergie Żywiołów (11 par broni działających razem!)</div>
+          <div class="bestiary-section-title" data-i18n="chronicle.synergiesTitle">✨ Synergie Żywiołów (11 par broni działających razem!)</div>
           <div id="synergiesGrid" class="synergies-grid"></div>
-          <div class="bestiary-section-title">🌟 Legendarne Ewolucje (<span id="evoCountTxt2">0/21</span>)</div>
+          <div class="bestiary-section-title"><span data-i18n="chronicle.evoTitle">🌟 Legendarne Ewolucje</span> (<span id="evoCountTxt2">0/21</span>)</div>
           <div id="evoRecipesGrid" class="evo-grid"></div>
         </div>
         <div id="chronicleBestiaryView" style="display:none;">
-          <div class="bestiary-section-title">🌿 Stworki Krain (25)</div>
+          <div class="bestiary-section-title" data-i18n="chronicle.enemiesTitle">🌿 Stworki Krain (25)</div>
           <div id="bestiaryEnemiesGrid" class="bestiary-grid"></div>
-          <div class="bestiary-section-title">👑 Pradawni Bossowie (6)</div>
+          <div class="bestiary-section-title" data-i18n="chronicle.bossesTitle">👑 Pradawni Bossowie (6)</div>
           <div id="bestiaryBossesGrid" class="bestiary-grid"></div>
         </div>
       </div>
@@ -4862,17 +4884,17 @@
     <section id="pane-achievements" class="hub-pane">
       <div class="ach-top-bar">
         <div>
-          <div class="shrine-title">🏆 Kronika Osiągnięć</div>
+          <div class="shrine-title" data-i18n="ach.title">🏆 Kronika Osiągnięć</div>
           <div id="achSummarySub" class="section-hint">Odblokowane: 0 / 34</div>
         </div>
-        <button type="button" id="claimAllAchBtn" class="btn-primary-gold" disabled>✨ Odbierz wszystkie nagrody</button>
+        <button type="button" id="claimAllAchBtn" class="btn-primary-gold" disabled data-i18n="ach.claimAll">✨ Odbierz wszystkie nagrody</button>
       </div>
       <div class="hub-scroll-pane">
         <div id="leaderboardPanel" class="leaderboard-panel">
           <div class="lb-head">
-            <div class="lb-title">🏅 Tablica Rekordów (TOP 10)</div>
+            <div class="lb-title" data-i18n="ach.lbTitle">🏅 Tablica Rekordów (TOP 10)</div>
             <div class="lb-filters">
-              <button type="button" class="lb-filter-btn active" data-lb-filter="all">Wszystkie</button>
+              <button type="button" class="lb-filter-btn active" data-lb-filter="all" data-i18n="ach.lbAll">Wszystkie</button>
               <button type="button" class="lb-filter-btn" data-lb-filter="boss_rush">⚔️ Boss Rush</button>
             </div>
           </div>
@@ -4899,15 +4921,15 @@
     <span class="pill-sep">•</span>
     <span id="hudPhaseTxt">☀️ Poranek</span>
     <span id="hudDarkMoonTag" class="darkmoon-tag">🌙 1</span>
-    <span id="hudDailyTag" class="daily-tag">📅 Dzień</span>
-    <span id="hudEndlessTag" class="endless-tag">∞ Nieskończony</span>
+    <span id="hudDailyTag" class="daily-tag" data-i18n="hud.dailyTag">📅 Dzień</span>
+    <span id="hudEndlessTag" class="endless-tag" data-i18n="hud.endlessTag">∞ Nieskończony</span>
   </div>
 
   <!-- Cinematic Boss Intro Banner -->
   <div id="bossIntroBanner">
     <img id="bossIntroImg" src="assets/boss_moon_owl.webp" alt="Boss">
     <div>
-      <div id="bossIntroTag" class="boss-intro-tag">⚠️ BOSS NADCHODZI</div>
+      <div id="bossIntroTag" class="boss-intro-tag" data-i18n="hud.bossIntroTag">⚠️ BOSS NADCHODZI</div>
       <div id="bossIntroName" class="boss-intro-name">Król Grzybów</div>
       <div id="bossIntroSub" class="boss-intro-sub">Władca Polany</div>
     </div>
@@ -4920,7 +4942,7 @@
       <div class="boss-head-row">
         <div class="boss-title-group">
           <span id="bossNameTxt" class="boss-name">Boss</span>
-          <span id="bossPhasePill" class="boss-phase-pill">FAZA I</span>
+          <span id="bossPhasePill" class="boss-phase-pill" data-i18n="hud.bossPhase1">FAZA I</span>
         </div>
         <span id="bossHpTxt" class="boss-hp-txt">100%</span>
       </div>
@@ -4932,13 +4954,13 @@
   <div class="hud-top-left">
     <div class="fox-hud-cluster">
       <div class="hud-portrait-ring">
-        <img id="hudFoxImg" src="assets/hero_star.webp" alt="Bohater">
+        <img id="hudFoxImg" src="assets/hero_star.webp" alt="Bohater" data-i18n-alt="hud.foxAlt">
       </div>
       <div class="hp-card">
         <div class="hp-row">
           <span id="hudFoxName" class="hp-name">Lisek Gwiazdkowy</span>
           <span class="hp-right-group">
-            <span id="hudRevivesChip" class="revive-chip" title="Odrodzenia Feniksa">🔥 ×0</span>
+            <span id="hudRevivesChip" class="revive-chip" title="Odrodzenia Feniksa" data-i18n-title="hud.revivesTitle">🔥 ×0</span>
             <span id="hudHpTxt" class="hp-val">100 / 100</span>
           </span>
         </div>
@@ -4961,13 +4983,13 @@
 
   <!-- Top Right Quick Audio & Pause -->
   <div class="hud-top-right">
-    <button type="button" id="hudSfxBtn" class="hud-icon-btn" title="Przełącz SFX" aria-label="Przełącz efekty dźwiękowe SFX">🔊</button>
-    <button type="button" id="hudMusicBtn" class="hud-icon-btn" title="Przełącz Muzykę" aria-label="Przełącz muzykę w tle">🎵</button>
-    <button type="button" id="hudPauseBtn" class="hud-icon-btn" title="Pauza (P / Esc)" aria-label="Pauza">⏸️</button>
+    <button type="button" id="hudSfxBtn" class="hud-icon-btn" title="Przełącz SFX" aria-label="Przełącz efekty dźwiękowe SFX" data-i18n-title="hud.sfxTitle">🔊</button>
+    <button type="button" id="hudMusicBtn" class="hud-icon-btn" title="Przełącz Muzykę" aria-label="Przełącz muzykę w tle" data-i18n-title="hud.musicTitle">🎵</button>
+    <button type="button" id="hudPauseBtn" class="hud-icon-btn" title="Pauza (P / Esc)" aria-label="Pauza" data-i18n-title="hud.pauseTitle" data-i18n-aria="hud.pauseAria">⏸️</button>
   </div>
 
   <!-- Circular Fairytale Radar -->
-  <div id="hudRadarWrap" title="Bajkowy Kompas Polany">
+  <div id="hudRadarWrap" title="Bajkowy Kompas Polany" data-i18n-title="hud.radarTitle">
     <span class="radar-compass-n">N</span>
     <canvas id="radarCanvas" width="208" height="208"></canvas>
   </div>
@@ -4975,25 +4997,25 @@
   <!-- Shrine Tracker -->
   <div id="hudShrinePill">
     <span id="hudShrineArrow" class="shrine-arrow">➤</span>
-    <span id="hudShrineTxt">⛩️ Kapliczka Runiczna w pobliżu</span>
+    <span id="hudShrineTxt" data-i18n="hud.shrineDefault">⛩️ Kapliczka Runiczna w pobliżu</span>
   </div>
 
   <!-- Ultimate Orb (Bottom Right, left of Dash) -->
-  <button type="button" id="ultBtn" title="Wielki Czar (E / PPM)" aria-label="Użyj Wielkiego Czaru">
+  <button type="button" id="ultBtn" title="Wielki Czar (E / PPM)" aria-label="Użyj Wielkiego Czaru" data-i18n-title="hud.ultTitle" data-i18n-aria="hud.ultAria">
     <svg class="ult-ring-svg" viewBox="0 0 88 88" aria-hidden="true">
       <circle class="ult-ring-bg" cx="44" cy="44" r="39"></circle>
       <circle id="ultRingFill" class="ult-ring-fill" cx="44" cy="44" r="39"></circle>
     </svg>
     <span id="ultBtnIcon" class="ult-icon">🌟</span>
     <span id="ultBtnPct" class="ult-pct">0%</span>
-    <span class="ult-key">E / PPM</span>
+    <span class="ult-key" data-i18n="hud.ultKey">E / PPM</span>
   </button>
 
   <!-- Dash Button -->
-  <button type="button" id="dashBtn" title="Magiczny Sus (Spacja / Shift)" aria-label="Wykonaj Magiczny Sus">
+  <button type="button" id="dashBtn" title="Magiczny Sus (Spacja / Shift)" aria-label="Wykonaj Magiczny Sus" data-i18n-title="hud.dashTitle" data-i18n-aria="hud.dashAria">
     <div id="dashCdOverlay" class="dash-cd-overlay"></div>
-    <span id="dashBtnLabel" class="dash-label">SUS</span>
-    <span class="dash-key">Spacja</span>
+    <span id="dashBtnLabel" class="dash-label" data-i18n="hud.dashLabel">SUS</span>
+    <span class="dash-key" data-i18n="hud.dashKey">Spacja</span>
   </button>
 </div>
 
@@ -5025,10 +5047,10 @@
       <h2 id="chestTitle" class="modal-title">✨ Otwieranie Skrzyni Skarbów…</h2>
       <p id="chestSub" class="modal-subtitle">Blask polany odsłania ukryte dary</p>
     </div>
-    <div id="chestVisualWrap" class="chest-visual-wrap" title="Kliknij, aby pominąć animację">
+    <div id="chestVisualWrap" class="chest-visual-wrap" title="Kliknij, aby pominąć animację" data-i18n-title="chest.visualTitle">
       <div class="chest-beams"></div>
       <div class="chest-sunburst"></div>
-      <img src="assets/prop_chest.webp" alt="Skrzynia Skarbów">
+      <img src="assets/prop_chest.webp" alt="Skrzynia Skarbów" data-i18n-alt="chest.imgAlt">
     </div>
     <div id="chestRouletteStrip" class="chest-roulette-strip">
       <div id="rouletteSlot0" class="roulette-slot">✨</div>
@@ -5038,8 +5060,8 @@
     <div id="chestRewardsList" class="chest-rewards-list"></div>
     <div id="chestBonusesRow" class="chest-bonuses-row"></div>
     <div class="modal-btn-row">
-      <button type="button" id="chestSkipBtn" class="btn-secondary" style="display:none;">⏩ Pomiń animację</button>
-      <button type="button" id="chestContinueBtn" class="btn-primary-gold">✨ Kontynuuj Wyprawę</button>
+      <button type="button" id="chestSkipBtn" class="btn-secondary" style="display:none;" data-i18n="chest.skipBtn">⏩ Pomiń animację</button>
+      <button type="button" id="chestContinueBtn" class="btn-primary-gold" data-i18n="chest.continueBtn">✨ Kontynuuj Wyprawę</button>
     </div>
   </div>
 </div>
@@ -5049,20 +5071,20 @@
   <div class="modal-panel">
     <div class="merchant-header">
       <div class="merchant-portrait">
-        <img src="assets/npc_badger_merchant.webp" alt="Stary Borsuk Zielarz">
+        <img src="assets/npc_badger_merchant.webp" alt="Stary Borsuk Zielarz" data-i18n-alt="merchant.imgAlt">
       </div>
       <div class="merchant-speech">
-        <h2 class="modal-title" style="text-align:left;font-size:21px;margin:0;">🦡 Kram Starego Borsuka Zielarza</h2>
+        <h2 class="modal-title" style="text-align:left;font-size:21px;margin:0;" data-i18n="merchant.title">🦡 Kram Starego Borsuka Zielarza</h2>
         <div id="merchantBubbleTxt" class="merchant-bubble">„Witaj, dzielny wędrowcze! Świeże zioła i mikstury z porannej rosy — wybieraj śmiało!”</div>
         <div class="merchant-wallet-row">
-          <span class="dust-pill">✨ Pył w rundzie: <span id="merchantDustVal">0</span></span>
+          <span class="dust-pill"><span data-i18n="merchant.runDustLabel">✨ Pył w rundzie:</span> <span id="merchantDustVal">0</span></span>
           <span class="bonus-pill" style="background:rgba(166,34,64,0.28);border-color:rgba(255,112,140,0.62);color:#ffe0e6;">❤️ HP: <span id="merchantHpVal">100 / 100</span></span>
         </div>
       </div>
     </div>
     <div id="merchantItemsGrid" class="merchant-grid"></div>
     <div class="modal-btn-row">
-      <button type="button" id="merchantCloseBtn" class="btn-primary-gold">🌿 Wróć na polanę</button>
+      <button type="button" id="merchantCloseBtn" class="btn-primary-gold" data-i18n="merchant.closeBtn">🌿 Wróć na polanę</button>
     </div>
   </div>
 </div>
@@ -5072,17 +5094,17 @@
   <div class="modal-panel">
     <div class="pact-header">
       <div class="pact-altar-art">
-        <img src="assets/prop_pact_altar.webp" alt="Ołtarz Paktu">
+        <img src="assets/prop_pact_altar.webp" alt="Ołtarz Paktu" data-i18n-alt="pact.imgAlt">
       </div>
       <div style="flex:1;min-width:0;">
-        <h2 class="modal-title" style="text-align:left;font-size:22px;margin:0 0 4px;">🔮 Ołtarz Pradawnego Paktu</h2>
-        <p class="modal-subtitle" style="text-align:left;margin-bottom:8px;">Wielka moc zawsze żąda ofiary. Wybierz jeden pakt lub odejdź bez szwanku.</p>
-        <span class="bonus-pill" style="background:rgba(166,34,64,0.28);border-color:rgba(255,112,140,0.62);color:#ffe0e6;">❤️ Twoje HP: <span id="pactHpVal">100 / 100</span></span>
+        <h2 class="modal-title" style="text-align:left;font-size:22px;margin:0 0 4px;" data-i18n="pact.title">🔮 Ołtarz Pradawnego Paktu</h2>
+        <p class="modal-subtitle" style="text-align:left;margin-bottom:8px;" data-i18n="pact.sub">Wielka moc zawsze żąda ofiary. Wybierz jeden pakt lub odejdź bez szwanku.</p>
+        <span class="bonus-pill" style="background:rgba(166,34,64,0.28);border-color:rgba(255,112,140,0.62);color:#ffe0e6;"><span data-i18n="pact.hpLabel">❤️ Twoje HP:</span> <span id="pactHpVal">100 / 100</span></span>
       </div>
     </div>
     <div id="pactOffersGrid" class="pact-grid"></div>
     <div class="modal-btn-row">
-      <button type="button" id="pactDeclineBtn" class="btn-secondary">🌿 Odejdź ostrożnie</button>
+      <button type="button" id="pactDeclineBtn" class="btn-secondary" data-i18n="pact.declineBtn">🌿 Odejdź ostrożnie</button>
     </div>
   </div>
 </div>
@@ -5091,43 +5113,44 @@
 <div id="pauseModal" class="modal-backdrop">
   <div class="modal-panel">
     <div class="modal-header">
-      <h2 class="modal-title">⏸️ Chwila Wytchnienia</h2>
+      <h2 class="modal-title" data-i18n="pause.title">⏸️ Chwila Wytchnienia</h2>
       <p id="pauseMetaLine" class="modal-subtitle">Podgląd obecnego zestawu zaklęć i statystyk</p>
     </div>
     <div class="pause-columns">
       <div class="pause-box">
-        <div class="pause-box-title">✨ Zaklęcia i Relikty</div>
+        <div class="pause-box-title" data-i18n="pause.buildTitle">✨ Zaklęcia i Relikty</div>
         <div id="pauseBuildList" class="build-list"></div>
       </div>
       <div class="pause-box">
-        <div id="pauseStatsTitle" class="pause-box-title">📜 Statystyki Bohatera</div>
+        <div id="pauseStatsTitle" class="pause-box-title" data-i18n="pause.statsTitle">📜 Statystyki Bohatera</div>
         <div id="pauseStatsGrid" class="stats-mini-grid"></div>
       </div>
     </div>
     <div class="pause-vfx-bar">
-      <span class="pause-vfx-label">✨ Przezroczystość Zaklęć:</span>
-      <input type="range" id="pauseVfxSlider" class="gilded-slider" min="30" max="100" step="5" value="100" aria-label="Przezroczystość zaklęć">
+      <span class="pause-vfx-label" data-i18n="pause.vfxLabel">✨ Przezroczystość Zaklęć:</span>
+      <input type="range" id="pauseVfxSlider" class="gilded-slider" min="30" max="100" step="5" value="100" aria-label="Przezroczystość zaklęć" data-i18n-aria="pause.vfxAria">
       <span id="pauseVfxVal" class="vfx-pct-pill">100%</span>
     </div>
     <div class="pause-gfx-bar">
-      <span class="pause-vfx-label">🎨 Jakość Grafiki:</span>
-      <div id="pauseGfxGroup" class="gfx-tier-group" role="radiogroup" aria-label="Jakość grafiki">
-        <button type="button" class="gfx-tier-btn" data-gfx-quality="low">⚡ Niski</button>
-        <button type="button" class="gfx-tier-btn" data-gfx-quality="medium">✨ Średni</button>
-        <button type="button" class="gfx-tier-btn active" data-gfx-quality="ultra">🌟 Ultra</button>
+      <span class="pause-vfx-label" data-i18n="pause.gfxLabel">🎨 Jakość Grafiki:</span>
+      <div id="pauseGfxGroup" class="gfx-tier-group" role="radiogroup" aria-label="Jakość grafiki" data-i18n-aria="pause.gfxAria">
+        <button type="button" class="gfx-tier-btn" data-gfx-quality="low" data-i18n="pause.gfxLow">⚡ Niski</button>
+        <button type="button" class="gfx-tier-btn" data-gfx-quality="medium" data-i18n="pause.gfxMed">✨ Średni</button>
+        <button type="button" class="gfx-tier-btn active" data-gfx-quality="ultra" data-i18n="pause.gfxUltra">🌟 Ultra</button>
       </div>
     </div>
     <div class="pause-a11y-bar">
-      <span class="pause-vfx-label">♿ Ogranicz błyski i wstrząsy:</span>
-      <button type="button" id="pauseReducedFxBtn" class="a11y-switch-btn" role="switch" aria-checked="false" aria-label="Ogranicz błyski i wstrząsy">Wył.</button>
+      <span class="pause-vfx-label" data-i18n="pause.a11yLabel">♿ Ogranicz błyski i wstrząsy:</span>
+      <button type="button" id="pauseReducedFxBtn" class="a11y-switch-btn" role="switch" aria-checked="false" aria-label="Ogranicz błyski i wstrząsy" data-i18n-aria="pause.a11yAria">Wył.</button>
     </div>
     <div class="modal-btn-row" style="margin-bottom:14px;">
       <button type="button" id="pauseSfxBtn" class="icon-toggle-btn">🔊 SFX: Wł.</button>
       <button type="button" id="pauseMusicBtn" class="icon-toggle-btn">🎵 Muzyka: Wł.</button>
+      <button type="button" id="pauseLangBtn" class="icon-toggle-btn lang-toggle-btn" title="Zmień język gry (PL / EN)" aria-label="Zmień język gry (PL / EN)">🇵🇱 PL</button>
     </div>
     <div class="modal-btn-row">
-      <button type="button" id="pauseResumeBtn" class="btn-primary-gold">▶ Wznów Wyprawę</button>
-      <button type="button" id="pauseHubBtn" class="btn-secondary">🏛️ Wróć do Hubu</button>
+      <button type="button" id="pauseResumeBtn" class="btn-primary-gold" data-i18n="pause.resumeBtn">▶ Wznów Wyprawę</button>
+      <button type="button" id="pauseHubBtn" class="btn-secondary" data-i18n="pause.hubBtn">🏛️ Wróć do Hubu</button>
     </div>
   </div>
 </div>
@@ -5145,7 +5168,7 @@
 
     <div id="summaryWeaponStatsWrap" class="summary-dps-box" style="display:none;">
       <div class="summary-dps-title">
-        <span>📊 Skuteczność Zaklęć (Obrażenia / DPS / Zabójstwa)</span>
+        <span data-i18n="summary.dpsTitle">📊 Skuteczność Zaklęć (Obrażenia / DPS / Zabójstwa)</span>
       </div>
       <div id="summaryWeaponStatsList" class="dps-list"></div>
     </div>
@@ -5153,10 +5176,10 @@
     <div class="summary-dust-box">
       <div class="summary-dust-head">
         <div>
-          <div style="font-size:12px;color:var(--text-soft);font-weight:700;">✨ Zdobyty Gwiezdny Pył</div>
+          <div style="font-size:12px;color:var(--text-soft);font-weight:700;" data-i18n="summary.dustLabel">✨ Zdobyty Gwiezdny Pył</div>
           <div id="summaryDustTotal" class="summary-dust-total">+0 ✨</div>
         </div>
-        <div class="dust-pill">Skarbiec: ✨ <span id="summaryVaultDust">0</span></div>
+        <div class="dust-pill"><span data-i18n="summary.vaultLabel">Skarbiec:</span> ✨ <span id="summaryVaultDust">0</span></div>
       </div>
       <div id="summaryDustBreakdown" class="dust-breakdown-grid"></div>
     </div>
@@ -5164,9 +5187,9 @@
     <div id="summaryUnlockBanners" class="summary-unlock-banners"></div>
 
     <div class="modal-btn-row">
-      <button type="button" id="summaryEndlessBtn" class="btn-endless" style="display:none;">∞ Tryb Nieskończony</button>
-      <button type="button" id="summaryReplayBtn" class="btn-primary-gold">↻ Zagraj Ponownie</button>
-      <button type="button" id="summaryShrineBtn" class="btn-secondary">🏛️ Wróć do Kapliczki</button>
+      <button type="button" id="summaryEndlessBtn" class="btn-endless" style="display:none;" data-i18n="summary.endlessBtn">∞ Tryb Nieskończony</button>
+      <button type="button" id="summaryReplayBtn" class="btn-primary-gold" data-i18n="summary.replayBtn">↻ Zagraj Ponownie</button>
+      <button type="button" id="summaryShrineBtn" class="btn-secondary" data-i18n="summary.shrineBtn">🏛️ Wróć do Kapliczki</button>
     </div>
   </div>
 </div>
@@ -5175,27 +5198,49 @@
 <div id="settingsModal" class="modal-backdrop">
   <div class="modal-panel">
     <div class="modal-header">
-      <h2 class="modal-title">⚙️ Ustawienia i Zapis Kronik</h2>
-      <p class="modal-subtitle">Dostosuj grafikę WebGL2, czytelność zaklęć i chroń swój postęp kopią JSON</p>
+      <h2 class="modal-title" data-i18n="settings.title">⚙️ Ustawienia i Zapis Kronik</h2>
+      <p class="modal-subtitle" data-i18n="settings.sub">Dostosuj język, grafikę WebGL2, czytelność zaklęć i chroń swój postęp kopią JSON</p>
     </div>
 
     <div class="settings-section">
       <div class="settings-section-title">
-        <span>🎨 Jakość Grafiki (WebGL2)</span>
+        <span data-i18n="settings.langTitle">🌐 Język / Language</span>
+        <span id="settingsLangPill" class="vfx-pct-pill">🇵🇱 Polski</span>
+      </div>
+      <div id="settingsLangGroup" class="gfx-tier-group" role="radiogroup" aria-label="Język gry" data-i18n-aria="settings.langAria">
+        <button type="button" class="gfx-tier-btn active" data-lang-pref="auto" role="radio" aria-checked="true">
+          <span id="settingsLangAutoLabel">🔄 Auto (Polski)</span>
+          <small data-i18n="settings.langAutoSub">Język urządzenia</small>
+        </button>
+        <button type="button" class="gfx-tier-btn" data-lang-pref="pl" role="radio" aria-checked="false">
+          <span>🇵🇱 Polski</span>
+          <small>PL</small>
+        </button>
+        <button type="button" class="gfx-tier-btn" data-lang-pref="en" role="radio" aria-checked="false">
+          <span>🇬🇧 English</span>
+          <small>EN</small>
+        </button>
+      </div>
+      <div id="settingsLangDesc" class="gfx-desc-box" data-i18n="settings.langDesc">Wybór języka działa natychmiast w całej grze i obejmuje również Encyklopedię Wiki.</div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-section-title">
+        <span data-i18n="settings.gfxTitle">🎨 Jakość Grafiki (WebGL2)</span>
         <span id="settingsGfxPill" class="vfx-pct-pill">🌟 Ultra</span>
       </div>
-      <div id="settingsGfxGroup" class="gfx-tier-group" role="radiogroup" aria-label="Jakość grafiki">
+      <div id="settingsGfxGroup" class="gfx-tier-group" role="radiogroup" aria-label="Jakość grafiki" data-i18n-aria="settings.gfxAria">
         <button type="button" class="gfx-tier-btn" data-gfx-quality="low">
-          <span>⚡ Niski</span>
-          <small>Maks. FPS i bateria</small>
+          <span data-i18n="settings.gfxLow">⚡ Niski</span>
+          <small data-i18n="settings.gfxLowSub">Maks. FPS i bateria</small>
         </button>
         <button type="button" class="gfx-tier-btn" data-gfx-quality="medium">
-          <span>✨ Średni</span>
-          <small>Wiatr, cienie, odbicia</small>
+          <span data-i18n="settings.gfxMed">✨ Średni</span>
+          <small data-i18n="settings.gfxMedSub">Wiatr, cienie, odbicia</small>
         </button>
         <button type="button" class="gfx-tier-btn active" data-gfx-quality="ultra">
-          <span>🌟 Ultra</span>
-          <small>Na wypasie • Full FX</small>
+          <span data-i18n="settings.gfxUltra">🌟 Ultra</span>
+          <small data-i18n="settings.gfxUltraSub">Na wypasie • Full FX</small>
         </button>
       </div>
       <div id="settingsGfxDesc" class="gfx-desc-box">Pełen pakiet kinowy: bloom Gaussa, soczewkowe fale uderzeniowe, grading Ghibli (świt–noc), zorza polarna, iskry na wodzie i śniegu, dwuwarstwowy bokeh i lodowa ramka Zatrzymania Czasu.</div>
@@ -5203,12 +5248,12 @@
 
     <div class="settings-section">
       <div class="settings-section-title">
-        <span>✨ Przezroczystość Zaklęć Gracza (30%–100%)</span>
+        <span data-i18n="settings.vfxTitle">✨ Przezroczystość Zaklęć Gracza (30%–100%)</span>
         <span id="settingsVfxVal" class="vfx-pct-pill">100%</span>
       </div>
       <div class="vfx-slider-row">
         <span style="font-size:11.5px;color:var(--text-muted);">30%</span>
-        <input type="range" id="settingsVfxSlider" class="gilded-slider" min="30" max="100" step="5" value="100" aria-label="Przezroczystość zaklęć">
+        <input type="range" id="settingsVfxSlider" class="gilded-slider" min="30" max="100" step="5" value="100" aria-label="Przezroczystość zaklęć" data-i18n-aria="settings.vfxAria">
         <span style="font-size:11.5px;color:var(--text-muted);">100%</span>
       </div>
       <div class="vfx-preview-box">
@@ -5216,68 +5261,68 @@
           <span class="vfx-orb-demo" style="background:radial-gradient(circle,#fff6c8,#ffe066);color:#ffe066;"></span>
           <span class="vfx-orb-demo" style="background:radial-gradient(circle,#e2faff,#7ce8ff);color:#7ce8ff;"></span>
           <span class="vfx-orb-demo" style="background:radial-gradient(circle,#ffd2a6,#ff7d3b);color:#ff7d3b;"></span>
-          <span style="font-size:11.5px;color:var(--text-soft);font-weight:700;">Twoje zaklęcia</span>
+          <span style="font-size:11.5px;color:var(--text-soft);font-weight:700;" data-i18n="settings.vfxYours">Twoje zaklęcia</span>
         </div>
         <div class="vfx-boss-shot-demo">
           <span class="vfx-boss-dot"></span>
-          <span>Pociski wrogów zawsze 100%!</span>
+          <span data-i18n="settings.vfxEnemy">Pociski wrogów zawsze 100%!</span>
         </div>
       </div>
     </div>
 
     <div class="settings-section">
       <div class="settings-section-title">
-        <span>♿ Dostępność i Komfort Wzroku</span>
+        <span data-i18n="settings.a11yTitle">♿ Dostępność i Komfort Wzroku</span>
         <span id="settingsReducedFxPill" class="vfx-pct-pill">Wył.</span>
       </div>
       <div class="a11y-toggle-row">
         <div class="a11y-toggle-copy">
-          <div class="a11y-toggle-label">Ogranicz błyski i wstrząsy</div>
-          <div class="a11y-toggle-desc">Wyłącza wstrząsy kamery oraz przygasza mocny bloom i błyski ekranu (domyślnie respektuje ustawienie systemowe prefers-reduced-motion).</div>
+          <div class="a11y-toggle-label" data-i18n="settings.a11yLabel">Ogranicz błyski i wstrząsy</div>
+          <div class="a11y-toggle-desc" data-i18n="settings.a11yDesc">Wyłącza wstrząsy kamery oraz przygasza mocny bloom i błyski ekranu (domyślnie respektuje ustawienie systemowe prefers-reduced-motion).</div>
         </div>
-        <button type="button" id="settingsReducedFxBtn" class="a11y-switch-btn" role="switch" aria-checked="false" aria-label="Ogranicz błyski i wstrząsy">Wył.</button>
+        <button type="button" id="settingsReducedFxBtn" class="a11y-switch-btn" role="switch" aria-checked="false" aria-label="Ogranicz błyski i wstrząsy" data-i18n-aria="settings.a11yAria">Wył.</button>
       </div>
     </div>
 
     <div class="settings-section">
       <div class="settings-section-title">
-        <span>💾 Eksport i Import Zapisu (JSON)</span>
+        <span data-i18n="settings.saveTitle">💾 Eksport i Import Zapisu (JSON)</span>
       </div>
       <div class="save-actions-row">
-        <button type="button" id="exportCopyBtn" class="btn-secondary">📋 Kopiuj kod zapisu</button>
-        <button type="button" id="exportDownloadBtn" class="btn-secondary">💾 Pobierz plik .json</button>
-        <button type="button" id="importFileBtn" class="btn-secondary">📂 Otwórz plik .json</button>
+        <button type="button" id="exportCopyBtn" class="btn-secondary" data-i18n="settings.copyBtn">📋 Kopiuj kod zapisu</button>
+        <button type="button" id="exportDownloadBtn" class="btn-secondary" data-i18n="settings.downloadBtn">💾 Pobierz plik .json</button>
+        <button type="button" id="importFileBtn" class="btn-secondary" data-i18n="settings.openBtn">📂 Otwórz plik .json</button>
         <input type="file" id="importFileInput" accept=".json,application/json" style="display:none;">
       </div>
-      <textarea id="importSaveInput" class="save-textarea" placeholder="Wklej tutaj wyeksportowany kod zapisu JSON, aby przywrócić swoją kronikę…"></textarea>
+      <textarea id="importSaveInput" class="save-textarea" placeholder="Wklej tutaj wyeksportowany kod zapisu JSON, aby przywrócić swoją kronikę…" data-i18n-placeholder="settings.importPlaceholder"></textarea>
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" id="importSaveBtn" class="btn-primary-gold" style="padding:8px 20px;font-size:14px;">📥 Wczytaj zapis</button>
-          <button type="button" id="importUndoBtn" class="btn-secondary" style="display:none;padding:8px 14px;font-size:13px;">↩️ Cofnij import</button>
+          <button type="button" id="importSaveBtn" class="btn-primary-gold" style="padding:8px 20px;font-size:14px;" data-i18n="settings.importBtn">📥 Wczytaj zapis</button>
+          <button type="button" id="importUndoBtn" class="btn-secondary" style="display:none;padding:8px 14px;font-size:13px;" data-i18n="settings.undoBtn">↩️ Cofnij import</button>
         </div>
-        <span style="font-size:11px;color:var(--text-muted);">Przed wczytaniem tworzona jest kopia zapasowa</span>
+        <span style="font-size:11px;color:var(--text-muted);" data-i18n="settings.backupNote">Przed wczytaniem tworzona jest kopia zapasowa</span>
       </div>
       <div id="settingsSaveStatus" class="save-status-box"></div>
     </div>
 
     <div class="settings-section">
       <div class="settings-section-title">
-        <span>📱 Aplikacja PWA i Aktualizacje</span>
-        <span id="pwaVersionBadge" class="vfx-pct-pill">v5.2.1</span>
+        <span data-i18n="settings.pwaTitle">📱 Aplikacja PWA i Aktualizacje</span>
+        <span id="pwaVersionBadge" class="vfx-pct-pill">v5.3.0</span>
       </div>
       <div class="pwa-version-row">
         <span id="pwaOfflineStatus" class="pwa-status-pill">✨ Tryb lokalny</span>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" id="pwaCheckUpdateBtn" class="btn-secondary" style="padding:6px 12px;font-size:12px;">🔄 Sprawdź aktualizacje</button>
-          <button type="button" id="pwaForceRefreshBtn" class="btn-secondary" style="padding:6px 12px;font-size:12px;" title="Czyści pamięć podręczną PWA i pobiera najnowszą wersję (Twój zapis gry zostaje bezpieczny)">🧹 Wymuś odświeżenie</button>
-          <button type="button" id="pwaSettingsInstallBtn" class="btn-primary-gold" style="display:none;padding:6px 14px;font-size:12px;">📲 Zainstaluj apkę</button>
+          <button type="button" id="pwaCheckUpdateBtn" class="btn-secondary" style="padding:6px 12px;font-size:12px;" data-i18n="settings.pwaCheckBtn">🔄 Sprawdź aktualizacje</button>
+          <button type="button" id="pwaForceRefreshBtn" class="btn-secondary" style="padding:6px 12px;font-size:12px;" title="Czyści pamięć podręczną PWA i pobiera najnowszą wersję (Twój zapis gry zostaje bezpieczny)" data-i18n="settings.pwaForceBtn" data-i18n-title="settings.pwaForceTitle">🧹 Wymuś odświeżenie</button>
+          <button type="button" id="pwaSettingsInstallBtn" class="btn-primary-gold" style="display:none;padding:6px 14px;font-size:12px;" data-i18n="settings.pwaInstallBtn">📲 Zainstaluj apkę</button>
         </div>
       </div>
       <div id="pwaUpdateStatus" style="font-size:11.5px;color:var(--text-soft);">Twój zapis gry (Gwiezdny Pył, Bohaterowie i Kapliczka) jest zawsze zachowywany przy aktualizacjach.</div>
     </div>
 
     <div class="modal-btn-row">
-      <button type="button" id="settingsCloseBtn" class="btn-secondary">✨ Zamknij</button>
+      <button type="button" id="settingsCloseBtn" class="btn-secondary" data-i18n="settings.closeBtn">✨ Zamknij</button>
     </div>
   </div>
 </div>
@@ -5286,8 +5331,8 @@
 <div id="darkMoonModal" class="modal-backdrop">
   <div class="modal-panel">
     <div class="modal-header">
-      <h2 class="modal-title">🌙 Ołtarz Mrocznego Księżyca</h2>
-      <p class="modal-subtitle">Łącz klątwy księżyca, aby podnieść wyzwanie i pomnożyć zdobywany Gwiezdny Pył!</p>
+      <h2 class="modal-title" data-i18n="darkMoon.title">🌙 Ołtarz Mrocznego Księżyca</h2>
+      <p class="modal-subtitle" data-i18n="darkMoon.sub">Łącz klątwy księżyca, aby podnieść wyzwanie i pomnożyć zdobywany Gwiezdny Pył!</p>
     </div>
 
     <div class="darkmoon-summary-bar">
@@ -5300,8 +5345,8 @@
     <div id="darkMoonModsGrid" class="darkmoon-grid"></div>
 
     <div class="modal-btn-row">
-      <button type="button" id="darkMoonResetBtn" class="btn-secondary">♻️ Wyłącz wszystkie</button>
-      <button type="button" id="darkMoonCloseBtn" class="btn-primary-gold">✨ Zatwierdź i Wróć</button>
+      <button type="button" id="darkMoonResetBtn" class="btn-secondary" data-i18n="darkMoon.resetBtn">♻️ Wyłącz wszystkie</button>
+      <button type="button" id="darkMoonCloseBtn" class="btn-primary-gold" data-i18n="darkMoon.closeBtn">✨ Zatwierdź i Wróć</button>
     </div>
   </div>
 </div>
@@ -5327,13 +5372,14 @@
     <div id="dailyModsWrap" class="daily-mods-wrap"></div>
 
     <div class="modal-btn-row">
-      <button type="button" id="dailyStartBtn" class="btn-primary-gold">⚡ Zagraj Wyzwanie Dnia</button>
-      <button type="button" id="dailyCloseBtn" class="btn-secondary">Zamknij</button>
+      <button type="button" id="dailyStartBtn" class="btn-primary-gold" data-i18n="daily.startBtn">⚡ Zagraj Wyzwanie Dnia</button>
+      <button type="button" id="dailyCloseBtn" class="btn-secondary" data-i18n="daily.closeBtn">Zamknij</button>
     </div>
   </div>
 </div>
 
 <!-- Core Modules in exact required order -->
+<script src="lisek_i18n.js"></script>
 <script src="lisek_data.js"></script>
 <script src="lisek_audio.js"></script>
 <script src="lisek_vfx.js"></script>
@@ -5345,6 +5391,184 @@
   'use strict';
 
   const Data = window.LisekData;
+  const I18n = window.LisekI18n || {
+    getLang: () => 'pl',
+    getPreference: () => 'auto',
+    detectDeviceLang: () => 'pl',
+    isEn: () => false,
+    isPl: () => true,
+    setLang: (l) => (l === 'en' ? 'en' : 'pl'),
+    onChange: () => () => {},
+    pick: (pl) => pl,
+    fmt: (pl, _en, vars) => String(pl || '').replace(/\{([a-zA-Z0-9_]+)\}/g, (m, k) => (vars && vars[k] !== undefined ? String(vars[k]) : m)),
+    getMerchantGreetings: () => null
+  };
+  const tr = (pl, en) => I18n.pick(pl, en);
+  const trf = (pl, en, vars) => I18n.fmt(pl, en, vars);
+
+  const UI_STRINGS = {
+    'loading.title': ['✨ Lisek i Zaczarowana Polana — Kroniki', '✨ Fox & the Enchanted Glade — Chronicles'],
+    'loading.sub': ['Budzenie świetlików i leśnych kronik…', 'Awakening fireflies and woodland chronicles…'],
+    'hub.brandTitle': ['Lisek — Kroniki Polany', 'Fox — Glade Chronicles'],
+    'hub.brandFull': ['Lisek i Zaczarowana Polana — Kroniki', 'Fox & the Enchanted Glade — Chronicles'],
+    'hub.tabExpedition': ['🗺️ Wyprawa', '🗺️ Expedition'],
+    'hub.tabShrine': ['🏛️ Kapliczka Pyłu', '🏛️ Dust Shrine'],
+    'hub.shrineAffordTitle': ['Stać Cię na nowe ulepszenie!', 'You can afford a new upgrade!'],
+    'hub.tabChronicle': ['📖 Księga Kronik', '📖 Chronicle'],
+    'hub.tabAchievements': ['🏆 Osiągnięcia', '🏆 Achievements'],
+    'hub.dustTitle': ['Twój Gwiezdny Pył', 'Your Stardust'],
+    'hub.wikiTitle': ['Otwórz Encyklopedię i Przewodnik Gry (Wiki)', 'Open Game Encyclopedia & Guide (Wiki)'],
+    'hub.sfxTitle': ['Dźwięki SFX', 'SFX Sound Effects'],
+    'hub.sfxAria': ['Przełącz efekty dźwiękowe SFX', 'Toggle SFX sound effects'],
+    'hub.musicTitle': ['Muzyka', 'Music'],
+    'hub.musicAria': ['Przełącz muzykę w tle', 'Toggle background music'],
+    'hub.installBtn': ['📲 Zainstaluj', '📲 Install'],
+    'hub.installTitle': ['Zainstaluj jako aplikację offline na pulpicie', 'Install as an offline desktop app'],
+    'hub.installAria': ['Zainstaluj grę jako aplikację offline', 'Install game as an offline app'],
+    'hub.settingsTitle': ['Ustawienia Języka, Grafiki, Dostępności i Zapisu (JSON)', 'Language, Graphics, Accessibility & Save (JSON) Settings'],
+    'hub.settingsAria': ['Ustawienia grafiki, dostępności i zapisu gry', 'Language, graphics, accessibility and save settings'],
+    'exp.stagesLabel': ['🗺️ Wybierz Krainę Wyprawy', '🗺️ Choose Expedition Realm'],
+    'exp.stagesHint': ['Ukończ etap lub użyj Gwiezdnego Pyłu, by otworzyć kolejne krainy', 'Clear a stage or spend Stardust to unlock more realms'],
+    'exp.modesLabel': ['⏳ Długość Sesji i Wyzwania', '⏳ Session Length & Challenges'],
+    'exp.modesHint': ['Dłuższa wyprawa i Mroczny Księżyc mnożą Gwiezdny Pył', 'Longer runs and Dark Moon curses multiply Stardust rewards'],
+    'exp.darkMoonBtnTitle': ['Konfiguruj modyfikatory trudności Mrocznego Księżyca', 'Configure Dark Moon difficulty modifiers'],
+    'exp.darkMoonTitle': ['Mroczny Księżyc', 'Dark Moon'],
+    'exp.dailyBtnTitle': ['Podgląd i start dzisiejszego Wyzwania Dnia', 'Preview and start today\'s Daily Challenge'],
+    'exp.dailyTitle': ['Wyzwanie Dnia', 'Daily Challenge'],
+    'exp.dailyLoading': ['Ładowanie wyzwania…', 'Loading challenge…'],
+    'exp.heroesLabel': ['🐾 Wybierz Bohatera Polany (7 Zwierząt)', '🐾 Choose Glade Hero (7 Woodland Animals)'],
+    'exp.heroesHint': ['Startujesz z Liskiem (6 skórek!) — odblokuj 6 unikalnych zwierząt z własnymi statystykami i Wielkim Czarem', 'Start with the Fox (6 skins!) — unlock 6 unique animals with distinct stats and Grand Spells'],
+    'exp.foxSkinsAria': ['Skórki Liska', 'Fox Skins'],
+    'exp.resumeAlt': ['Bohater', 'Hero'],
+    'exp.resumeKicker': ['💾 Przerwana wyprawa czeka', '💾 Interrupted run awaits'],
+    'exp.resumeBtn': ['▶ Wznów wyprawę', '▶ Resume Run'],
+    'exp.discardTitle': ['Porzuć zapisaną wyprawę', 'Discard saved run'],
+    'exp.startBtn': ['✨ Rozpocznij Wyprawę', '✨ Start Expedition'],
+    'exp.controlsDesktop': [
+      '<span class="ctrl-item"><kbd>WASD</kbd> / <kbd>Strzałki</kbd> Ruch</span>' +
+      '<span class="ctrl-item"><kbd>Spacja</kbd> / <kbd>Shift</kbd> Sus</span>' +
+      '<span class="ctrl-item"><kbd>E</kbd> / <kbd>PPM</kbd> Wielki Czar</span>' +
+      '<span class="ctrl-item"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Karty</span>' +
+      '<span class="ctrl-item"><kbd>P</kbd> / <kbd>Esc</kbd> Pauza</span>' +
+      '<span class="ctrl-item"><kbd>Mysz / Dotyk</kbd> Joystick</span>',
+      '<span class="ctrl-item"><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>' +
+      '<span class="ctrl-item"><kbd>Space</kbd> / <kbd>Shift</kbd> Dash</span>' +
+      '<span class="ctrl-item"><kbd>E</kbd> / <kbd>RMB</kbd> Grand Spell</span>' +
+      '<span class="ctrl-item"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Cards</span>' +
+      '<span class="ctrl-item"><kbd>P</kbd> / <kbd>Esc</kbd> Pause</span>' +
+      '<span class="ctrl-item"><kbd>Mouse / Touch</kbd> Joystick</span>'
+    ],
+    'exp.controlsTouch': ['👆 Przeciągnij palcem — ruch • SUS • Wielki Czar', '👆 Drag finger to move • DASH • Grand Spell'],
+    'shrine.title': ['🏛️ Kapliczka Gwiezdnego Pyłu', '🏛️ Stardust Shrine'],
+    'shrine.refundBtn': ['♻️ Zwróć cały Pył (Darmowy Reset)', '♻️ Refund All Dust (Free Reset)'],
+    'chronicle.tabEvo': ['✨ Receptury Ewolucji', '✨ Evolution Recipes'],
+    'chronicle.tabBestiary': ['🐾 Bestiariusz', '🐾 Bestiary'],
+    'chronicle.hint': ['Rozwiń broń do Poz. 5 i zdobądź pasujący Relikt (Poz. 1+ — jeden Relikt ewoluuje wszystkie sparowane bronie!), aby odblokować Legendarną Ewolucję!', 'Level a weapon to Lv. 5 and pick its matching Relic (Lv. 1+ — one Relic evolves all paired weapons!) to awaken a Legendary Evolution!'],
+    'chronicle.arsenalTitle': ['⚔️ Arsenał Zaklęć — Odblokowania za Wyzwania', '⚔️ Spell Arsenal — Challenge Unlocks'],
+    'chronicle.synergiesTitle': ['✨ Synergie Żywiołów (11 par broni działających razem!)', '✨ Elemental Synergies (11 weapon pairs working together!)'],
+    'chronicle.evoTitle': ['🌟 Legendarne Ewolucje', '🌟 Legendary Evolutions'],
+    'chronicle.enemiesTitle': ['🌿 Stworki Krain (25)', '🌿 Woodland Critters (25)'],
+    'chronicle.bossesTitle': ['👑 Pradawni Bossowie (6)', '👑 Ancient Bosses (6)'],
+    'ach.title': ['🏆 Kronika Osiągnięć', '🏆 Chronicle of Achievements'],
+    'ach.claimAll': ['✨ Odbierz wszystkie nagrody', '✨ Claim All Rewards'],
+    'ach.lbTitle': ['🏅 Tablica Rekordów (TOP 10)', '🏅 Hall of Records (TOP 10)'],
+    'ach.lbAll': ['Wszystkie', 'All Runs'],
+    'hud.dailyTag': ['📅 Dzień', '📅 Daily'],
+    'hud.endlessTag': ['∞ Nieskończony', '∞ Endless'],
+    'hud.bossIntroTag': ['⚠️ BOSS NADCHODZI', '⚠️ BOSS APPROACHING'],
+    'hud.bossPhase1': ['FAZA I', 'PHASE I'],
+    'hud.foxAlt': ['Bohater', 'Hero'],
+    'hud.revivesTitle': ['Odrodzenia Feniksa', 'Phoenix Revives'],
+    'hud.sfxTitle': ['Przełącz SFX', 'Toggle SFX'],
+    'hud.musicTitle': ['Przełącz Muzykę', 'Toggle Music'],
+    'hud.pauseTitle': ['Pauza (P / Esc)', 'Pause (P / Esc)'],
+    'hud.pauseAria': ['Pauza', 'Pause'],
+    'hud.radarTitle': ['Bajkowy Kompas Polany', 'Enchanted Glade Compass'],
+    'hud.shrineDefault': ['⛩️ Kapliczka Runiczna w pobliżu', '⛩️ Runic Shrine nearby'],
+    'hud.ultTitle': ['Wielki Czar (E / PPM)', 'Grand Spell (E / RMB)'],
+    'hud.ultAria': ['Użyj Wielkiego Czaru', 'Cast Grand Spell'],
+    'hud.ultKey': ['E / PPM', 'E / RMB'],
+    'hud.dashTitle': ['Magiczny Sus (Spacja / Shift)', 'Magic Dash (Space / Shift)'],
+    'hud.dashAria': ['Wykonaj Magiczny Sus', 'Perform Magic Dash'],
+    'hud.dashLabel': ['SUS', 'DASH'],
+    'hud.dashKey': ['Spacja', 'Space'],
+    'chest.visualTitle': ['Kliknij, aby pominąć animację', 'Click to skip animation'],
+    'chest.imgAlt': ['Skrzynia Skarbów', 'Treasure Chest'],
+    'chest.skipBtn': ['⏩ Pomiń animację', '⏩ Skip Animation'],
+    'chest.continueBtn': ['✨ Kontynuuj Wyprawę', '✨ Continue Expedition'],
+    'merchant.imgAlt': ['Stary Borsuk Zielarz', 'Old Herbalist Badger'],
+    'merchant.title': ['🦡 Kram Starego Borsuka Zielarza', '🦡 Old Herbalist Badger\'s Stall'],
+    'merchant.runDustLabel': ['✨ Pył w rundzie:', '✨ Run Stardust:'],
+    'merchant.closeBtn': ['🌿 Wróć na polanę', '🌿 Return to the Glade'],
+    'pact.imgAlt': ['Ołtarz Paktu', 'Pact Altar'],
+    'pact.title': ['🔮 Ołtarz Pradawnego Paktu', '🔮 Altar of the Ancient Pact'],
+    'pact.sub': ['Wielka moc zawsze żąda ofiary. Wybierz jeden pakt lub odejdź bez szwanku.', 'Great power always demands a sacrifice. Seal one pact or walk away unharmed.'],
+    'pact.hpLabel': ['❤️ Twoje HP:', '❤️ Your HP:'],
+    'pact.declineBtn': ['🌿 Odejdź ostrożnie', '🌿 Walk Away Safely'],
+    'pause.title': ['⏸️ Chwila Wytchnienia', '⏸️ A Moment\'s Rest'],
+    'pause.buildTitle': ['✨ Zaklęcia i Relikty', '✨ Spells & Relics'],
+    'pause.statsTitle': ['📜 Statystyki Bohatera', '📜 Hero Statistics'],
+    'pause.vfxLabel': ['✨ Przezroczystość Zaklęć:', '✨ Spell Opacity:'],
+    'pause.vfxAria': ['Przezroczystość zaklęć', 'Spell opacity'],
+    'pause.gfxLabel': ['🎨 Jakość Grafiki:', '🎨 Graphics Quality:'],
+    'pause.gfxAria': ['Jakość grafiki', 'Graphics quality'],
+    'pause.gfxLow': ['⚡ Niski', '⚡ Low'],
+    'pause.gfxMed': ['✨ Średni', '✨ Medium'],
+    'pause.gfxUltra': ['🌟 Ultra', '🌟 Ultra'],
+    'pause.a11yLabel': ['♿ Ogranicz błyski i wstrząsy:', '♿ Reduce flashes & shake:'],
+    'pause.a11yAria': ['Ogranicz błyski i wstrząsy', 'Reduce flashes and screen shake'],
+    'pause.resumeBtn': ['▶ Wznów Wyprawę', '▶ Resume Expedition'],
+    'pause.hubBtn': ['🏛️ Wróć do Hubu', '🏛️ Return to Hub'],
+    'summary.dpsTitle': ['📊 Skuteczność Zaklęć (Obrażenia / DPS / Zabójstwa)', '📊 Spell Effectiveness (Damage / DPS / Kills)'],
+    'summary.dustLabel': ['✨ Zdobyty Gwiezdny Pył', '✨ Stardust Earned'],
+    'summary.vaultLabel': ['Skarbiec:', 'Vault:'],
+    'summary.endlessBtn': ['∞ Tryb Nieskończony', '∞ Endless Mode'],
+    'summary.replayBtn': ['↻ Zagraj Ponownie', '↻ Play Again'],
+    'summary.shrineBtn': ['🏛️ Wróć do Kapliczki', '🏛️ Return to Shrine'],
+    'settings.title': ['⚙️ Ustawienia i Zapis Kronik', '⚙️ Settings & Chronicle Save'],
+    'settings.sub': ['Dostosuj język, grafikę WebGL2, czytelność zaklęć i chroń swój postęp kopią JSON', 'Adjust language, WebGL2 graphics, spell clarity, and back up your progress as JSON'],
+    'settings.langTitle': ['🌐 Język / Language', '🌐 Language'],
+    'settings.langAria': ['Język gry', 'Game language'],
+    'settings.langAutoSub': ['Język urządzenia', 'Device default'],
+    'settings.langDesc': ['Wybór języka działa natychmiast w całej grze i obejmuje również Encyklopedię Wiki.', 'Language changes apply instantly across the entire game and automatically stay in sync with the Wiki.'],
+    'settings.gfxTitle': ['🎨 Jakość Grafiki (WebGL2)', '🎨 Graphics Quality (WebGL2)'],
+    'settings.gfxAria': ['Jakość grafiki', 'Graphics quality'],
+    'settings.gfxLow': ['⚡ Niski', '⚡ Low'],
+    'settings.gfxLowSub': ['Maks. FPS i bateria', 'Max FPS & battery'],
+    'settings.gfxMed': ['✨ Średni', '✨ Medium'],
+    'settings.gfxMedSub': ['Wiatr, cienie, odbicia', 'Wind, shadows, reflections'],
+    'settings.gfxUltra': ['🌟 Ultra', '🌟 Ultra'],
+    'settings.gfxUltraSub': ['Na wypasie • Full FX', 'All-out • Full FX'],
+    'settings.vfxTitle': ['✨ Przezroczystość Zaklęć Gracza (30%–100%)', '✨ Player Spell Opacity (30%–100%)'],
+    'settings.vfxAria': ['Przezroczystość zaklęć', 'Spell opacity'],
+    'settings.vfxYours': ['Twoje zaklęcia', 'Your spells'],
+    'settings.vfxEnemy': ['Pociski wrogów zawsze 100%!', 'Enemy projectiles stay 100%!'],
+    'settings.a11yTitle': ['♿ Dostępność i Komfort Wzroku', '♿ Accessibility & Visual Comfort'],
+    'settings.a11yLabel': ['Ogranicz błyski i wstrząsy', 'Reduce flashes & screen shake'],
+    'settings.a11yDesc': ['Wyłącza wstrząsy kamery oraz przygasza mocny bloom i błyski ekranu (domyślnie respektuje ustawienie systemowe prefers-reduced-motion).', 'Disables camera shake and softens heavy bloom and screen flashes (respects your system prefers-reduced-motion setting by default).'],
+    'settings.a11yAria': ['Ogranicz błyski i wstrząsy', 'Reduce flashes and screen shake'],
+    'settings.saveTitle': ['💾 Eksport i Import Zapisu (JSON)', '💾 Save Export & Import (JSON)'],
+    'settings.copyBtn': ['📋 Kopiuj kod zapisu', '📋 Copy Save Code'],
+    'settings.downloadBtn': ['💾 Pobierz plik .json', '💾 Download .json File'],
+    'settings.openBtn': ['📂 Otwórz plik .json', '📂 Open .json File'],
+    'settings.importPlaceholder': ['Wklej tutaj wyeksportowany kod zapisu JSON, aby przywrócić swoją kronikę…', 'Paste an exported JSON save code here to restore your chronicle…'],
+    'settings.importBtn': ['📥 Wczytaj zapis', '📥 Load Save'],
+    'settings.undoBtn': ['↩️ Cofnij import', '↩️ Undo Import'],
+    'settings.backupNote': ['Przed wczytaniem tworzona jest kopia zapasowa', 'An automatic backup is created before loading'],
+    'settings.pwaTitle': ['📱 Aplikacja PWA i Aktualizacje', '📱 PWA App & Updates'],
+    'settings.pwaCheckBtn': ['🔄 Sprawdź aktualizacje', '🔄 Check for Updates'],
+    'settings.pwaForceBtn': ['🧹 Wymuś odświeżenie', '🧹 Force Refresh'],
+    'settings.pwaForceTitle': ['Czyści pamięć podręczną PWA i pobiera najnowszą wersję (Twój zapis gry zostaje bezpieczny)', 'Clears PWA cache and fetches the latest version (your save data stays safe)'],
+    'settings.pwaInstallBtn': ['📲 Zainstaluj apkę', '📲 Install App'],
+    'settings.closeBtn': ['✨ Zamknij', '✨ Close'],
+    'darkMoon.title': ['🌙 Ołtarz Mrocznego Księżyca', '🌙 Altar of the Dark Moon'],
+    'darkMoon.sub': ['Łącz klątwy księżyca, aby podnieść wyzwanie i pomnożyć zdobywany Gwiezdny Pył!', 'Combine lunar curses to raise the challenge and multiply your Stardust rewards!'],
+    'darkMoon.resetBtn': ['♻️ Wyłącz wszystkie', '♻️ Disable All'],
+    'darkMoon.closeBtn': ['✨ Zatwierdź i Wróć', '✨ Confirm & Back'],
+    'daily.startBtn': ['⚡ Zagraj Wyzwanie Dnia', '⚡ Play Daily Challenge'],
+    'daily.closeBtn': ['Zamknij', 'Close']
+  };
+
   const Audio = window.LisekAudio || {
     unlock() {}, isSfxMuted: () => false, isMusicMuted: () => false,
     toggleSfx: () => false, toggleMusic: () => false,
@@ -5419,8 +5643,13 @@
     lastBannerText: '',
     lastWeaponsSig: '',
     lastPassivesSig: '',
+    lastSynergiesSig: '',
     lastBuffsSig: '',
     lastUltImgSrc: '',
+    lastHudPayload: null,
+    lastUltPayload: null,
+    lastPauseSummary: null,
+    lastRunSummary: null,
     // Chest roulette state
     chestPayload: null,
     chestSpinning: false,
@@ -5450,6 +5679,8 @@
     shrineDustVal: document.getElementById('shrineDustVal'),
     shrineAffordDot: document.getElementById('shrineAffordDot'),
     achUnclaimedBadge: document.getElementById('achUnclaimedBadge'),
+    hubWikiBtn: document.getElementById('hubWikiBtn'),
+    hubLangBtn: document.getElementById('hubLangBtn'),
     hubSfxBtn: document.getElementById('hubSfxBtn'),
     hubMusicBtn: document.getElementById('hubMusicBtn'),
     hubSettingsBtn: document.getElementById('hubSettingsBtn'),
@@ -5585,6 +5816,7 @@
     pauseReducedFxBtn: document.getElementById('pauseReducedFxBtn'),
     pauseSfxBtn: document.getElementById('pauseSfxBtn'),
     pauseMusicBtn: document.getElementById('pauseMusicBtn'),
+    pauseLangBtn: document.getElementById('pauseLangBtn'),
     pauseResumeBtn: document.getElementById('pauseResumeBtn'),
     pauseHubBtn: document.getElementById('pauseHubBtn'),
 
@@ -5604,6 +5836,10 @@
     summaryShrineBtn: document.getElementById('summaryShrineBtn'),
 
     settingsModal: document.getElementById('settingsModal'),
+    settingsLangGroup: document.getElementById('settingsLangGroup'),
+    settingsLangPill: document.getElementById('settingsLangPill'),
+    settingsLangAutoLabel: document.getElementById('settingsLangAutoLabel'),
+    settingsLangDesc: document.getElementById('settingsLangDesc'),
     settingsGfxGroup: document.getElementById('settingsGfxGroup'),
     settingsGfxPill: document.getElementById('settingsGfxPill'),
     settingsGfxDesc: document.getElementById('settingsGfxDesc'),
@@ -5703,12 +5939,12 @@
     window.__LISEK_REDUCED_FX__ = on;
     document.documentElement.classList.toggle('reduced-fx', on);
 
-    const label = on ? 'Wł.' : 'Wył.';
+    const label = on ? tr('Wł.', 'On') : tr('Wył.', 'Off');
     if (el.settingsReducedFxPill) el.settingsReducedFxPill.textContent = label;
     [el.settingsReducedFxBtn, el.pauseReducedFxBtn].forEach((btn) => {
       if (!btn) return;
       btn.setAttribute('aria-checked', on ? 'true' : 'false');
-      btn.textContent = on ? '✓ Wł.' : 'Wył.';
+      btn.textContent = on ? tr('✓ Wł.', '✓ On') : tr('Wył.', 'Off');
     });
 
     if (persist) {
@@ -5729,7 +5965,7 @@
   }
 
   function formatNumber(n) {
-    return Math.floor(Number(n) || 0).toLocaleString('pl-PL');
+    return Math.floor(Number(n) || 0).toLocaleString(I18n.isEn() ? 'en-US' : 'pl-PL');
   }
 
   function ensureAudioUnlocked() {
@@ -5750,22 +5986,26 @@
     el.hubSfxBtn.textContent = sfxMuted ? '🔇 SFX' : '🔊 SFX';
     el.hubSfxBtn.classList.toggle('muted', sfxMuted);
     el.hubSfxBtn.setAttribute('aria-pressed', sfxMuted ? 'false' : 'true');
-    el.hubMusicBtn.textContent = musMuted ? '🔇 Muzyka' : '🎵 Muzyka';
+    el.hubMusicBtn.textContent = musMuted ? tr('🔇 Muzyka', '🔇 Music') : tr('🎵 Muzyka', '🎵 Music');
     el.hubMusicBtn.classList.toggle('muted', musMuted);
     el.hubMusicBtn.setAttribute('aria-pressed', musMuted ? 'false' : 'true');
 
     el.hudSfxBtn.textContent = sfxMuted ? '🔇' : '🔊';
     el.hudSfxBtn.classList.toggle('muted', sfxMuted);
     el.hudSfxBtn.setAttribute('aria-pressed', sfxMuted ? 'false' : 'true');
-    el.hudSfxBtn.setAttribute('aria-label', sfxMuted ? 'Włącz efekty dźwiękowe SFX' : 'Wycisz efekty dźwiękowe SFX');
+    el.hudSfxBtn.setAttribute('aria-label', sfxMuted
+      ? tr('Włącz efekty dźwiękowe SFX', 'Unmute SFX sound effects')
+      : tr('Wycisz efekty dźwiękowe SFX', 'Mute SFX sound effects'));
     el.hudMusicBtn.textContent = musMuted ? '🔇' : '🎵';
     el.hudMusicBtn.classList.toggle('muted', musMuted);
     el.hudMusicBtn.setAttribute('aria-pressed', musMuted ? 'false' : 'true');
-    el.hudMusicBtn.setAttribute('aria-label', musMuted ? 'Włącz muzykę w tle' : 'Wycisz muzykę w tle');
+    el.hudMusicBtn.setAttribute('aria-label', musMuted
+      ? tr('Włącz muzykę w tle', 'Unmute background music')
+      : tr('Wycisz muzykę w tle', 'Mute background music'));
 
-    el.pauseSfxBtn.textContent = sfxMuted ? '🔇 SFX: Wył.' : '🔊 SFX: Wł.';
+    el.pauseSfxBtn.textContent = sfxMuted ? tr('🔇 SFX: Wył.', '🔇 SFX: Off') : tr('🔊 SFX: Wł.', '🔊 SFX: On');
     el.pauseSfxBtn.classList.toggle('muted', sfxMuted);
-    el.pauseMusicBtn.textContent = musMuted ? '🔇 Muzyka: Wył.' : '🎵 Muzyka: Wł.';
+    el.pauseMusicBtn.textContent = musMuted ? tr('🔇 Muzyka: Wył.', '🔇 Music: Off') : tr('🎵 Muzyka: Wł.', '🎵 Music: On');
     el.pauseMusicBtn.classList.toggle('muted', musMuted);
   }
 
@@ -5795,25 +6035,38 @@
     }
   }
 
-  const GFX_QUALITY_META = {
-    low: {
-      pill: '⚡ Niski',
-      desc: 'Klasyczny silnik WebGL2 — płynna woda, cienie i oświetlenie przy minimalnym obciążeniu GPU i baterii.'
-    },
-    medium: {
-      pill: '✨ Średni',
-      desc: 'Fale wiatru na koronach drzew, kierunkowe cienie i kontury słońca (rim-light), plamy światła przez liście, odbicia zaklęć w wodzie, runiczne kręgi i shadery lodu/ognia na wrogach.'
-    },
-    ultra: {
-      pill: '🌟 Ultra',
-      desc: 'Pełen pakiet kinowy: wszystko ze Średniego + 2-przebiegowy bloom Gaussa, soczewkowe fale uderzeniowe, grading Ghibli (świt–noc), zorza polarna, iskry na wodzie i śniegu, dwuwarstwowy bokeh i lodowa ramka Zatrzymania Czasu.'
+  function getGfxQualityMeta(q) {
+    if (q === 'low') {
+      return {
+        pill: tr('⚡ Niski', '⚡ Low'),
+        desc: tr(
+          'Klasyczny silnik WebGL2 — płynna woda, cienie i oświetlenie przy minimalnym obciążeniu GPU i baterii.',
+          'Classic WebGL2 engine — smooth water, shadows, and lighting with minimal GPU and battery load.'
+        )
+      };
     }
-  };
+    if (q === 'medium') {
+      return {
+        pill: tr('✨ Średni', '✨ Medium'),
+        desc: tr(
+          'Fale wiatru na koronach drzew, kierunkowe cienie i kontury słońca (rim-light), plamy światła przez liście, odbicia zaklęć w wodzie, runiczne kręgi i shadery lodu/ognia na wrogach.',
+          'Wind waves in treetops, directional shadows and sunlit rim-lighting, dappled sunlight through leaves, spell reflections in water, runic rings, and frost/fire shaders on enemies.'
+        )
+      };
+    }
+    return {
+      pill: tr('🌟 Ultra', '🌟 Ultra'),
+      desc: tr(
+        'Pełen pakiet kinowy: wszystko ze Średniego + 2-przebiegowy bloom Gaussa, soczewkowe fale uderzeniowe, grading Ghibli (świt–noc), zorza polarna, iskry na wodzie i śniegu, dwuwarstwowy bokeh i lodowa ramka Zatrzymania Czasu.',
+        'Full cinematic suite: everything in Medium plus 2-pass Gaussian bloom, refractive shockwaves, Ghibli dawn-to-night color grading, northern aurora, water & snow sparkles, dual-layer bokeh, and an icy Time-Stop frame.'
+      )
+    };
+  }
 
   function applyGraphicsQuality(rawVal, persist) {
     const s = String(rawVal || '').toLowerCase();
     const q = (s === 'low' || s === 'medium' || s === 'ultra') ? s : (s === 'high' ? 'ultra' : 'ultra');
-    const meta = GFX_QUALITY_META[q] || GFX_QUALITY_META.ultra;
+    const meta = getGfxQualityMeta(q);
 
     if (el.settingsGfxPill) el.settingsGfxPill.textContent = meta.pill;
     if (el.settingsGfxDesc) el.settingsGfxDesc.textContent = meta.desc;
@@ -5836,6 +6089,184 @@
       }
     } else if (persist && Store && typeof Store.setGraphicsQuality === 'function') {
       Store.setGraphicsQuality(q);
+    }
+  }
+
+  function syncLangControls() {
+    const active = I18n.getLang();
+    const pref = typeof I18n.getPreference === 'function' ? I18n.getPreference() : active;
+    const devLang = typeof I18n.detectDeviceLang === 'function' ? I18n.detectDeviceLang() : 'pl';
+    const isEn = active === 'en';
+    const pillText = isEn ? '🇬🇧 EN' : '🇵🇱 PL';
+    const toggleTitle = isEn
+      ? 'Switch language to Polish (PL)'
+      : 'Zmień język na angielski (EN)';
+
+    [el.hubLangBtn, el.pauseLangBtn].forEach((btn) => {
+      if (!btn) return;
+      btn.textContent = pillText;
+      btn.setAttribute('title', toggleTitle);
+      btn.setAttribute('aria-label', toggleTitle);
+    });
+
+    const devName = devLang === 'en' ? 'English' : tr('Polski', 'Polish');
+    if (el.settingsLangAutoLabel) {
+      el.settingsLangAutoLabel.textContent = '🔄 Auto (' + devName + ')';
+    }
+    if (el.settingsLangPill) {
+      if (pref === 'auto') {
+        const activeName = isEn ? 'English' : tr('Polski', 'Polish');
+        el.settingsLangPill.textContent = '🔄 Auto (' + activeName + ')';
+      } else {
+        el.settingsLangPill.textContent = isEn ? '🇬🇧 English' : '🇵🇱 Polski';
+      }
+    }
+    if (el.settingsLangGroup) {
+      el.settingsLangGroup.querySelectorAll('[data-lang-pref]').forEach((btn) => {
+        const isActive = btn.dataset.langPref === pref;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
+      });
+    }
+    if (el.hubWikiBtn) {
+      let hasUrlOverride = false;
+      try {
+        if (window.location && window.location.search && typeof URLSearchParams === 'function') {
+          const qp = new URLSearchParams(window.location.search).get('lang');
+          hasUrlOverride = (qp === 'pl' || qp === 'en') && pref === 'auto';
+        }
+      } catch (_) {}
+      el.hubWikiBtn.setAttribute('href', hasUrlOverride ? ('wiki/index.html?lang=' + active) : 'wiki/index.html');
+    }
+  }
+
+  function applyUiLocale() {
+    const isEn = I18n.isEn();
+    if (Data && typeof Data.applyLocale === 'function') {
+      Data.applyLocale(isEn ? 'en' : 'pl');
+    }
+    document.title = tr('Lisek i Zaczarowana Polana — Kroniki', 'Fox & the Enchanted Glade — Chronicles');
+
+    document.querySelectorAll('[data-i18n]').forEach((node) => {
+      const entry = UI_STRINGS[node.dataset.i18n];
+      if (entry) node.textContent = isEn ? entry[1] : entry[0];
+    });
+    document.querySelectorAll('[data-i18n-html]').forEach((node) => {
+      const entry = UI_STRINGS[node.dataset.i18nHtml];
+      if (entry) node.innerHTML = isEn ? entry[1] : entry[0];
+    });
+    document.querySelectorAll('[data-i18n-title]').forEach((node) => {
+      const entry = UI_STRINGS[node.dataset.i18nTitle];
+      if (entry) node.setAttribute('title', isEn ? entry[1] : entry[0]);
+    });
+    document.querySelectorAll('[data-i18n-aria]').forEach((node) => {
+      const entry = UI_STRINGS[node.dataset.i18nAria];
+      if (entry) node.setAttribute('aria-label', isEn ? entry[1] : entry[0]);
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((node) => {
+      const entry = UI_STRINGS[node.dataset.i18nPlaceholder];
+      if (entry) node.setAttribute('placeholder', isEn ? entry[1] : entry[0]);
+    });
+    document.querySelectorAll('[data-i18n-alt]').forEach((node) => {
+      const entry = UI_STRINGS[node.dataset.i18nAlt];
+      if (entry) node.setAttribute('alt', isEn ? entry[1] : entry[0]);
+    });
+
+    syncLangControls();
+    syncAudioButtons();
+    const savedSettings = (Store && Store.getState && Store.getState().settings) || {};
+    applyGraphicsQuality(savedSettings.graphicsQuality || 'ultra', false);
+    applyReducedFx(Boolean(window.__LISEK_REDUCED_FX__), false);
+
+    if (Store && Data) {
+      renderAllHub();
+      renderDarkMoonModal();
+      renderDailyModal();
+    }
+
+    const bossIntroBox = document.getElementById('bossIntroBanner');
+    if (bossIntroBox && !bossIntroBox.classList.contains('visible')) {
+      const biName = document.getElementById('bossIntroName');
+      const biSub = document.getElementById('bossIntroSub');
+      if (biName) biName.textContent = tr('Król Grzybów', 'Mushroom King');
+      if (biSub) biSub.textContent = tr('Władca Polany', 'Lord of the Glade');
+    }
+    if (el.resumeSessionCard && !el.resumeSessionCard.classList.contains('visible')) {
+      if (el.resumeSessionTitle) el.resumeSessionTitle.textContent = tr('Bohater • Polana', 'Hero • Glade');
+      if (el.resumeSessionMeta) el.resumeSessionMeta.textContent = tr('⏱️ 00:00 • Poz. 1 • ❤️ 100/100', '⏱️ 00:00 • Lv. 1 • ❤️ 100/100');
+    }
+    if (!ui.inRun) {
+      if (el.hudLevelTxt) el.hudLevelTxt.textContent = tr('Poz. 1', 'Lv. 1');
+      if (el.hudStageTxt) el.hudStageTxt.textContent = tr('Zaczarowana Polana', 'Enchanted Glade');
+      if (el.hudPhaseTxt) el.hudPhaseTxt.textContent = tr('☀️ Poranek', '☀️ Morning');
+      if (el.hudFoxName) el.hudFoxName.textContent = tr('Lisek Gwiazdkowy', 'Starlight Fox');
+    }
+    if (el.levelUpModal && !el.levelUpModal.classList.contains('visible')) {
+      if (el.levelUpTitle) el.levelUpTitle.textContent = tr('✨ Awans na Poziom 2!', '✨ Level 2 Reached!');
+      if (el.levelUpSub) el.levelUpSub.textContent = tr('Wybierz kartę losu • klawisze 1, 2 lub 3', 'Choose a card of destiny • press 1, 2, or 3');
+      if (el.rerollBtn) el.rerollBtn.textContent = tr('🎲 Przelosuj (0)', '🎲 Reroll (0)');
+      if (el.banishBtn) el.banishBtn.textContent = tr('🚫 Wygnaj kartę (0)', '🚫 Banish Card (0)');
+    }
+    if (el.chestModal && !el.chestModal.classList.contains('visible')) {
+      if (el.chestTierBadge) el.chestTierBadge.textContent = tr('✨ ZŁOTA SKRZYNIA', '✨ GOLDEN CHEST');
+      if (el.chestTitle) el.chestTitle.textContent = tr('✨ Otwieranie Skrzyni Skarbów…', '✨ Opening Treasure Chest…');
+      if (el.chestSub) el.chestSub.textContent = tr('Blask polany odsłania ukryte dary', 'The glade\'s glow reveals hidden gifts');
+    }
+    if (el.merchantModal && !el.merchantModal.classList.contains('visible')) {
+      if (el.merchantBubbleTxt) el.merchantBubbleTxt.textContent = tr(
+        '„Witaj, dzielny wędrowcze! Świeże zioła i mikstury z porannej rosy — wybieraj śmiało!”',
+        '"Welcome, brave traveler! Fresh herbs and morning-dew elixirs — browse freely!"'
+      );
+    }
+    if (el.pauseModal && !el.pauseModal.classList.contains('visible')) {
+      if (el.pauseMetaLine) el.pauseMetaLine.textContent = tr('Podgląd obecnego zestawu zaklęć i statystyk', 'Overview of your current spells and stats');
+    }
+    if (el.summaryModal && !el.summaryModal.classList.contains('visible')) {
+      if (el.summaryTitle) el.summaryTitle.textContent = tr('👑 Zwycięstwo na Polanie!', '👑 Victory in the Glade!');
+      if (el.summarySub) el.summarySub.textContent = tr('Lisek Gwiazdkowy • Zaczarowana Polana • Klasyczna', 'Starlight Fox • Enchanted Glade • Classic');
+    }
+
+    if (ui.inRun) {
+      ui.lastWeaponsSig = '';
+      ui.lastPassivesSig = '';
+      ui.lastSynergiesSig = '';
+      ui.lastBuffsSig = '';
+      if (el.dashBtnLabel && el.dashBtn && !el.dashBtn.classList.contains('cooling')) {
+        el.dashBtnLabel.textContent = tr('SUS', 'DASH');
+      }
+      if (ui.lastUltPayload) {
+        updateUltOrb(ui.lastUltPayload);
+      }
+      if (ui.lastHudPayload) {
+        onHudUpdate(ui.lastHudPayload);
+      }
+      if (el.pauseModal && el.pauseModal.classList.contains('visible') && ui.lastPauseSummary) {
+        renderPauseModal(ui.lastPauseSummary);
+      }
+      if (el.levelUpModal && el.levelUpModal.classList.contains('visible') && ui.currentLevelUp) {
+        renderLevelUpModal(ui.currentLevelUp);
+      }
+      if (el.chestModal && el.chestModal.classList.contains('visible') && ui.chestPayload) {
+        if (ui.chestRevealed) {
+          renderChestRevealedContent();
+        } else {
+          el.chestTitle.textContent = tr('✨ Otwieranie Skrzyni Skarbów…', '✨ Opening Treasure Chest…');
+          el.chestSub.textContent = tr('Złote promienie losują dary polany…', 'Golden beams draw forth the glade\'s gifts…');
+        }
+      }
+      if (el.merchantModal && el.merchantModal.classList.contains('visible') && ui.currentMerchant) {
+        renderMerchantModal(ui.currentMerchant, true);
+      }
+      if (el.pactModal && el.pactModal.classList.contains('visible') && ui.currentPact) {
+        renderPactModal(ui.currentPact);
+      }
+    }
+    if (el.summaryModal && el.summaryModal.classList.contains('visible') && ui.lastRunSummary) {
+      renderRunSummary(ui.lastRunSummary, { skipCountAnim: true });
+    }
+
+    if (window.LisekGame && typeof window.LisekGame.refreshLocale === 'function') {
+      try { window.LisekGame.refreshLocale(); } catch (_) {}
     }
   }
 
@@ -5958,12 +6389,14 @@
 
       let bottomExtra = '';
       if (!unlocked) {
-        const hint = prevStage ? ('Pokonaj: ' + prevStage.name) : 'Zablokowane';
+        const hint = prevStage
+          ? trf('Pokonaj: {name}', 'Defeat: {name}', { name: prevStage.name })
+          : tr('Zablokowane', 'Locked');
         bottomExtra =
           '<div class="stage-lock-row">' +
             '<span class="stage-lock-hint" title="' + esc(hint) + '">🔒 ' + esc(hint) + '</span>' +
             '<button type="button" class="unlock-inline-btn" data-unlock-stage="' + esc(stage.id) + '"' + (canBuy ? '' : ' disabled') + '>' +
-              'Odblokuj za ' + stage.unlockCost + ' ✨' +
+              esc(trf('Odblokuj za {cost} ✨', 'Unlock for {cost} ✨', { cost: stage.unlockCost })) +
             '</button>' +
           '</div>';
       } else {
@@ -5977,11 +6410,11 @@
           '<div class="stage-top-row">' +
             '<div class="stage-badges">' +
               '<span class="mini-pill">✨ ×' + stage.stardustMult.toFixed(stage.stardustMult % 1 === 0 ? 1 : 2) + '</span>' +
-              (cleared ? '<span class="mini-pill cleared">👑 Ukończono</span>' : '') +
+              (cleared ? '<span class="mini-pill cleared">' + esc(tr('👑 Ukończono', '👑 Cleared')) + '</span>' : '') +
               (bestDm > 0 ? '<span class="mini-pill" style="border-color:rgba(208,158,255,0.65);color:#f0e0ff;">🌙 ' + bestDm + '</span>' : '') +
-              (selected ? '<span class="mini-pill selected-tag">Wybrany</span>' : '') +
+              (selected ? '<span class="mini-pill selected-tag">' + esc(tr('Wybrany', 'Selected')) + '</span>' : '') +
             '</div>' +
-            '<div class="stage-boss-medallion" title="Finałowy Boss: ' + esc(boss ? boss.name : '') + '">' +
+            '<div class="stage-boss-medallion" title="' + esc(trf('Finałowy Boss: {name}', 'Final Boss: {name}', { name: boss ? boss.name : '' })) + '">' +
               (boss ? '<img src="' + esc(boss.imgSrc) + '" alt="' + esc(boss.name) + '">' : '') +
             '</div>' +
           '</div>' +
@@ -5998,10 +6431,10 @@
 
   function renderModes() {
     const modeUI = {
-      quick:     { icon: '⚡', label: 'Szybka',    time: '6 min',  note: '1 Mini-Boss' },
-      classic:   { icon: '🌿', label: 'Klasyczna', time: '12 min', note: 'Pełne ewolucje' },
-      epic:      { icon: '👑', label: 'Epicka',    time: '18 min', note: '2 Mini-Bossy' },
-      boss_rush: { icon: '⚔️', label: 'Boss Rush', time: '6 min',  note: '6 Bossów pod rząd' }
+      quick:     { icon: '⚡', label: tr('Szybka', 'Quick'),     time: '6 min',  note: tr('1 Mini-Boss', '1 Mini-Boss') },
+      classic:   { icon: '🌿', label: tr('Klasyczna', 'Classic'), time: '12 min', note: tr('Pełne ewolucje', 'Full evolutions') },
+      epic:      { icon: '👑', label: tr('Epicka', 'Epic'),       time: '18 min', note: tr('2 Mini-Bossy', '2 Mini-Bosses') },
+      boss_rush: { icon: '⚔️', label: 'Boss Rush',               time: '6 min',  note: tr('6 Bossów pod rząd', '6 Bosses back-to-back') }
     };
     el.modesBar.innerHTML = Data.SESSION_MODES.map((m) => {
       const cfg = modeUI[m.id] || { icon: m.icon, label: m.name, time: m.badge || '', note: m.description || '' };
@@ -6028,12 +6461,12 @@
     const activeIds = state.activeDarkMoonIds || [];
     const totals = Data.computeDarkMoonTotals ? Data.computeDarkMoonTotals(activeIds) : { level: 0, stardustBonusPct: 0, stardustMult: 1 };
     el.darkMoonBtn.classList.toggle('active-moon', totals.level > 0);
-    el.darkMoonSubTxt.textContent = 'Poz. ' + totals.level + ' • +' + totals.stardustBonusPct + '% ✨';
-    el.darkMoonBadge.textContent = totals.level > 0 ? ('+' + totals.stardustBonusPct + '% ✨') : 'Poz. 0';
+    el.darkMoonSubTxt.textContent = trf('Poz. {lvl} • +{pct}% ✨', 'Lv. {lvl} • +{pct}% ✨', { lvl: totals.level, pct: totals.stardustBonusPct });
+    el.darkMoonBadge.textContent = totals.level > 0 ? ('+' + totals.stardustBonusPct + '% ✨') : tr('Poz. 0', 'Lv. 0');
 
     el.startRunBtn.textContent = totals.level > 0
-      ? ('✨ Rozpocznij Wyprawę (🌙 Poz. ' + totals.level + ')')
-      : '✨ Rozpocznij Wyprawę';
+      ? trf('✨ Rozpocznij Wyprawę (🌙 Poz. {lvl})', '✨ Start Expedition (🌙 Lv. {lvl})', { lvl: totals.level })
+      : tr('✨ Rozpocznij Wyprawę', '✨ Start Expedition');
 
     // Daily Challenge button
     if (typeof Data.getDailyChallenge === 'function') {
@@ -6041,7 +6474,7 @@
       const done = Store && typeof Store.isDailyCompleted === 'function' ? Store.isDailyCompleted(daily.dateKey) : false;
       el.dailyChallengeBtn.classList.toggle('completed-daily', done);
       el.dailyChallengeSubTxt.textContent = daily.title;
-      el.dailyChallengeBadge.textContent = done ? '✓ Dziś!' : ('+' + (daily.rewardStardust || 180) + ' ✨');
+      el.dailyChallengeBadge.textContent = done ? tr('✓ Dziś!', '✓ Done!') : ('+' + (daily.rewardStardust || 180) + ' ✨');
       el.dailyChallengeBadge.classList.toggle('done', done);
     }
   }
@@ -6053,9 +6486,18 @@
     const stage = Data.getStage(ui.selectedStageId);
     const stageBest = (state.bestDarkMoonByStage && state.bestDarkMoonByStage[stage.id]) || 0;
 
-    el.darkMoonLevelPill.textContent = '🌙 Poziom: ' + totals.level + ' / ' + (Data.DARK_MOON_MODS ? Data.DARK_MOON_MODS.length : 6);
-    el.darkMoonBonusPill.textContent = '✨ Bonus Pyłu: +' + totals.stardustBonusPct + '% (×' + totals.stardustMult.toFixed(2) + ')';
-    el.darkMoonStageBestPill.textContent = '🏆 Rekord (' + stage.name + '): Poz. ' + stageBest;
+    el.darkMoonLevelPill.textContent = trf('🌙 Poziom: {lvl} / {max}', '🌙 Level: {lvl} / {max}', {
+      lvl: totals.level,
+      max: Data.DARK_MOON_MODS ? Data.DARK_MOON_MODS.length : 6
+    });
+    el.darkMoonBonusPill.textContent = trf('✨ Bonus Pyłu: +{pct}% (×{mult})', '✨ Dust Bonus: +{pct}% (×{mult})', {
+      pct: totals.stardustBonusPct,
+      mult: totals.stardustMult.toFixed(2)
+    });
+    el.darkMoonStageBestPill.textContent = trf('🏆 Rekord ({stage}): Poz. {best}', '🏆 Best ({stage}): Lv. {best}', {
+      stage: stage.name,
+      best: stageBest
+    });
     const dmHintEl = document.getElementById('darkMoonPressureHint');
     if (dmHintEl && totals.pressureSummary) dmHintEl.textContent = '⚖️ ' + totals.pressureSummary;
     el.darkMoonResetBtn.disabled = totals.level === 0;
@@ -6081,7 +6523,7 @@
     }).join('');
   }
 
-  function openDailyModal() {
+  function renderDailyModal() {
     if (typeof Data.getDailyChallenge !== 'function') return;
     const daily = Data.getDailyChallenge();
     const done = Store && typeof Store.isDailyCompleted === 'function' ? Store.isDailyCompleted(daily.dateKey) : false;
@@ -6090,22 +6532,26 @@
     const ult = Data.getUltimate ? Data.getUltimate(fox.id) : null;
 
     el.dailyStatusBadge.textContent = done
-      ? '✓ Ukończono dziś! (możesz zagrać ponownie dla zabawy)'
-      : ('✨ Nagroda za dzisiejsze zwycięstwo: +' + (daily.rewardStardust || 180) + ' ✨');
+      ? tr('✓ Ukończono dziś! (możesz zagrać ponownie dla zabawy)', '✓ Completed today! (you can replay for fun)')
+      : trf('✨ Nagroda za dzisiejsze zwycięstwo: +{n} ✨', '✨ Today\'s victory reward: +{n} ✨', { n: daily.rewardStardust || 180 });
     el.dailyStatusBadge.style.borderColor = done ? 'rgba(94,227,170,0.72)' : 'rgba(246,207,120,0.72)';
     el.dailyStatusBadge.style.color = done ? '#d2ffea' : 'var(--gold-bright)';
 
     el.dailyTitle.textContent = '📅 ' + daily.title;
-    el.dailyDateSub.textContent = 'Wyzwanie na dzień ' + daily.dateKey + ' • Tryb: ⚡ Szybka (6 min)';
+    el.dailyDateSub.textContent = trf(
+      'Wyzwanie na dzień {date} • Tryb: ⚡ Szybka (6 min)',
+      'Challenge for {date} • Mode: ⚡ Quick (6 min)',
+      { date: daily.dateKey }
+    );
     el.dailyRuleIcon.textContent = daily.specialRuleIcon || '🌟';
-    el.dailyRuleTitle.textContent = 'Reguła dnia: ' + daily.specialRuleName;
+    el.dailyRuleTitle.textContent = trf('Reguła dnia: {name}', 'Daily Rule: {name}', { name: daily.specialRuleName });
     el.dailyRuleDesc.textContent = daily.specialRuleDesc;
 
     el.dailyLoadoutGrid.innerHTML =
       '<div class="daily-info-card">' +
         '<img src="' + esc(fox.imgSrc) + '" alt="' + esc(fox.name) + '">' +
         '<div style="min-width:0;">' +
-          '<div style="font-size:10.5px;color:var(--text-muted);text-transform:uppercase;">Bohater Dnia</div>' +
+          '<div style="font-size:10.5px;color:var(--text-muted);text-transform:uppercase;">' + esc(tr('Bohater Dnia', 'Hero of the Day')) + '</div>' +
           '<div style="font-family:var(--font-display);font-size:14.5px;font-weight:700;color:var(--gold-bright);">' + esc(fox.name) + '</div>' +
           '<div style="font-size:11px;color:#e6d4ff;">' + (ult ? (esc(ult.icon) + ' ' + esc(ult.name)) : esc(fox.startWeaponName)) + '</div>' +
         '</div>' +
@@ -6113,9 +6559,9 @@
       '<div class="daily-info-card">' +
         '<img class="stage-thumb" src="' + esc(stage.bgSrc) + '" alt="' + esc(stage.name) + '">' +
         '<div style="min-width:0;">' +
-          '<div style="font-size:10.5px;color:var(--text-muted);text-transform:uppercase;">Kraina Dnia</div>' +
+          '<div style="font-size:10.5px;color:var(--text-muted);text-transform:uppercase;">' + esc(tr('Kraina Dnia', 'Realm of the Day')) + '</div>' +
           '<div style="font-family:var(--font-display);font-size:14.5px;font-weight:700;color:var(--gold-bright);">' + esc(stage.roman + '. ' + stage.name) + '</div>' +
-          '<div style="font-size:11px;color:var(--text-soft);">Dostępna dla każdego gracza!</div>' +
+          '<div style="font-size:11px;color:var(--text-soft);">' + esc(tr('Dostępna dla każdego gracza!', 'Open to every player!')) + '</div>' +
         '</div>' +
       '</div>';
 
@@ -6127,8 +6573,12 @@
             ? '<span class="darkmoon-stat-pill">🌙 ' + esc(m.icon) + ' ' + esc(m.name) + ' (' + esc(m.shortEffect) + ')</span>'
             : '';
         }).join('')
-      : '<span class="bonus-pill empty">Brak dodatkowych klątw Mrocznego Księżyca</span>';
+      : '<span class="bonus-pill empty">' + esc(tr('Brak dodatkowych klątw Mrocznego Księżyca', 'No extra Dark Moon curses')) + '</span>';
+  }
 
+  function openDailyModal() {
+    if (typeof Data.getDailyChallenge !== 'function') return;
+    renderDailyModal();
     el.dailyModal.classList.add('visible');
   }
 
@@ -6203,12 +6653,12 @@
           '<div class="fox-title">' + esc(fox.title) + '</div>' +
           '<div class="fox-weapon-pill">' + renderIconHtml(wDef && wDef.iconSrc, wDef ? wDef.icon : '✨', 'inline-ico-img', fox.startWeaponName) + ' ' + esc(fox.startWeaponName) + '</div>' +
           chipsHtml +
-          (ult ? '<div class="fox-ult-line" title="Wielki Czar (E / PPM): ' + esc(ult.shortDesc) + '">' + esc(ult.icon) + ' ' + esc(ult.name) + '</div>' : '') +
+          (ult ? '<div class="fox-ult-line" title="' + esc(trf('Wielki Czar (E / PPM): {desc}', 'Grand Spell (E / RMB): {desc}', { desc: ult.shortDesc })) + '">' + esc(ult.icon) + ' ' + esc(ult.name) + '</div>' : '') +
           '<div class="fox-perk">' + esc(fox.perkShort) + '</div>' +
           (!unlocked
             ? '<div class="fox-unlock-wrap">' +
                 '<button type="button" class="unlock-inline-btn" data-unlock-fox="' + esc(fox.id) + '"' + (canBuy ? '' : ' disabled') + '>' +
-                  'Odblokuj za ' + fox.cost + ' ✨' +
+                  esc(trf('Odblokuj za {cost} ✨', 'Unlock for {cost} ✨', { cost: fox.cost })) +
                 '</button>' +
               '</div>'
             : '') +
@@ -6231,8 +6681,8 @@
 
     el.foxSkinsPanel.innerHTML =
       '<div class="fox-skins-head">' +
-        '<div class="fox-skins-title">🎨 Skórki Liska Gwiazdkowego (' + unlockedSkins.length + '/' + Data.FOX_SKINS.length + ')</div>' +
-        '<div class="fox-skins-sub">Kosmetyczne stroje Liska — pełna 16-klatkowa animacja i własna poświata!</div>' +
+        '<div class="fox-skins-title">' + esc(trf('🎨 Skórki Liska Gwiazdkowego ({cur}/{max})', '🎨 Starlight Fox Skins ({cur}/{max})', { cur: unlockedSkins.length, max: Data.FOX_SKINS.length })) + '</div>' +
+        '<div class="fox-skins-sub">' + esc(tr('Kosmetyczne stroje Liska — pełna 16-klatkowa animacja i własna poświata!', 'Cosmetic Fox outfits — full 16-frame animations and signature aura!')) + '</div>' +
       '</div>' +
       '<div class="fox-skins-row">' +
         Data.FOX_SKINS.map((sk) => {
@@ -6247,9 +6697,9 @@
               '<div class="fox-skin-info">' +
                 '<div class="fox-skin-name">' + esc(sk.icon + ' ' + sk.name) + '</div>' +
                 (isEquipped
-                  ? '<div class="fox-skin-status">✓ Założona</div>'
+                  ? '<div class="fox-skin-status">' + esc(tr('✓ Założona', '✓ Equipped')) + '</div>'
                   : isUnlocked
-                    ? '<div class="fox-skin-status" style="color:var(--text-muted);">Kliknij, by założyć</div>'
+                    ? '<div class="fox-skin-status" style="color:var(--text-muted);">' + esc(tr('Kliknij, by założyć', 'Click to equip')) + '</div>'
                     : '<button type="button" class="fox-skin-buy-btn" data-unlock-fox-skin="' + esc(sk.id) + '"' + (canBuy ? '' : ' disabled') + '>🔒 ' + sk.cost + ' ✨</button>') +
               '</div>' +
             '</div>'
@@ -6263,20 +6713,20 @@
     const b = Store.getMetaBonuses();
 
     const pills = [];
-    if (b.dmgMult > 1) pills.push('⚔️ +' + Math.round((b.dmgMult - 1) * 100) + '% Obrażeń');
+    if (b.dmgMult > 1) pills.push(trf('⚔️ +{n}% Obrażeń', '⚔️ +{n}% Damage', { n: Math.round((b.dmgMult - 1) * 100) }));
     if (b.maxHpBonus > 0) pills.push('❤️ +' + b.maxHpBonus + ' HP');
-    if (b.speedMult > 1) pills.push('🐾 +' + Math.round((b.speedMult - 1) * 100) + '% Prędkości');
+    if (b.speedMult > 1) pills.push(trf('🐾 +{n}% Prędkości', '🐾 +{n}% Speed', { n: Math.round((b.speedMult - 1) * 100) }));
     if (b.xpMult > 1) pills.push('📘 +' + Math.round((b.xpMult - 1) * 100) + '% XP');
     if (b.cooldownMult < 1) pills.push('⏳ -' + Math.round((1 - b.cooldownMult) * 100) + '% CD');
-    if (b.areaMult > 1) pills.push('🌀 +' + Math.round((b.areaMult - 1) * 100) + '% Obszaru');
-    if (b.critChanceBonus > 0) pills.push('🍀 +' + Math.round(b.critChanceBonus * 100) + '% Kryta');
-    if (b.stardustMult > 1) pills.push('✨ +' + Math.round((b.stardustMult - 1) * 100) + '% Pyłu');
-    if (b.rerolls > 0) pills.push('🃏 +' + b.rerolls + ' Przelosowań/Wygnań');
-    if (b.revives > 0) pills.push('🔥 +' + b.revives + ' Odrodz. Feniksa');
+    if (b.areaMult > 1) pills.push(trf('🌀 +{n}% Obszaru', '🌀 +{n}% Area', { n: Math.round((b.areaMult - 1) * 100) }));
+    if (b.critChanceBonus > 0) pills.push(trf('🍀 +{n}% Kryta', '🍀 +{n}% Crit', { n: Math.round(b.critChanceBonus * 100) }));
+    if (b.stardustMult > 1) pills.push(trf('✨ +{n}% Pyłu', '✨ +{n}% Dust', { n: Math.round((b.stardustMult - 1) * 100) }));
+    if (b.rerolls > 0) pills.push(trf('🃏 +{n} Przelosowań/Wygnań', '🃏 +{n} Rerolls/Banishes', { n: b.rerolls }));
+    if (b.revives > 0) pills.push(trf('🔥 +{n} Odrodz. Feniksa', '🔥 +{n} Phoenix Revives', { n: b.revives }));
 
     el.shrineBonusesWrap.innerHTML = pills.length
       ? pills.map((p) => '<span class="bonus-pill">' + esc(p) + '</span>').join('')
-      : '<span class="bonus-pill empty">Brak aktywnych błogosławieństw — wzmocnij drużynę za Gwiezdny Pył!</span>';
+      : '<span class="bonus-pill empty">' + esc(tr('Brak aktywnych błogosławieństw — wzmocnij drużynę za Gwiezdny Pył!', 'No active blessings yet — empower your heroes with Stardust!')) + '</span>';
 
     const anyBought = Data.META_UPGRADES.some((u) => (state.metaUpgrades[u.id] || 0) > 0);
     el.refundMetaBtn.disabled = !anyBought;
@@ -6298,7 +6748,7 @@
             '<div class="meta-icon-crest">' + u.icon + '</div>' +
             '<div>' +
               '<div class="meta-name">' + esc(u.name) + '</div>' +
-              '<div class="meta-effect">' + esc(u.effectPerLevel) + ' / poz.</div>' +
+              '<div class="meta-effect">' + esc(u.effectPerLevel) + esc(tr(' / poz.', ' / lv.')) + '</div>' +
             '</div>' +
           '</div>' +
           '<div class="meta-desc">' + esc(u.description) + '</div>' +
@@ -6308,7 +6758,7 @@
           '</div>' +
           '<button type="button" class="meta-buy-btn' + (isMax ? ' is-maxed' : '') + '"' +
             ' data-buy-meta="' + esc(u.id) + '"' + (isMax || !canBuy ? ' disabled' : '') + '>' +
-            (isMax ? '✓ MAKS.' : 'Ulepsz • ' + cost + ' ✨') +
+            esc(isMax ? tr('✓ MAKS.', '✓ MAX') : trf('Ulepsz • {cost} ✨', 'Upgrade • {cost} ✨', { cost })) +
           '</button>' +
         '</div>'
       );
@@ -6324,14 +6774,14 @@
       el.weaponsUnlockGrid.innerHTML = Data.WEAPONS_LIST.map((w) => {
         const info = Store && typeof Store.getWeaponUnlockInfo === 'function'
           ? Store.getWeaponUnlockInfo(w.id)
-          : { unlocked: true, isStarter: true, requirementText: 'Dostępna od początku', current: 1, target: 1, label: 'Startowa' };
+          : { unlocked: true, isStarter: true, requirementText: tr('Dostępna od początku', 'Available from the start'), current: 1, target: 1, label: tr('Startowa', 'Starter') };
         if (info.unlocked) unlockedCnt++;
         const pct = Math.max(0, Math.min(100, Math.round((info.current / Math.max(1, info.target)) * 100)));
         return (
           '<div class="weapon-unlock-card' + (info.unlocked ? '' : ' locked') + '">' +
             '<div class="wu-head">' +
               '<div class="wu-title"><span class="wu-icon">' + renderIconHtml(w.iconSrc, w.icon, 'wu-img', w.name) + '</span><span>' + esc(w.name) + '</span></div>' +
-              '<span class="wu-badge' + (info.unlocked ? '' : ' locked') + '">' + (info.unlocked ? (info.isStarter ? '✓ Startowa' : '🔓 Odkryta') : '🔒 Zablokowana') + '</span>' +
+              '<span class="wu-badge' + (info.unlocked ? '' : ' locked') + '">' + esc(info.unlocked ? (info.isStarter ? tr('✓ Startowa', '✓ Starter') : tr('🔓 Odkryta', '🔓 Unlocked')) : tr('🔒 Zablokowana', '🔒 Locked')) + '</span>' +
             '</div>' +
             '<div class="wu-desc">' + esc(w.shortDesc) + '</div>' +
             (!info.unlocked
@@ -6372,30 +6822,33 @@
       const w = Data.getWeapon(evo.weaponId);
       const p = Data.getPassive(evo.passiveId);
       const disc = discoveredSet.has(evo.id);
+      const undiscDesc = trf(
+        'Zdobądź <strong>{weapon} (Poz. 5)</strong> oraz relikt <strong>{passive}</strong>, a następnie otwórz Skrzynię lub awansuj, by przebudzić tę legendarną moc!',
+        'Raise <strong>{weapon} (Lv. 5)</strong> and obtain the <strong>{passive}</strong> relic, then open a Chest or level up to awaken this legendary power!',
+        { weapon: esc(w ? w.name : ''), passive: esc(p ? p.name : '') }
+      );
       return (
         '<div class="evo-recipe-card' + (disc ? ' discovered' : '') + '">' +
           '<div class="evo-formula">' +
-            '<span class="formula-chip">' + renderIconHtml(w && w.iconSrc, w ? w.icon : '✨', 'inline-ico-img', w ? w.name : evo.weaponId) + ' ' + esc(w ? w.name : evo.weaponId) + ' <span class="lv5-tag">Poz. 5</span></span>' +
+            '<span class="formula-chip">' + renderIconHtml(w && w.iconSrc, w ? w.icon : '✨', 'inline-ico-img', w ? w.name : evo.weaponId) + ' ' + esc(w ? w.name : evo.weaponId) + ' <span class="lv5-tag">' + esc(tr('Poz. 5', 'Lv. 5')) + '</span></span>' +
             '<span class="formula-op">+</span>' +
             '<span class="formula-chip">' + (p ? esc(p.icon) : '🔮') + ' ' + esc(p ? p.name : evo.passiveId) + '</span>' +
             '<span class="formula-op">=</span>' +
-            '<span class="formula-chip result">' + (disc ? renderIconHtml(evo.iconSrc, evo.icon, 'inline-ico-img', evo.name) : '❓') + ' ' + esc(disc ? evo.name : 'Nieodkryta: ' + evo.name) + '</span>' +
+            '<span class="formula-chip result">' + (disc ? renderIconHtml(evo.iconSrc, evo.icon, 'inline-ico-img', evo.name) : '❓') + ' ' + esc(disc ? evo.name : trf('Nieodkryta: {name}', 'Undiscovered: {name}', { name: evo.name })) + '</span>' +
           '</div>' +
           '<div class="evo-recipe-desc">' +
-            (disc
-              ? esc(evo.description)
-              : 'Zdobądź <strong>' + esc(w ? w.name : '') + ' (Poz. 5)</strong> oraz relikt <strong>' + esc(p ? p.name : '') + '</strong>, a następnie otwórz Skrzynię lub awansuj, by przebudzić tę legendarną moc!') +
+            (disc ? esc(evo.description) : undiscDesc) +
           '</div>' +
           '<div class="evo-status-row">' +
             (disc
-              ? '<span class="evo-badge-disc">✨ Odkryta Legenda</span>'
-              : '<span class="evo-badge-undisc">🔒 Oczekuje na odkrycie w trakcie wyprawy</span>') +
+              ? '<span class="evo-badge-disc">' + esc(tr('✨ Odkryta Legenda', '✨ Discovered Legend')) + '</span>'
+              : '<span class="evo-badge-undisc">' + esc(tr('🔒 Oczekuje na odkrycie w trakcie wyprawy', '🔒 Waiting to be discovered on a run')) + '</span>') +
           '</div>' +
         '</div>'
       );
     }).join('');
 
-    // Bestiary (11 enemies + 5 bosses)
+    // Bestiary (25 enemies + 6 bosses)
     const kills = state.bestiaryKills || {};
     let seenTotal = 0;
     const allTotal = Data.ENEMIES_LIST.length + Data.BOSSES_LIST.length;
@@ -6413,7 +6866,7 @@
             (isBoss && entry.title ? '<div class="bestiary-sub">' + esc(entry.title) + '</div>' : '') +
             '<div class="bestiary-desc">' + esc(entry.description) + '</div>' +
             '<div class="bestiary-kills' + (k === 0 ? ' zero' : '') + '">' +
-              (k > 0 ? '⚔️ Pokonano: ' + formatNumber(k) : 'Niepokonany jeszcze') +
+              esc(k > 0 ? trf('⚔️ Pokonano: {n}', '⚔️ Defeated: {n}', { n: formatNumber(k) }) : tr('Niepokonany jeszcze', 'Not defeated yet')) +
             '</div>' +
           '</div>' +
         '</div>'
@@ -6432,10 +6885,15 @@
     if (!listEl || typeof Store.getLeaderboard !== 'function') return;
     const rows = Store.getLeaderboard(activeLbFilter);
     if (!rows || rows.length === 0) {
-      listEl.innerHTML = '<div class="lb-empty">Brak zapisanych wyników w tej kategorii — ukończ wyprawę, aby wpisać się do Kroniki! ✨</div>';
+      listEl.innerHTML = '<div class="lb-empty">' + esc(tr('Brak zapisanych wyników w tej kategorii — ukończ wyprawę, aby wpisać się do Kroniki! ✨', 'No recorded runs in this category yet — complete an expedition to enter the Chronicle! ✨')) + '</div>';
       return;
     }
-    const modeNames = { quick: 'Szybka', classic: 'Klasyczna', epic: 'Epicka', boss_rush: '⚔️ Boss Rush' };
+    const modeNames = {
+      quick: tr('Szybka', 'Quick'),
+      classic: tr('Klasyczna', 'Classic'),
+      epic: tr('Epicka', 'Epic'),
+      boss_rush: '⚔️ Boss Rush'
+    };
     listEl.innerHTML = rows.map((r, idx) => {
       const fox = Data.FOXES_BY_ID ? Data.FOXES_BY_ID[r.foxId] : null;
       const stage = Data.STAGES_BY_ID ? Data.STAGES_BY_ID[r.stageId] : null;
@@ -6449,8 +6907,8 @@
           '<div class="lb-rank">' + medal + '</div>' +
           '<img class="lb-fox-img" src="' + esc(fox ? fox.imgSrc : 'assets/hero_star.webp') + '" alt="">' +
           '<div class="lb-main">' +
-            '<div class="lb-name">' + badge + esc(fox ? fox.name : 'Bohater') + ' • ' + esc(modeLbl) + '</div>' +
-            '<div class="lb-meta">' + esc(stage ? stage.name : '') + ' • Poz. ' + r.level + ' • ⚔️' + formatNumber(r.kills) + bossTxt + comboTxt + '</div>' +
+            '<div class="lb-name">' + badge + esc(fox ? fox.name : tr('Bohater', 'Hero')) + ' • ' + esc(modeLbl) + '</div>' +
+            '<div class="lb-meta">' + esc(stage ? stage.name : '') + esc(tr(' • Poz. ', ' • Lv. ')) + r.level + ' • ⚔️' + formatNumber(r.kills) + bossTxt + comboTxt + '</div>' +
           '</div>' +
           '<div class="lb-score">⭐ ' + formatNumber(r.score) + '</div>' +
           '<div class="lb-time">' + formatTime(r.durationSec) + '</div>' +
@@ -6466,13 +6924,18 @@
     const totalUnclaimedDust = unclaimedList.reduce((acc, a) => acc + (a.reward || 0), 0);
 
     el.achSummarySub.textContent =
-      'Odblokowane: ' + state.unlockedAchievements.length + ' / ' + Data.ACHIEVEMENTS.length +
-      (unclaimedList.length > 0 ? ' • Do odbioru: ' + unclaimedList.length + ' (+' + totalUnclaimedDust + ' ✨)' : '');
+      trf('Odblokowane: {unl} / {tot}', 'Unlocked: {unl} / {tot}', {
+        unl: state.unlockedAchievements.length,
+        tot: Data.ACHIEVEMENTS.length
+      }) +
+      (unclaimedList.length > 0
+        ? trf(' • Do odbioru: {cnt} (+{dust} ✨)', ' • Ready to claim: {cnt} (+{dust} ✨)', { cnt: unclaimedList.length, dust: totalUnclaimedDust })
+        : '');
 
     el.claimAllAchBtn.disabled = unclaimedList.length === 0;
     el.claimAllAchBtn.textContent = unclaimedList.length > 0
-      ? '✨ Odbierz wszystkie (+' + totalUnclaimedDust + ' ✨)'
-      : '✨ Wszystkie nagrody odebrane';
+      ? trf('✨ Odbierz wszystkie (+{n} ✨)', '✨ Claim All (+{n} ✨)', { n: totalUnclaimedDust })
+      : tr('✨ Wszystkie nagrody odebrane', '✨ All Rewards Claimed');
 
     // Sort: claimable first, then in-progress, then claimed
     const sorted = Data.ACHIEVEMENTS.slice().sort((a, b) => {
@@ -6494,11 +6957,11 @@
         ? (formatTime(prog.current) + ' / ' + formatTime(prog.target))
         : (formatNumber(prog.current) + ' / ' + formatNumber(prog.target));
 
-      let actionHtml = '<span class="ach-status-pill">W trakcie</span>';
+      let actionHtml = '<span class="ach-status-pill">' + esc(tr('W trakcie', 'In Progress')) + '</span>';
       if (claimable) {
-        actionHtml = '<button type="button" class="ach-claim-btn" data-claim-ach="' + esc(ach.id) + '">Odbierz +' + ach.reward + ' ✨</button>';
+        actionHtml = '<button type="button" class="ach-claim-btn" data-claim-ach="' + esc(ach.id) + '">' + esc(trf('Odbierz +{n} ✨', 'Claim +{n} ✨', { n: ach.reward })) + '</button>';
       } else if (prog.claimed) {
-        actionHtml = '<span class="ach-status-pill done">Odebrane ✓</span>';
+        actionHtml = '<span class="ach-status-pill done">' + esc(tr('Odebrane ✓', 'Claimed ✓')) + '</span>';
       }
 
       return (
@@ -6513,7 +6976,7 @@
             '<span class="ach-prog-txt">' + esc(progLabel) + '</span>' +
           '</div>' +
           '<div class="ach-footer">' +
-            '<span class="ach-reward-pill">Nagroda: +' + ach.reward + ' ✨</span>' +
+            '<span class="ach-reward-pill">' + esc(trf('Nagroda: +{n} ✨', 'Reward: +{n} ✨', { n: ach.reward })) + '</span>' +
             actionHtml +
           '</div>' +
         '</div>'
@@ -6545,18 +7008,24 @@
     if (el.resumeFoxImg && summary.foxImgSrc) {
       el.resumeFoxImg.src = summary.foxImgSrc;
     }
+    const liveFox = summary.foxId && Data && Data.getFox ? Data.getFox(summary.foxId) : null;
+    const liveStage = summary.stageId && Data && Data.getStage ? Data.getStage(summary.stageId) : null;
     const modeTag = summary.isDaily
-      ? ' • 📅 Wyzwanie'
-      : (summary.endless ? ' • ∞ Bez Kresu' : (summary.darkMoonLevel > 0 ? (' • 🌙 ' + summary.darkMoonLevel) : ''));
+      ? tr(' • 📅 Wyzwanie', ' • 📅 Daily')
+      : (summary.endless ? tr(' • ∞ Bez Kresu', ' • ∞ Endless') : (summary.darkMoonLevel > 0 ? (' • 🌙 ' + summary.darkMoonLevel) : ''));
     if (el.resumeSessionTitle) {
-      const roman = summary.stageRoman ? (summary.stageRoman + '. ') : '';
-      el.resumeSessionTitle.textContent = (summary.foxName || 'Bohater') + ' • ' + roman + (summary.stageName || 'Polana') + modeTag;
+      const roman = (liveStage && liveStage.roman ? liveStage.roman : summary.stageRoman)
+        ? ((liveStage && liveStage.roman ? liveStage.roman : summary.stageRoman) + '. ')
+        : '';
+      el.resumeSessionTitle.textContent =
+        (liveFox ? liveFox.name : (summary.foxName || tr('Bohater', 'Hero'))) + ' • ' +
+        roman + (liveStage ? liveStage.name : (summary.stageName || tr('Polana', 'Glade'))) + modeTag;
     }
     if (el.resumeSessionMeta) {
       const tTxt = formatTime(summary.elapsed || 0);
       el.resumeSessionMeta.textContent =
         '⏱️ ' + tTxt +
-        ' • Poz. ' + (summary.level || 1) +
+        tr(' • Poz. ', ' • Lv. ') + (summary.level || 1) +
         ' • ❤️ ' + (summary.hp || 1) + '/' + (summary.maxHp || 100) +
         ' • 💀 ' + formatNumber(summary.kills || 0);
     }
@@ -6566,7 +7035,7 @@
   function resumeInterruptedExpedition() {
     ensureAudioUnlocked();
     if (!window.LisekGame || typeof window.LisekGame.resumeSavedSession !== 'function') {
-      showToast('Silnik gry lisek_game.js nie jest jeszcze załadowany!', 'danger');
+      showToast(tr('Silnik gry lisek_game.js nie jest jeszcze załadowany!', 'Game engine lisek_game.js is not loaded yet!'), 'danger');
       return;
     }
     const summary = typeof window.LisekGame.getSavedSessionSummary === 'function'
@@ -6574,7 +7043,7 @@
       : null;
     if (!summary) {
       refreshResumeSessionBanner();
-      showToast('Brak zapisanej wyprawy do wznowienia.', 'info');
+      showToast(tr('Brak zapisanej wyprawy do wznowienia.', 'No saved expedition to resume.'), 'info');
       return;
     }
     const fox = Data.getFox(summary.foxId);
@@ -6599,9 +7068,13 @@
 
     ui.lastWeaponsSig = '';
     ui.lastPassivesSig = '';
+    ui.lastSynergiesSig = '';
     ui.lastBuffsSig = '';
     ui.lastBannerText = '';
     ui.lastUltImgSrc = '';
+    ui.lastHudPayload = null;
+    ui.lastUltPayload = null;
+    ui.lastPauseSummary = null;
 
     closeAllModals();
     el.hubScreen.classList.add('hidden');
@@ -6612,7 +7085,7 @@
     const resumed = window.LisekGame.resumeSavedSession();
     if (!resumed) {
       openHub('expedition');
-      showToast('Nie udało się odczytać zapisanej wyprawy.', 'danger');
+      showToast(tr('Nie udało się odczytać zapisanej wyprawy.', 'Failed to load the saved expedition.'), 'danger');
       return;
     }
     ui.lastRunSelection = {
@@ -6667,6 +7140,9 @@
 
   function openHub(targetTab) {
     ui.inRun = false;
+    ui.lastHudPayload = null;
+    ui.lastUltPayload = null;
+    ui.lastPauseSummary = null;
     closeAllModals();
     el.hud.classList.remove('visible');
     el.toastStack.classList.remove('in-run');
@@ -6739,7 +7215,8 @@
     // Reset Ult orb appearance
     ui.lastUltImgSrc = '';
     updateUltOrb({
-      name: ult ? ult.name : 'Wielki Czar',
+      foxId: fox.id,
+      name: ult ? ult.name : tr('Wielki Czar', 'Grand Spell'),
       icon: ult ? ult.icon : '🌟',
       imgSrc: heroImgSrc,
       color: ult ? ult.color : '#ffe484',
@@ -6753,8 +7230,11 @@
 
     ui.lastWeaponsSig = '';
     ui.lastPassivesSig = '';
+    ui.lastSynergiesSig = '';
     ui.lastBuffsSig = '';
     ui.lastBannerText = '';
+    ui.lastHudPayload = null;
+    ui.lastPauseSummary = null;
 
     closeAllModals();
     el.hubScreen.classList.add('hidden');
@@ -6765,7 +7245,7 @@
     if (window.LisekGame && typeof window.LisekGame.startRun === 'function') {
       window.LisekGame.startRun(sel);
     } else {
-      showToast('Silnik gry lisek_game.js nie jest jeszcze załadowany!', 'danger');
+      showToast(tr('Silnik gry lisek_game.js nie jest jeszcze załadowany!', 'Game engine lisek_game.js is not loaded yet!'), 'danger');
     }
   }
 
@@ -7047,6 +7527,7 @@
 
   function updateUltOrb(ult) {
     if (!ult) return;
+    ui.lastUltPayload = ult;
     let pct = 0;
     if (typeof ult.pct === 'number' && Number.isFinite(ult.pct)) {
       pct = ult.pct;
@@ -7060,9 +7541,14 @@
     const ready = !isActive && (Boolean(ult.ready) || pct >= 100);
 
     el.ultBtn.style.setProperty('--ult-color', ult.color || '#ffe484');
-    const ultName = ult.name || 'Wielki Czar';
-    el.ultBtn.title = IS_TOUCH_DEVICE ? ultName : (ultName + ' (E / PPM)');
-    el.ultBtn.setAttribute('aria-label', ultName + (ready ? ' — gotowy do użycia' : isActive ? ' — aktywny' : (' — ' + Math.floor(pct) + '%')));
+    const ultDef = ult.foxId && Data && Data.getUltimate ? Data.getUltimate(ult.foxId) : null;
+    const ultName = (ultDef && ultDef.name) || ult.name || tr('Wielki Czar', 'Grand Spell');
+    el.ultBtn.title = IS_TOUCH_DEVICE ? ultName : (ultName + tr(' (E / PPM)', ' (E / RMB)'));
+    el.ultBtn.setAttribute('aria-label', ultName + (ready
+      ? tr(' — gotowy do użycia', ' — ready to cast')
+      : isActive
+        ? tr(' — aktywny', ' — active')
+        : (' — ' + Math.floor(pct) + '%')));
 
     // Portret aktywnego bohatera zamiast emoji na przycisku Wielkiego Czaru (z fallbackiem na emoji)
     const foxDef = ult.foxId && Data && Data.getFox ? Data.getFox(ult.foxId) : null;
@@ -7087,9 +7573,9 @@
     el.ultBtn.classList.toggle('active', isActive);
 
     if (isActive) {
-      el.ultBtnPct.textContent = activeLeft > 0.05 ? (activeLeft.toFixed(1) + 's') : 'AKTYWNY';
+      el.ultBtnPct.textContent = activeLeft > 0.05 ? (activeLeft.toFixed(1) + 's') : tr('AKTYWNY', 'ACTIVE');
     } else if (ready) {
-      el.ultBtnPct.textContent = 'GOTÓW!';
+      el.ultBtnPct.textContent = tr('GOTÓW!', 'READY!');
     } else {
       el.ultBtnPct.textContent = Math.floor(pct) + '%';
     }
@@ -7099,17 +7585,23 @@
   function onHudUpdate(h) {
     if (!h) return;
     if (!ui.inRun) return;
+    ui.lastHudPayload = h;
+    const langTag = I18n.getLang();
 
     // XP Bar
     const xpPct = Math.max(0, Math.min(100, ((Number(h.xp) || 0) / Math.max(1, Number(h.xpNeed) || 1)) * 100));
     el.hudXpFill.style.width = xpPct.toFixed(1) + '%';
 
     // Top Center Pill
-    el.hudLevelTxt.textContent = 'Poz. ' + (h.level || 1);
+    el.hudLevelTxt.textContent = tr('Poz. ', 'Lv. ') + (h.level || 1);
     el.hudTimeTxt.textContent = h.endless
       ? (formatTime(h.elapsed) + ' (∞)')
       : (formatTime(h.elapsed) + ' / ' + formatTime(h.targetDuration || 720));
-    if (h.stage && h.stage.name) el.hudStageTxt.textContent = h.stage.name;
+    if (h.stage) {
+      const liveStg = h.stage.id && Data && Data.getStage ? Data.getStage(h.stage.id) : null;
+      const stgName = (liveStg && liveStg.name) || h.stage.name;
+      if (stgName) el.hudStageTxt.textContent = stgName;
+    }
     if (h.phaseLabel) el.hudPhaseTxt.textContent = h.phaseLabel;
     el.hudEndlessTag.classList.toggle('visible', Boolean(h.endless));
 
@@ -7126,11 +7618,13 @@
 
     // Fox & HP
     if (h.fox) {
+      const liveFox = h.fox.id && Data && Data.getFox ? Data.getFox(h.fox.id) : null;
       const targetSrc = h.foxImgSrc || h.fox.imgSrc;
       if (targetSrc && el.hudFoxImg.getAttribute('src') !== targetSrc) {
         el.hudFoxImg.src = targetSrc;
       }
-      if (h.fox.name) el.hudFoxName.textContent = h.fox.name;
+      const fName = (liveFox && liveFox.name) || h.fox.name;
+      if (fName) el.hudFoxName.textContent = fName;
     }
     const hp = Math.max(0, Math.ceil(Number(h.hp) || 0));
     const maxHp = Math.max(1, Math.ceil(Number(h.maxHp) || 100));
@@ -7164,16 +7658,24 @@
 
     // Weapons Strip (diffed)
     const weapons = Array.isArray(h.weapons) ? h.weapons : [];
-    const wSig = weapons.map((w) => w.id + ':' + w.level + ':' + (w.evolved ? 1 : 0)).join('|');
+    const wSig = langTag + '|' + weapons.map((w) => w.id + ':' + w.level + ':' + (w.evolved ? 1 : 0)).join('|');
     if (wSig !== ui.lastWeaponsSig) {
       ui.lastWeaponsSig = wSig;
       el.hudWeaponsRow.innerHTML = weapons.map((w) => {
         const evo = Boolean(w.evolved);
-        const title = evo ? ('★ ' + (w.evoName || w.name) + ' (Ewolucja)') : (w.name + ' (Poz. ' + w.level + ')');
+        const wDef = Data && Data.WEAPONS ? Data.WEAPONS[w.id] : null;
+        const eDef = evo && Data && Data.EVOLUTIONS
+          ? (w.evoId ? Data.EVOLUTIONS[w.evoId] : (Data.EVOLUTIONS_LIST || []).find((e) => e.weaponId === w.id))
+          : null;
+        const wDisplayName = (wDef && wDef.name) || w.name;
+        const evoDisplayName = (eDef && eDef.name) || w.evoName || wDisplayName;
+        const title = evo
+          ? trf('★ {name} (Ewolucja)', '★ {name} (Evolution)', { name: evoDisplayName })
+          : trf('{name} (Poz. {lvl})', '{name} (Lv. {lvl})', { name: wDisplayName, lvl: w.level });
         const icoSrc = resolveItemIconSrc(w);
         return (
           '<div class="gear-slot' + (evo ? ' evolved' : '') + '" title="' + esc(title) + '">' +
-            renderIconHtml(icoSrc, w.icon || '✨', 'gear-img', w.name) +
+            renderIconHtml(icoSrc, w.icon || '✨', 'gear-img', wDisplayName) +
             '<span class="gear-lvl">' + (evo ? '★' : (w.level || 1)) + '</span>' +
           '</div>'
         );
@@ -7182,32 +7684,39 @@
 
     // Passives Strip (diffed)
     const passives = Array.isArray(h.passives) ? h.passives : [];
-    const pSig = passives.map((p) => p.id + ':' + p.level).join('|');
+    const pSig = langTag + '|' + passives.map((p) => p.id + ':' + p.level).join('|');
     if (pSig !== ui.lastPassivesSig) {
       ui.lastPassivesSig = pSig;
-      el.hudPassivesRow.innerHTML = passives.map((p) => (
-        '<div class="gear-slot passive" title="' + esc(p.name + ' (Poz. ' + p.level + ')') + '">' +
-          '<span>' + esc(p.icon || '🔮') + '</span>' +
-          '<span class="gear-lvl">' + (p.level || 1) + '</span>' +
-        '</div>'
-      )).join('');
+      el.hudPassivesRow.innerHTML = passives.map((p) => {
+        const pDef = Data && Data.PASSIVES ? Data.PASSIVES[p.id] : null;
+        const pName = (pDef && pDef.name) || p.name;
+        return (
+          '<div class="gear-slot passive" title="' + esc(trf('{name} (Poz. {lvl})', '{name} (Lv. {lvl})', { name: pName, lvl: p.level })) + '">' +
+            '<span>' + esc(p.icon || '🔮') + '</span>' +
+            '<span class="gear-lvl">' + (p.level || 1) + '</span>' +
+          '</div>'
+        );
+      }).join('');
     }
 
     // Active Elemental Synergies Strip (diffed)
     if (el.hudSynergiesRow) {
       const syns = Array.isArray(h.activeSynergies) ? h.activeSynergies : [];
-      const synSig = syns.map((s) => s.id).join('|');
+      const synSig = langTag + '|' + syns.map((s) => s.id).join('|');
       if (synSig !== ui.lastSynergiesSig) {
         ui.lastSynergiesSig = synSig;
-        el.hudSynergiesRow.innerHTML = syns.map((s) => (
-          '<span class="hud-synergy-pill" title="' + esc(s.shortDesc || s.name) + '">' + esc(s.icon + ' ' + s.name) + '</span>'
-        )).join('');
+        el.hudSynergiesRow.innerHTML = syns.map((s) => {
+          const sDef = Data && Data.SYNERGIES_BY_ID ? Data.SYNERGIES_BY_ID[s.id] : null;
+          const sName = (sDef && sDef.name) || s.name;
+          const sDesc = (sDef && sDef.shortDesc) || s.shortDesc || sName;
+          return '<span class="hud-synergy-pill" title="' + esc(sDesc) + '">' + esc((s.icon || '') + ' ' + sName) + '</span>';
+        }).join('');
       }
     }
 
     // Active Shrine Buffs (diffed)
     const buffs = Array.isArray(h.activeBuffs) ? h.activeBuffs : [];
-    const bSig = buffs.map((b) => b.name + ':' + Math.ceil(b.timeLeft || 0)).join('|');
+    const bSig = langTag + '|' + buffs.map((b) => b.name + ':' + Math.ceil(b.timeLeft || 0)).join('|');
     if (bSig !== ui.lastBuffsSig) {
       ui.lastBuffsSig = bSig;
       el.hudBuffsRow.innerHTML = buffs.map((b) => (
@@ -7221,14 +7730,14 @@
       const bossDef = Data.BOSSES[h.boss.id];
       const bSrc = h.boss.imgSrc || (bossDef && bossDef.imgSrc) || 'assets/boss_moon_owl.webp';
       if (el.bossPortraitImg.getAttribute('src') !== bSrc) el.bossPortraitImg.src = bSrc;
-      el.bossNameTxt.textContent = h.boss.name || (bossDef ? bossDef.name : 'Boss');
+      el.bossNameTxt.textContent = (bossDef && bossDef.name) || h.boss.name || 'Boss';
       const bHp = Math.max(0, Math.ceil(h.boss.hp || 0));
       const bMax = Math.max(1, Math.ceil(h.boss.maxHp || 1));
       const bPct = Math.max(0, Math.min(100, (bHp / bMax) * 100));
       el.bossHpFill.style.width = bPct.toFixed(1) + '%';
       el.bossHpTxt.textContent = formatNumber(bHp) + ' / ' + formatNumber(bMax);
       const p2 = (h.boss.phase || 1) >= 2;
-      el.bossPhasePill.textContent = p2 ? 'FAZA II • FURIA!' : 'FAZA I';
+      el.bossPhasePill.textContent = p2 ? tr('FAZA II • FURIA!', 'PHASE II • FURY!') : tr('FAZA I', 'PHASE I');
       el.bossPhasePill.classList.toggle('phase2', p2);
     } else {
       el.bossBarWrap.classList.remove('visible');
@@ -7241,10 +7750,10 @@
       const deg = ((Number(h.shrine.angle) || 0) * 180) / Math.PI;
       el.hudShrineArrow.style.transform = 'rotate(' + deg.toFixed(0) + 'deg)';
       if (h.shrine.active || prog > 0.02) {
-        el.hudShrineTxt.textContent = '⛩️ Kapliczka Runiczna — ładowanie ' + Math.round(prog * 100) + '%';
+        el.hudShrineTxt.textContent = trf('⛩️ Kapliczka Runiczna — ładowanie {pct}%', '⛩️ Runic Shrine — charging {pct}%', { pct: Math.round(prog * 100) });
       } else {
         const distM = Math.max(1, Math.round((Number(h.shrine.dist) || 0) / 14));
-        el.hudShrineTxt.textContent = '⛩️ Kapliczka Runiczna (' + distM + ' m)';
+        el.hudShrineTxt.textContent = trf('⛩️ Kapliczka Runiczna ({dist} m)', '⛩️ Runic Shrine ({dist} m)', { dist: distM });
       }
     } else {
       el.hudShrinePill.classList.remove('visible');
@@ -7267,7 +7776,7 @@
     const cdFrac = Math.min(1, dashCd / dashMax);
     el.dashCdOverlay.style.height = (cdFrac * 100).toFixed(0) + '%';
     el.dashBtn.classList.toggle('cooling', dashCd > 0.04);
-    el.dashBtnLabel.textContent = dashCd > 0.04 ? (dashCd.toFixed(1) + 's') : 'SUS';
+    el.dashBtnLabel.textContent = dashCd > 0.04 ? (dashCd.toFixed(1) + 's') : tr('SUS', 'DASH');
 
     // Banner text edge trigger
     if (h.bannerText && h.bannerText !== ui.lastBannerText) {
@@ -7283,21 +7792,24 @@
     if (card && card.evoHint && typeof card.evoHint === 'object') {
       const eh = card.evoHint;
       const pIcon = eh.partnerIcon || '🔮';
-      const pSrc = eh.partnerIconSrc || (eh.partnerId && Data && Data.WEAPONS && Data.WEAPONS[eh.partnerId] && Data.WEAPONS[eh.partnerId].iconSrc) || null;
-      const pIconHtml = renderIconHtml(pSrc, pIcon, 'inline-ico-img', eh.partnerName || '');
-      const pName = eh.partnerName || '';
-      const eName = eh.evoName || '';
+      const pWeapon = eh.partnerId && Data && Data.WEAPONS ? Data.WEAPONS[eh.partnerId] : null;
+      const pPassive = eh.partnerId && Data && Data.PASSIVES ? Data.PASSIVES[eh.partnerId] : null;
+      const eDef = eh.evoId && Data && Data.EVOLUTIONS ? Data.EVOLUTIONS[eh.evoId] : null;
+      const pSrc = eh.partnerIconSrc || (pWeapon && pWeapon.iconSrc) || null;
+      const pName = (pWeapon && pWeapon.name) || (pPassive && pPassive.name) || eh.partnerName || '';
+      const pIconHtml = renderIconHtml(pSrc, pIcon, 'inline-ico-img', pName);
+      const eName = (eDef && eDef.name) || eh.evoName || '';
       if (eh.ownedPartner) {
         return (
           '<div class="tarot-evo-hint ready">' +
-            '🔗 Ewolucja GOTOWA z: ' + pIconHtml + ' ' + esc(pName) +
+            esc(tr('🔗 Ewolucja GOTOWA z: ', '🔗 Evolution READY with: ')) + pIconHtml + ' ' + esc(pName) +
             (eName ? (' → <strong>' + esc(eName) + '</strong>!') : '!') +
           '</div>'
         );
       }
       return (
         '<div class="tarot-evo-hint">' +
-          '🔗 Łączy się z: ' + pIconHtml + ' ' + esc(pName) +
+          esc(tr('🔗 Łączy się z: ', '🔗 Pairs with: ')) + pIconHtml + ' ' + esc(pName) +
         '</div>'
       );
     }
@@ -7310,14 +7822,81 @@
   function buildSynergyHintHtml(card) {
     const sh = card && card.synergyHint;
     if (!sh || typeof sh !== 'object') return '';
+    const sDef = sh.id && Data && Data.SYNERGIES_BY_ID ? Data.SYNERGIES_BY_ID[sh.id] : null;
+    const pWeapon = sh.partnerId && Data && Data.WEAPONS ? Data.WEAPONS[sh.partnerId] : null;
+    const sName = (sDef && sDef.name) || sh.name || '';
+    const pName = (pWeapon && pWeapon.name) || sh.partnerName || '';
     if (sh.active) {
-      return '<div class="tarot-syn-hint active" style="--syn-color:' + esc(sh.color || '#ffe38c') + ';">⚡ Synergia aktywna: ' + esc(sh.icon) + ' ' + esc(sh.name) + '</div>';
+      return '<div class="tarot-syn-hint active" style="--syn-color:' + esc(sh.color || '#ffe38c') + ';">' + esc(tr('⚡ Synergia aktywna: ', '⚡ Synergy active: ')) + esc(sh.icon) + ' ' + esc(sName) + '</div>';
     }
     if (sh.ownedPartner) {
-      return '<div class="tarot-syn-hint ready" style="--syn-color:' + esc(sh.color || '#ffe38c') + ';">⚡ Odpala synergię: ' + esc(sh.icon) + ' <strong>' + esc(sh.name) + '</strong>!</div>';
+      return '<div class="tarot-syn-hint ready" style="--syn-color:' + esc(sh.color || '#ffe38c') + ';">' + esc(tr('⚡ Odpala synergię: ', '⚡ Unlocks synergy: ')) + esc(sh.icon) + ' <strong>' + esc(sName) + '</strong>!</div>';
     }
-    const pSrc = sh.partnerIconSrc || (sh.partnerId && Data && Data.WEAPONS && Data.WEAPONS[sh.partnerId] && Data.WEAPONS[sh.partnerId].iconSrc) || null;
-    return '<div class="tarot-syn-hint" style="--syn-color:' + esc(sh.color || '#ffe38c') + ';">⚡ Synergia z ' + renderIconHtml(pSrc, sh.partnerIcon, 'inline-ico-img', sh.partnerName || '') + ' ' + esc(sh.partnerName) + ' → ' + esc(sh.name) + '</div>';
+    const pSrc = sh.partnerIconSrc || (pWeapon && pWeapon.iconSrc) || null;
+    return '<div class="tarot-syn-hint" style="--syn-color:' + esc(sh.color || '#ffe38c') + ';">' + esc(tr('⚡ Synergia z ', '⚡ Synergy with ')) + renderIconHtml(pSrc, sh.partnerIcon, 'inline-ico-img', pName) + ' ' + esc(pName) + ' → ' + esc(sName) + '</div>';
+  }
+
+  function renderLevelUpModal(payload) {
+    if (!payload || !Array.isArray(payload.cards) || payload.cards.length === 0) return;
+
+    el.levelUpTitle.textContent = trf('✨ Awans na Poziom {lvl}!', '✨ Level {lvl} Reached!', { lvl: payload.level || 2 });
+    el.levelUpSub.textContent = ui.banishMode
+      ? tr('TRYB WYGNANIA: Kliknij kartę, aby usunąć ją z puli w tej wyprawie', 'BANISH MODE: Click a card to remove it from the pool for this run')
+      : (IS_TOUCH_DEVICE
+          ? tr('Wybierz kartę przeznaczenia', 'Choose a card of destiny')
+          : tr('Wybierz kartę przeznaczenia • klawisze 1, 2 lub 3', 'Choose a card of destiny • press 1, 2, or 3'));
+
+    el.tarotGrid.innerHTML = payload.cards.map((card, i) => {
+      const isEvo = card.kind === 'evolution' || card.rarity === 'legendary';
+      const canBanish = card.kind === 'weapon' || card.kind === 'passive';
+      const rarityClass = card.rarity ? (' rarity-' + card.rarity) : '';
+      const tagText = isEvo ? tr('✨ EWOLUCJA!', '✨ EVOLUTION!') : (card.tag || (card.kind === 'passive' ? tr('Relikt', 'Relic') : tr('Zaklęcie', 'Spell')));
+      const cSrc = resolveItemIconSrc(card);
+      let cName = card.name;
+      let cDesc = card.desc || '';
+      if (Data) {
+        if (isEvo && Data.EVOLUTIONS && Data.EVOLUTIONS[card.id]) {
+          cName = Data.EVOLUTIONS[card.id].name;
+          cDesc = Data.EVOLUTIONS[card.id].description || cDesc;
+        } else if (card.kind === 'weapon' && Data.WEAPONS && Data.WEAPONS[card.id]) {
+          const wDef = Data.WEAPONS[card.id];
+          cName = wDef.name;
+          const nextLv = Math.max(1, Math.min(5, Number(card.nextLevel) || 1));
+          if (Array.isArray(wDef.levelDescs) && wDef.levelDescs[nextLv - 1]) cDesc = wDef.levelDescs[nextLv - 1];
+        } else if (card.kind === 'passive' && Data.PASSIVES && Data.PASSIVES[card.id]) {
+          const pDef = Data.PASSIVES[card.id];
+          cName = pDef.name;
+          const nextLv = Math.max(1, Math.min(5, Number(card.nextLevel) || 1));
+          if (Array.isArray(pDef.levelDescs) && pDef.levelDescs[nextLv - 1]) cDesc = pDef.levelDescs[nextLv - 1];
+        }
+      }
+      return (
+        '<button type="button" class="tarot-card' + rarityClass + (isEvo ? ' is-evolution' : '') + (canBanish ? ' banishable' : '') + '"' +
+          ' data-card-index="' + i + '"' +
+          ' style="--card-accent:' + esc(card.color || '#f6cf78') + ';">' +
+          '<span class="tarot-hotkey">' + (i + 1) + '</span>' +
+          '<span class="tarot-tag">' + esc(tagText) + '</span>' +
+          '<div class="tarot-icon">' + renderIconHtml(cSrc, card.icon || '✨', 'tarot-img', cName) + '</div>' +
+          '<div class="tarot-name">' + esc(cName) + '</div>' +
+          '<div class="tarot-desc">' + esc(cDesc) + '</div>' +
+          buildEvoHintHtml(card) +
+          buildSynergyHintHtml(card) +
+          '<div class="banish-ribbon">' + esc(tr('🚫 KLIKNIJ, ABY WYGNAĆ Z PULI', '🚫 CLICK TO BANISH FROM POOL')) + '</div>' +
+        '</button>'
+      );
+    }).join('');
+
+    const rerolls = Math.max(0, Math.floor(Number(payload.rerollsLeft) || 0));
+    const banishes = Math.max(0, Math.floor(Number(payload.banishesLeft) || 0));
+
+    el.rerollBtn.textContent = trf('🎲 Przelosuj ({n})', '🎲 Reroll ({n})', { n: rerolls });
+    el.rerollBtn.disabled = rerolls <= 0;
+
+    el.banishBtn.classList.toggle('active', ui.banishMode);
+    el.banishBtn.textContent = ui.banishMode
+      ? tr('✖ Anuluj wygnanie', '✖ Cancel Banish')
+      : trf('🚫 Wygnaj kartę ({n})', '🚫 Banish Card ({n})', { n: banishes });
+    el.banishBtn.disabled = banishes <= 0;
   }
 
   function onLevelUp(payload) {
@@ -7332,44 +7911,7 @@
     ui.currentLevelUp = payload;
     ui.banishMode = false;
     el.tarotGrid.classList.remove('banish-active');
-
-    el.levelUpTitle.textContent = '✨ Awans na Poziom ' + (payload.level || 2) + '!';
-    el.levelUpSub.textContent = IS_TOUCH_DEVICE
-      ? 'Wybierz kartę przeznaczenia'
-      : 'Wybierz kartę przeznaczenia • klawisze 1, 2 lub 3';
-
-    el.tarotGrid.innerHTML = payload.cards.map((card, i) => {
-      const isEvo = card.kind === 'evolution' || card.rarity === 'legendary';
-      const canBanish = card.kind === 'weapon' || card.kind === 'passive';
-      const rarityClass = card.rarity ? (' rarity-' + card.rarity) : '';
-      const tagText = isEvo ? '✨ EWOLUCJA!' : (card.tag || (card.kind === 'passive' ? 'Relikt' : 'Zaklęcie'));
-      const cSrc = resolveItemIconSrc(card);
-      return (
-        '<button type="button" class="tarot-card' + rarityClass + (isEvo ? ' is-evolution' : '') + (canBanish ? ' banishable' : '') + '"' +
-          ' data-card-index="' + i + '"' +
-          ' style="--card-accent:' + esc(card.color || '#f6cf78') + ';">' +
-          '<span class="tarot-hotkey">' + (i + 1) + '</span>' +
-          '<span class="tarot-tag">' + esc(tagText) + '</span>' +
-          '<div class="tarot-icon">' + renderIconHtml(cSrc, card.icon || '✨', 'tarot-img', card.name) + '</div>' +
-          '<div class="tarot-name">' + esc(card.name) + '</div>' +
-          '<div class="tarot-desc">' + esc(card.desc || '') + '</div>' +
-          buildEvoHintHtml(card) +
-          buildSynergyHintHtml(card) +
-          '<div class="banish-ribbon">🚫 KLIKNIJ, ABY WYGNAĆ Z PULI</div>' +
-        '</button>'
-      );
-    }).join('');
-
-    const rerolls = Math.max(0, Math.floor(Number(payload.rerollsLeft) || 0));
-    const banishes = Math.max(0, Math.floor(Number(payload.banishesLeft) || 0));
-
-    el.rerollBtn.textContent = '🎲 Przelosuj (' + rerolls + ')';
-    el.rerollBtn.disabled = rerolls <= 0;
-
-    el.banishBtn.classList.remove('active');
-    el.banishBtn.textContent = '🚫 Wygnaj kartę (' + banishes + ')';
-    el.banishBtn.disabled = banishes <= 0;
-
+    renderLevelUpModal(payload);
     el.levelUpModal.classList.add('visible');
   }
 
@@ -7380,17 +7922,86 @@
     el.tarotGrid.classList.toggle('banish-active', ui.banishMode);
     el.banishBtn.classList.toggle('active', ui.banishMode);
     if (ui.banishMode) {
-      el.banishBtn.textContent = '✖ Anuluj wygnanie';
-      el.levelUpSub.textContent = 'TRYB WYGNANIA: Kliknij kartę, aby usunąć ją z puli w tej wyprawie';
+      el.banishBtn.textContent = tr('✖ Anuluj wygnanie', '✖ Cancel Banish');
+      el.levelUpSub.textContent = tr('TRYB WYGNANIA: Kliknij kartę, aby usunąć ją z puli w tej wyprawie', 'BANISH MODE: Click a card to remove it from the pool for this run');
     } else {
-      el.banishBtn.textContent = '🚫 Wygnaj kartę (' + (ui.currentLevelUp.banishesLeft || 0) + ')';
+      el.banishBtn.textContent = trf('🚫 Wygnaj kartę ({n})', '🚫 Banish Card ({n})', { n: ui.currentLevelUp.banishesLeft || 0 });
       el.levelUpSub.textContent = IS_TOUCH_DEVICE
-        ? 'Wybierz kartę przeznaczenia'
-        : 'Wybierz kartę przeznaczenia • klawisze 1, 2 lub 3';
+        ? tr('Wybierz kartę przeznaczenia', 'Choose a card of destiny')
+        : tr('Wybierz kartę przeznaczenia • klawisze 1, 2 lub 3', 'Choose a card of destiny • press 1, 2, or 3');
     }
   }
 
   /* ==================== CINEMATIC TREASURE CHEST ROULETTE (1x / 3x / 5x) ==================== */
+  function renderChestRevealedContent() {
+    if (!ui.chestPayload) return;
+    const payload = ui.chestPayload;
+    const items = Array.isArray(payload.items) ? payload.items : [];
+    const tierRaw = Number(payload.tier) || (items.length >= 5 ? 5 : items.length >= 3 ? 3 : 1);
+    const tier = tierRaw >= 5 ? 5 : tierRaw >= 3 ? 3 : 1;
+
+    // Tier headline & badge
+    el.chestTierBadge.style.display = 'inline-flex';
+    if (tier >= 5) {
+      el.chestTierBadge.textContent = tr('👑 PIĘCIOKROTNA • 5× SKARB', '👑 QUINTUPLE • 5× TREASURE');
+      el.chestTitle.textContent = tr('👑 LEGENDARNA PIĘCIOKROTNA SKRZYNIA!', '👑 LEGENDARY QUINTUPLE CHEST!');
+      el.chestSub.textContent = tr('Niezwykły cud polany — aż pięć zaczarowanych darów naraz!', 'A rare miracle of the glade — five enchanted gifts at once!');
+    } else if (tier === 3) {
+      el.chestTierBadge.textContent = tr('🌟 POTRÓJNA • 3× SKARB', '🌟 TRIPLE • 3× TREASURE');
+      el.chestTitle.textContent = tr('🌟 POTRÓJNA SKRZYNIA SKARBÓW!', '🌟 TRIPLE TREASURE CHEST!');
+      el.chestSub.textContent = tr('Szczęście bohatera rozbłyska potrójną nagrodą!', 'Your hero\'s luck shines with a triple reward!');
+    } else {
+      el.chestTierBadge.textContent = tr('✨ ZŁOTA SKRZYNIA', '✨ GOLDEN CHEST');
+      el.chestTitle.textContent = tr('✨ Skrzynia Zaczarowanego Skarbu!', '✨ Enchanted Treasure Chest!');
+      el.chestSub.textContent = tr('Blask polany odsłania ukryty dar', 'The glade\'s glow reveals a hidden gift');
+    }
+
+    el.chestRewardsList.innerHTML = items.length
+      ? items.map((it, idx) => {
+          const isEvo = it.kind === 'evolution' || it.rarity === 'legendary' || Boolean(Data.EVOLUTIONS[it.id]);
+          let itName = it.name || tr('Skarb Polany', 'Glade Treasure');
+          let desc = it.desc || it.description || '';
+          if (Data) {
+            if (isEvo && Data.EVOLUTIONS && Data.EVOLUTIONS[it.id]) {
+              itName = Data.EVOLUTIONS[it.id].name;
+              desc = Data.EVOLUTIONS[it.id].description || desc;
+            } else if (Data.WEAPONS && Data.WEAPONS[it.id]) {
+              itName = Data.WEAPONS[it.id].name;
+            } else if (Data.PASSIVES && Data.PASSIVES[it.id]) {
+              itName = Data.PASSIVES[it.id].name;
+            }
+          }
+          const delayMs = idx * 105;
+          const itSrc = resolveItemIconSrc(it);
+          return (
+            '<div class="chest-reward-row reveal-pop' + (isEvo ? ' evo' : '') + '" style="animation-delay:' + delayMs + 'ms;">' +
+              '<div class="chest-reward-icon">' + renderIconHtml(itSrc, it.icon || '✨', 'chest-img', itName) + '</div>' +
+              '<div style="min-width:0;flex:1;">' +
+                '<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">' +
+                  '<strong style="font-family:var(--font-display);font-size:15px;color:var(--gold-bright);">' + esc(itName) + '</strong>' +
+                  (isEvo ? '<span class="mini-pill selected-tag">' + esc(tr('✨ EWOLUCJA!', '✨ EVOLUTION!')) + '</span>' : (it.tag ? '<span class="mini-pill">' + esc(it.tag) + '</span>' : '')) +
+                '</div>' +
+                (desc ? '<div style="font-size:12px;color:var(--text-soft);margin-top:3px;">' + esc(desc) + '</div>' : '') +
+              '</div>' +
+            '</div>'
+          );
+        }).join('')
+      : '<div class="chest-reward-row reveal-pop"><div class="chest-reward-icon">✨</div><div><strong>' + esc(tr('Błogosławieństwo Skrzyni!', 'Blessing of the Chest!')) + '</strong></div></div>';
+
+    const bonusPills = [];
+    if (payload.stardustBonus > 0) {
+      bonusPills.push('<span class="dust-pill">' + esc(trf('✨ +{n} Gwiezdnego Pyłu', '✨ +{n} Stardust', { n: formatNumber(payload.stardustBonus) })) + '</span>');
+    }
+    if (payload.healAmount > 0) {
+      bonusPills.push('<span class="bonus-pill">' + esc(trf('❤️ +{n} Zdrowia', '❤️ +{n} Health', { n: Math.round(payload.healAmount) })) + '</span>');
+    }
+    el.chestBonusesRow.innerHTML = bonusPills.join('');
+    el.chestRewardsList.style.display = 'flex';
+    el.chestBonusesRow.style.display = bonusPills.length ? 'flex' : 'none';
+    el.chestSkipBtn.style.display = 'none';
+    el.chestContinueBtn.style.display = 'inline-flex';
+  }
+
   function revealChestRewards() {
     if (!ui.chestPayload || ui.chestRevealed) return;
     clearChestTimers();
@@ -7417,55 +8028,7 @@
       Audio.chestReveal(tier);
     }
 
-    // Tier headline & badge
-    el.chestTierBadge.style.display = 'inline-flex';
-    if (tier >= 5) {
-      el.chestTierBadge.textContent = '👑 PIĘCIOKROTNA • 5× SKARB';
-      el.chestTitle.textContent = '👑 LEGENDARNA PIĘCIOKROTNA SKRZYNIA!';
-      el.chestSub.textContent = 'Niezwykły cud polany — aż pięć zaczarowanych darów naraz!';
-    } else if (tier === 3) {
-      el.chestTierBadge.textContent = '🌟 POTRÓJNA • 3× SKARB';
-      el.chestTitle.textContent = payload.tierLabel || '🌟 POTRÓJNA SKRZYNIA SKARBÓW!';
-      el.chestSub.textContent = 'Szczęście bohatera rozbłyska potrójną nagrodą!';
-    } else {
-      el.chestTierBadge.textContent = '✨ ZŁOTA SKRZYNIA';
-      el.chestTitle.textContent = payload.tierLabel || '✨ Skrzynia Zaczarowanego Skarbu!';
-      el.chestSub.textContent = 'Blask polany odsłania ukryty dar';
-    }
-
-    el.chestRewardsList.innerHTML = items.length
-      ? items.map((it, idx) => {
-          const isEvo = it.kind === 'evolution' || it.rarity === 'legendary' || Boolean(Data.EVOLUTIONS[it.id]);
-          const desc = it.desc || it.description || '';
-          const delayMs = idx * 105;
-          const itSrc = resolveItemIconSrc(it);
-          return (
-            '<div class="chest-reward-row reveal-pop' + (isEvo ? ' evo' : '') + '" style="animation-delay:' + delayMs + 'ms;">' +
-              '<div class="chest-reward-icon">' + renderIconHtml(itSrc, it.icon || '✨', 'chest-img', it.name) + '</div>' +
-              '<div style="min-width:0;flex:1;">' +
-                '<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">' +
-                  '<strong style="font-family:var(--font-display);font-size:15px;color:var(--gold-bright);">' + esc(it.name || 'Skarb Polany') + '</strong>' +
-                  (isEvo ? '<span class="mini-pill selected-tag">✨ EWOLUCJA!</span>' : (it.tag ? '<span class="mini-pill">' + esc(it.tag) + '</span>' : '')) +
-                '</div>' +
-                (desc ? '<div style="font-size:12px;color:var(--text-soft);margin-top:3px;">' + esc(desc) + '</div>' : '') +
-              '</div>' +
-            '</div>'
-          );
-        }).join('')
-      : '<div class="chest-reward-row reveal-pop"><div class="chest-reward-icon">✨</div><div><strong>Błogosławieństwo Skrzyni!</strong></div></div>';
-
-    const bonusPills = [];
-    if (payload.stardustBonus > 0) {
-      bonusPills.push('<span class="dust-pill">✨ +' + formatNumber(payload.stardustBonus) + ' Gwiezdnego Pyłu</span>');
-    }
-    if (payload.healAmount > 0) {
-      bonusPills.push('<span class="bonus-pill">❤️ +' + Math.round(payload.healAmount) + ' Zdrowia</span>');
-    }
-    el.chestBonusesRow.innerHTML = bonusPills.join('');
-    el.chestRewardsList.style.display = 'flex';
-    el.chestBonusesRow.style.display = bonusPills.length ? 'flex' : 'none';
-    el.chestSkipBtn.style.display = 'none';
-    el.chestContinueBtn.style.display = 'inline-flex';
+    renderChestRevealedContent();
   }
 
   function onChestOpen(payload) {
@@ -7484,8 +8047,8 @@
     el.chestModal.classList.remove('revealed', 'tier-1', 'tier-3', 'tier-5');
     el.chestModal.classList.add('visible', 'spinning', 'tier-' + tier);
     el.chestTierBadge.style.display = 'none';
-    el.chestTitle.textContent = '✨ Otwieranie Skrzyni Skarbów…';
-    el.chestSub.textContent = 'Złote promienie losują dary polany…';
+    el.chestTitle.textContent = tr('✨ Otwieranie Skrzyni Skarbów…', '✨ Opening Treasure Chest…');
+    el.chestSub.textContent = tr('Złote promienie losują dary polany…', 'Golden beams draw forth the glade\'s gifts…');
     el.chestRewardsList.innerHTML = '';
     el.chestRewardsList.style.display = 'none';
     el.chestBonusesRow.innerHTML = '';
@@ -7534,13 +8097,25 @@
   }
 
   /* ==================== BADGER MERCHANT MODAL ==================== */
-  function renderMerchantModal(payload) {
+  function pickMerchantGreeting(payload) {
+    const foxId = (payload && payload.foxId) || (ui.lastRunSelection && ui.lastRunSelection.foxId) || ui.selectedFoxId;
+    const enList = typeof I18n.getMerchantGreetings === 'function' ? I18n.getMerchantGreetings(foxId, true) : null;
+    if (enList && enList.length) {
+      return enList[Math.floor(Math.random() * enList.length)];
+    }
+    return MERCHANT_GREETINGS[Math.floor(Math.random() * MERCHANT_GREETINGS.length)];
+  }
+
+  function renderMerchantModal(payload, refreshGreeting) {
     if (!payload) {
       ui.currentMerchant = null;
       el.merchantModal.classList.remove('visible');
       return;
     }
     ui.currentMerchant = payload;
+    if (refreshGreeting) {
+      el.merchantBubbleTxt.textContent = pickMerchantGreeting(payload);
+    }
     const dust = Math.max(0, Math.round(Number(payload.stardustInRun) || 0));
     const hp = Math.max(0, Math.round(Number(payload.hp) || 0));
     const maxHp = Math.max(1, Math.round(Number(payload.maxHp) || 100));
@@ -7555,32 +8130,35 @@
       let canAfford = false;
       let btnLabel = '';
       if (bought) {
-        btnLabel = '✓ Kupiono';
+        btnLabel = tr('✓ Kupiono', '✓ Purchased');
       } else if (isHpCost) {
         const pct = item.hpCostPct ? Math.round(item.hpCostPct * 100) : (Number(item.cost) || 20);
         const hpCost = (typeof item.hpCost === 'number' && item.hpCost > 0)
           ? Math.round(item.hpCost)
           : Math.max(1, Math.round(hp * (pct / 100)));
         canAfford = typeof item.canAfford === 'boolean' ? item.canAfford : (hp > hpCost);
-        btnLabel = '❤️ Zapłać ' + hpCost + ' HP (-' + pct + '%)';
+        btnLabel = trf('❤️ Zapłać {hp} HP (-{pct}%)', '❤️ Pay {hp} HP (-{pct}%)', { hp: hpCost, pct });
       } else {
         const cost = Math.max(0, Math.floor(Number(item.cost) || 0));
         canAfford = typeof item.canAfford === 'boolean' ? item.canAfford : (dust >= cost);
-        btnLabel = '✨ Kup za ' + cost + ' Pyłu';
+        btnLabel = trf('✨ Kup za {cost} Pyłu', '✨ Buy for {cost} Dust', { cost });
       }
       const mDef = Data && Data.MERCHANT_ITEMS_BY_ID ? Data.MERCHANT_ITEMS_BY_ID[item.id] : null;
       const mSrc = item.iconSrc || (mDef && mDef.iconSrc) || null;
+      const mName = (mDef && mDef.name) || item.name;
+      const mEffect = (mDef && mDef.shortEffect) || item.shortEffect || '';
+      const mDesc = (mDef && mDef.description) || item.description || '';
 
       return (
         '<div class="merchant-card' + (bought ? ' bought' : '') + '">' +
           '<div class="merchant-card-head">' +
-            '<div class="merchant-item-icon" style="--item-color:' + esc(item.color || '#f6cf78') + ';">' + renderIconHtml(mSrc, item.icon || '🧪', 'merchant-img', item.name) + '</div>' +
+            '<div class="merchant-item-icon" style="--item-color:' + esc(item.color || '#f6cf78') + ';">' + renderIconHtml(mSrc, item.icon || '🧪', 'merchant-img', mName) + '</div>' +
             '<div style="min-width:0;">' +
-              '<div class="merchant-item-name">' + esc(item.name) + '</div>' +
-              '<div style="font-size:11.5px;font-weight:700;color:var(--emerald);">' + esc(item.shortEffect || '') + '</div>' +
+              '<div class="merchant-item-name">' + esc(mName) + '</div>' +
+              '<div style="font-size:11.5px;font-weight:700;color:var(--emerald);">' + esc(mEffect) + '</div>' +
             '</div>' +
           '</div>' +
-          '<div class="merchant-item-desc">' + esc(item.description || '') + '</div>' +
+          '<div class="merchant-item-desc">' + esc(mDesc) + '</div>' +
           '<button type="button" class="merchant-buy-btn' + (isHpCost && !bought ? ' hp-cost' : '') + '"' +
             ' data-buy-merchant="' + idx + '"' + (bought || !canAfford ? ' disabled' : '') + '>' +
             esc(btnLabel) +
@@ -7596,8 +8174,8 @@
       return;
     }
     const isFreshOpen = !el.merchantModal.classList.contains('visible');
-    if (isFreshOpen) {
-      el.merchantBubbleTxt.textContent = payload.greeting || MERCHANT_GREETINGS[Math.floor(Math.random() * MERCHANT_GREETINGS.length)];
+    if (isFreshOpen || (payload.greeting && (!ui.currentMerchant || payload.greeting !== ui.currentMerchant.greeting))) {
+      el.merchantBubbleTxt.textContent = payload.greeting || pickMerchantGreeting(payload);
     }
     renderMerchantModal(payload);
     el.merchantModal.classList.add('visible');
@@ -7613,6 +8191,33 @@
   }
 
   /* ==================== PACT ALTAR MODAL ==================== */
+  function renderPactModal(payload) {
+    if (!payload || !Array.isArray(payload.offers) || payload.offers.length === 0) return;
+    const hp = Math.max(0, Math.ceil(Number(payload.hp) || 0));
+    const maxHp = Math.max(1, Math.ceil(Number(payload.maxHp) || 100));
+    el.pactHpVal.textContent = hp + ' / ' + maxHp;
+
+    el.pactOffersGrid.innerHTML = payload.offers.map((offer, idx) => {
+      const pDef = offer.id && Data && Data.PACT_OFFERS_BY_ID ? Data.PACT_OFFERS_BY_ID[offer.id] : null;
+      const pName = (pDef && pDef.name) || offer.name;
+      const pDesc = (pDef && pDef.description) || offer.description || '';
+      const pGain = (pDef && pDef.rewardText) || offer.rewardText || '';
+      const pCost = (pDef && pDef.costText) || offer.costText || '';
+      return (
+        '<div class="pact-card">' +
+          '<div class="pact-card-title">' +
+            '<span style="font-size:24px;">' + esc(offer.icon || '🔮') + '</span>' +
+            '<span>' + esc(pName) + '</span>' +
+          '</div>' +
+          '<div style="font-size:12px;color:var(--text-soft);line-height:1.38;">' + esc(pDesc) + '</div>' +
+          '<div class="pact-gain">' + esc(tr('✨ ZYSK: ', '✨ GAIN: ')) + esc(pGain) + '</div>' +
+          '<div class="pact-cost">' + esc(tr('🩸 CENA: ', '🩸 COST: ')) + esc(pCost) + '</div>' +
+          '<button type="button" class="pact-accept-btn" data-accept-pact="' + idx + '">' + esc(tr('⚡ Zawrzyj Pakt', '⚡ Seal Pact')) + '</button>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
   function onPactOpen(payload) {
     if (!payload || !Array.isArray(payload.offers) || payload.offers.length === 0) {
       ui.currentPact = null;
@@ -7620,23 +8225,7 @@
       return;
     }
     ui.currentPact = payload;
-    const hp = Math.max(0, Math.ceil(Number(payload.hp) || 0));
-    const maxHp = Math.max(1, Math.ceil(Number(payload.maxHp) || 100));
-    el.pactHpVal.textContent = hp + ' / ' + maxHp;
-
-    el.pactOffersGrid.innerHTML = payload.offers.map((offer, idx) => (
-      '<div class="pact-card">' +
-        '<div class="pact-card-title">' +
-          '<span style="font-size:24px;">' + esc(offer.icon || '🔮') + '</span>' +
-          '<span>' + esc(offer.name) + '</span>' +
-        '</div>' +
-        '<div style="font-size:12px;color:var(--text-soft);line-height:1.38;">' + esc(offer.description || '') + '</div>' +
-        '<div class="pact-gain">✨ ZYSK: ' + esc(offer.rewardText || '') + '</div>' +
-        '<div class="pact-cost">🩸 CENA: ' + esc(offer.costText || '') + '</div>' +
-        '<button type="button" class="pact-accept-btn" data-accept-pact="' + idx + '">⚡ Zawrzyj Pakt</button>' +
-      '</div>'
-    )).join('');
-
+    renderPactModal(payload);
     el.pactModal.classList.add('visible');
   }
 
@@ -7650,12 +8239,9 @@
   }
 
   /* ==================== PAUSE MODAL ==================== */
-  function onPauseChange(paused, buildSummary) {
-    if (!paused) {
-      el.pauseModal.classList.remove('visible');
-      return;
-    }
+  function renderPauseModal(buildSummary) {
     syncAudioButtons();
+    syncLangControls();
     if (Store) {
       const savedSettings = Store.getState().settings || {};
       const savedAlpha = savedSettings.vfxOpacity;
@@ -7667,58 +8253,88 @@
 
     const bs = buildSummary || {};
     const st = bs.stats || {};
-    const metaParts = [st.foxName, st.stageName, st.modeName].filter(Boolean);
-    el.pauseMetaLine.textContent = metaParts.length ? metaParts.join(' • ') : 'Podgląd obecnego zestawu zaklęć i statystyk';
+    const sel = ui.lastRunSelection || {};
+    const liveFox = sel.foxId && Data && Data.getFox ? Data.getFox(sel.foxId) : null;
+    const liveStage = sel.stageId && Data && Data.getStage ? Data.getStage(sel.stageId) : null;
+    const liveMode = sel.modeId && Data && Data.getSessionMode ? Data.getSessionMode(sel.modeId) : null;
+    const foxName = (liveFox && liveFox.name) || st.foxName || '';
+    const stageName = (liveStage && liveStage.name) || st.stageName || '';
+    const modeName = (liveMode && liveMode.name) || st.modeName || '';
+
+    const metaParts = [foxName, stageName, modeName].filter(Boolean);
+    el.pauseMetaLine.textContent = metaParts.length
+      ? metaParts.join(' • ')
+      : tr('Podgląd obecnego zestawu zaklęć i statystyk', 'Overview of your current spells and stats');
     if (el.pauseStatsTitle) {
-      el.pauseStatsTitle.textContent = st.foxName ? ('📜 Statystyki: ' + st.foxName) : '📜 Statystyki Bohatera';
+      el.pauseStatsTitle.textContent = foxName
+        ? trf('📜 Statystyki: {name}', '📜 Stats: {name}', { name: foxName })
+        : tr('📜 Statystyki Bohatera', '📜 Hero Statistics');
     }
 
     const buildRows = [];
     (bs.weapons || []).forEach((w) => {
       const evo = Boolean(w.evolved);
+      const wDef = Data && Data.WEAPONS ? Data.WEAPONS[w.id] : null;
+      const eDef = evo && Data && Data.EVOLUTIONS
+        ? (w.evoId ? Data.EVOLUTIONS[w.evoId] : (Data.EVOLUTIONS_LIST || []).find((e) => e.weaponId === w.id))
+        : null;
+      const displayName = evo
+        ? ((eDef && eDef.name) || w.evoName || (wDef && wDef.name) || w.name)
+        : ((wDef && wDef.name) || w.name);
       const wSrc = resolveItemIconSrc(w);
       buildRows.push(
         '<div class="build-item-row' + (evo ? ' evo' : '') + '">' +
-          '<span style="display:inline-flex;align-items:center;gap:4px;">' + renderIconHtml(wSrc, w.icon || '✨', 'inline-ico-img', w.name) + '<strong>' + esc(evo ? (w.evoName || w.name) : w.name) + '</strong></span>' +
-          '<span>' + (evo ? '★ EWOLUCJA' : ('Poz. ' + (w.level || 1))) + '</span>' +
+          '<span style="display:inline-flex;align-items:center;gap:4px;">' + renderIconHtml(wSrc, w.icon || '✨', 'inline-ico-img', displayName) + '<strong>' + esc(displayName) + '</strong></span>' +
+          '<span>' + esc(evo ? tr('★ EWOLUCJA', '★ EVOLUTION') : trf('Poz. {lvl}', 'Lv. {lvl}', { lvl: w.level || 1 })) + '</span>' +
         '</div>'
       );
     });
     (bs.passives || []).forEach((p) => {
+      const pDef = Data && Data.PASSIVES ? Data.PASSIVES[p.id] : null;
+      const pName = (pDef && pDef.name) || p.name;
       buildRows.push(
         '<div class="build-item-row">' +
-          '<span>' + esc(p.icon || '🔮') + ' ' + esc(p.name) + '</span>' +
-          '<span>Poz. ' + (p.level || 1) + '</span>' +
+          '<span>' + esc(p.icon || '🔮') + ' ' + esc(pName) + '</span>' +
+          '<span>' + esc(trf('Poz. {lvl}', 'Lv. {lvl}', { lvl: p.level || 1 })) + '</span>' +
         '</div>'
       );
     });
     el.pauseBuildList.innerHTML = buildRows.length
       ? buildRows.join('')
-      : '<div style="font-size:12px;color:var(--text-muted);">Brak danych o ekwipunku</div>';
+      : '<div style="font-size:12px;color:var(--text-muted);">' + esc(tr('Brak danych o ekwipunku', 'No loadout data')) + '</div>';
 
     const rawCrit = Number(st.critChance) || 0;
     const critPct = rawCrit > 0 && rawCrit <= 1 ? Math.round(rawCrit * 100) : Math.round(rawCrit);
     const statItems = [
-      ['Obrażenia', '×' + (Number(st.dmgMult) || 1).toFixed(2)],
-      ['Szybkość', Math.round(Number(st.speed) || 200) + ''],
-      ['Szansa Kryta', critPct + '%'],
-      ['Odnowienie', Math.round((Number(st.cdMult) || 1) * 100) + '%'],
-      ['Obszar', '×' + (Number(st.areaMult) || 1).toFixed(2)],
-      ['Odrodzenia', String(st.revivesLeft || 0)],
-      ['Pokonani', formatNumber(st.kills || 0)],
-      ['Pył w rundzie', '✨ ' + formatNumber(st.stardustInRun || 0)]
+      [tr('Obrażenia', 'Damage'), '×' + (Number(st.dmgMult) || 1).toFixed(2)],
+      [tr('Szybkość', 'Speed'), Math.round(Number(st.speed) || 200) + ''],
+      [tr('Szansa Kryta', 'Crit Chance'), critPct + '%'],
+      [tr('Odnowienie', 'Cooldown'), Math.round((Number(st.cdMult) || 1) * 100) + '%'],
+      [tr('Obszar', 'Area'), '×' + (Number(st.areaMult) || 1).toFixed(2)],
+      [tr('Odrodzenia', 'Revives'), String(st.revivesLeft || 0)],
+      [tr('Pokonani', 'Defeated'), formatNumber(st.kills || 0)],
+      [tr('Pył w rundzie', 'Run Dust'), '✨ ' + formatNumber(st.stardustInRun || 0)]
     ];
     el.pauseStatsGrid.innerHTML = statItems.map(([k, v]) => (
       '<div class="stat-kv"><span class="stat-k">' + esc(k) + '</span><span class="stat-v">' + esc(v) + '</span></div>'
     )).join('');
+  }
 
+  function onPauseChange(paused, buildSummary) {
+    if (!paused) {
+      el.pauseModal.classList.remove('visible');
+      return;
+    }
+    ui.lastPauseSummary = buildSummary || ui.lastPauseSummary || {};
+    renderPauseModal(ui.lastPauseSummary);
     el.pauseModal.classList.add('visible');
   }
 
   /* ==================== RUN SUMMARY MODAL ==================== */
-  function onRunEnd(summary) {
+  function renderRunSummary(summary, opts) {
     if (!summary) return;
-    closeAllModals();
+    const skipCountAnim = Boolean(opts && opts.skipCountAnim);
+    ui.lastRunSummary = summary;
 
     const victory = Boolean(summary.victory);
     const elapsed = Number(summary.elapsed ?? summary.durationSec ?? 0) || 0;
@@ -7730,22 +8346,24 @@
     const mode = Data.getSessionMode(summary.modeId || ui.selectedModeId);
     const metaRes = summary.metaResult || {};
 
-    el.summaryTitle.textContent = victory ? '👑 Zwycięstwo na Polanie!' : '🌙 Koniec Wyprawy';
+    el.summaryTitle.textContent = victory
+      ? tr('👑 Zwycięstwo na Polanie!', '👑 Victory in the Glade!')
+      : tr('🌙 Koniec Wyprawy', '🌙 Expedition Ended');
     const subParts = [
-      summary.foxName || fox.name,
-      summary.stageName || stage.name,
-      summary.modeName || mode.name
-    ];
+      (fox && fox.name) || summary.foxName,
+      (stage && stage.name) || summary.stageName,
+      (mode && mode.name) || summary.modeName
+    ].filter(Boolean);
     if (!victory && summary.causeOfDeath) {
-      subParts.push('Pokonany przez: ' + summary.causeOfDeath);
+      subParts.push(trf('Pokonany przez: {cause}', 'Defeated by: {cause}', { cause: summary.causeOfDeath }));
     }
     el.summarySub.textContent = subParts.join(' • ');
 
     el.summaryStatsGrid.innerHTML = [
-      [formatTime(elapsed), 'Czas przetrwania'],
-      ['Poz. ' + level, 'Osiągnięty poziom'],
-      [formatNumber(kills), 'Pokonani wrogowie'],
-      [formatNumber(score), 'Wynik punktowy']
+      [formatTime(elapsed), tr('Czas przetrwania', 'Survival Time')],
+      [trf('Poz. {lvl}', 'Lv. {lvl}', { lvl: level }), tr('Osiągnięty poziom', 'Level Reached')],
+      [formatNumber(kills), tr('Pokonani wrogowie', 'Enemies Defeated')],
+      [formatNumber(score), tr('Wynik punktowy', 'Final Score')]
     ].map(([v, l]) => (
       '<div class="summary-stat-card"><div class="summary-stat-val">' + esc(v) + '</div><div class="summary-stat-lbl">' + esc(l) + '</div></div>'
     )).join('');
@@ -7784,7 +8402,7 @@
       const wd = Data.WEAPONS && Data.WEAPONS[wid];
       if (wd) {
         trophies.push(
-          '<span class="summary-trophy-pill" style="border-color:#7ef2a6;color:#d6ffea;">🔓 Odblokowano broń: ' +
+          '<span class="summary-trophy-pill" style="border-color:#7ef2a6;color:#d6ffea;">' + esc(tr('🔓 Odblokowano broń: ', '🔓 Weapon unlocked: ')) +
             renderIconHtml(wd.iconSrc, wd.icon, 'inline-ico-img', wd.name) +
             esc(wd.name) +
           '</span>'
@@ -7801,7 +8419,7 @@
         .slice(0, 2);
       nextUnlocks.forEach((x) => {
         trophies.push(
-          '<span class="summary-trophy-pill next-unlock" title="' + esc(x.info.requirementText || '') + '">🔒 Następna: ' +
+          '<span class="summary-trophy-pill next-unlock" title="' + esc(x.info.requirementText || '') + '">' + esc(tr('🔒 Następna: ', '🔒 Next up: ')) +
             renderIconHtml(x.w.iconSrc, x.w.icon, 'inline-ico-img', x.w.name) +
             esc(x.w.name) + ' — ' + esc(x.info.label || x.info.shortReq || '') +
             ' <span class="next-unlock-bar"><span style="width:' + Math.round(x.pct * 100) + '%"></span></span>' +
@@ -7825,15 +8443,28 @@
         const evo = Boolean(ws.evolved);
         const barColor = ws.color || (evo ? '#ffe484' : '#7ee3ff');
         const wsSrc = resolveItemIconSrc(ws);
+        let wsName = ws.name || ws.id;
+        if (Data) {
+          if (ws.category === 'synergy' && Data.SYNERGIES_BY_ID && Data.SYNERGIES_BY_ID[ws.id]) {
+            wsName = tr('Synergia: ', 'Synergy: ') + Data.SYNERGIES_BY_ID[ws.id].name;
+          } else if (evo && Data.EVOLUTIONS && Data.EVOLUTIONS[ws.id]) {
+            wsName = Data.EVOLUTIONS[ws.id].name;
+          } else if (Data.WEAPONS && Data.WEAPONS[ws.id]) {
+            wsName = Data.WEAPONS[ws.id].name;
+          } else if (ws.id === 'ultimate' && Data.getUltimate && fox) {
+            const uDef = Data.getUltimate(fox.id);
+            if (uDef && uDef.name) wsName = uDef.name;
+          }
+        }
         return (
           '<div class="dps-row">' +
             '<div class="dps-row-top">' +
               '<span class="dps-name' + (evo ? ' evolved' : '') + '">' +
-                renderIconHtml(wsSrc, ws.icon || '✨', 'dps-ico-img', ws.name || ws.id) +
-                '<span>' + esc(ws.name || ws.id) + (evo ? ' ★' : '') + '</span>' +
+                renderIconHtml(wsSrc, ws.icon || '✨', 'dps-ico-img', wsName) +
+                '<span>' + esc(wsName) + (evo ? ' ★' : '') + '</span>' +
               '</span>' +
               '<span class="dps-metrics">' +
-                '<span>Obrażenia: <strong>' + formatNumber(dmg) + '</strong></span>' +
+                '<span>' + esc(tr('Obrażenia: ', 'Damage: ')) + '<strong>' + formatNumber(dmg) + '</strong></span>' +
                 '<span>DPS: <strong>' + formatNumber(dps) + '/s</strong></span>' +
                 '<span>⚔️ <strong>' + formatNumber(wkills) + '</strong></span>' +
               '</span>' +
@@ -7854,21 +8485,25 @@
     const baseEarned = Math.floor(Number(summary.stardustEarned ?? metaRes.stardustEarned ?? 0) || 0);
     const totalDisplayed = baseEarned + dailyBonus;
     const vaultTotal = Store ? Store.getState().stardust : (metaRes.totalStardust || 0);
-    (function animateDustCountUp(targetVal) {
-      if (targetVal <= 0) {
-        el.summaryDustTotal.textContent = '+0 ✨';
-        return;
-      }
-      const startTs = performance.now();
-      const dur = 750;
-      function tick(now) {
-        const p = Math.min(1, (now - startTs) / dur);
-        const eased = 1 - Math.pow(1 - p, 3);
-        el.summaryDustTotal.textContent = '+' + formatNumber(Math.round(targetVal * eased)) + ' ✨';
-        if (p < 1) requestAnimationFrame(tick);
-      }
-      requestAnimationFrame(tick);
-    })(totalDisplayed);
+    if (skipCountAnim) {
+      el.summaryDustTotal.textContent = '+' + formatNumber(totalDisplayed) + ' ✨';
+    } else {
+      (function animateDustCountUp(targetVal) {
+        if (targetVal <= 0) {
+          el.summaryDustTotal.textContent = '+0 ✨';
+          return;
+        }
+        const startTs = performance.now();
+        const dur = 750;
+        function tick(now) {
+          const p = Math.min(1, (now - startTs) / dur);
+          const eased = 1 - Math.pow(1 - p, 3);
+          el.summaryDustTotal.textContent = '+' + formatNumber(Math.round(targetVal * eased)) + ' ✨';
+          if (p < 1) requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+      })(totalDisplayed);
+    }
     el.summaryVaultDust.textContent = formatNumber(vaultTotal);
 
     const bonuses = Store ? Store.getMetaBonuses() : { stardustMult: 1 };
@@ -7879,53 +8514,65 @@
     const dmTotals = Data.computeDarkMoonTotals ? Data.computeDarkMoonTotals(dmIds) : { level: 0, stardustBonusPct: 0, stardustMult: 1 };
     const dmLevel = Math.max(dmTotals.level, Number(summary.darkMoonLevel ?? metaRes.darkMoonLevel ?? 0) || 0);
 
-    const bd = summary.stardustBreakdown || metaRes.stardustBreakdown || (
-      typeof Data.calculateRunStardustBreakdown === 'function'
-        ? Data.calculateRunStardustBreakdown({
-            stageId: stage.id,
-            foxId: fox.id,
-            modeId: mode.id,
-            victory,
-            durationSec: elapsed,
-            kills,
-            bossKills: bossCount,
-            stardustCollected: Math.floor(Number(summary.stardustInRun) || 0),
-            bonusStardustMult: Number(summary.bonusStardustMult) || 1.0,
-            darkMoonIds: dmIds,
-            darkMoonMult: dmTotals.stardustMult
-          }, bonuses)
-        : null
-    );
+    const origBd = summary.stardustBreakdown || metaRes.stardustBreakdown || null;
+    const bd = (!skipCountAnim && origBd && Array.isArray(origBd.chips) && origBd.chips.length > 0)
+      ? origBd
+      : (typeof Data.calculateRunStardustBreakdown === 'function'
+          ? Data.calculateRunStardustBreakdown({
+              stageId: stage.id,
+              foxId: fox.id,
+              modeId: mode.id,
+              victory,
+              isEndlessContinuation: Boolean(origBd && origBd.isEndlessDelta),
+              durationSec: elapsed,
+              kills,
+              bossKills: bossCount,
+              stardustCollected: Math.floor(Number(summary.stardustInRun) || 0),
+              bonusStardustMult: Number(summary.bonusStardustMult) || 1.0,
+              darkMoonIds: dmIds,
+              darkMoonLevel: dmLevel,
+              darkMoonMult: dmTotals.stardustMult
+            }, bonuses)
+          : origBd);
 
     const breakdownChips = [];
-    if (bd) {
-      if (bd.isEndlessDelta) breakdownChips.push('∞ Premia Nieskończonego');
-      if (bd.timePart > 0 || !bd.isEndlessDelta) breakdownChips.push('Czas: <strong>+' + bd.timePart + '</strong>');
-      if (bd.killPart > 0 || !bd.isEndlessDelta) breakdownChips.push('Wrogowie: <strong>+' + bd.killPart + '</strong>');
-      if (bd.bossPart > 0) breakdownChips.push('Bossowie: <strong>+' + bd.bossPart + '</strong>');
-      if (bd.victoryPart > 0) breakdownChips.push('Zwycięstwo: <strong>+' + bd.victoryPart + '</strong>');
-      if (bd.stageMult !== 1) breakdownChips.push('Etap: <strong>×' + bd.stageMult + '</strong>');
-      if (bd.modeMult !== 1) breakdownChips.push('Tryb: <strong>×' + bd.modeMult + '</strong>');
+    if (bd && Array.isArray(bd.chips) && bd.chips.length > 0) {
+      bd.chips.forEach((ch) => {
+        if (!ch || !ch.label) return;
+        if (ch.value) {
+          breakdownChips.push(esc(ch.label) + ': <strong>' + esc(ch.value) + '</strong>');
+        } else {
+          breakdownChips.push(esc(ch.label));
+        }
+      });
+    } else if (bd) {
+      if (bd.isEndlessDelta) breakdownChips.push(esc(tr('∞ Premia Nieskończonego', '∞ Endless Bonus')));
+      if (bd.timePart > 0 || !bd.isEndlessDelta) breakdownChips.push(esc(tr('Czas', 'Time')) + ': <strong>+' + bd.timePart + '</strong>');
+      if (bd.killPart > 0 || !bd.isEndlessDelta) breakdownChips.push(esc(tr('Wrogowie', 'Enemies')) + ': <strong>+' + bd.killPart + '</strong>');
+      if (bd.bossPart > 0) breakdownChips.push(esc(tr('Bossowie', 'Bosses')) + ': <strong>+' + bd.bossPart + '</strong>');
+      if (bd.victoryPart > 0) breakdownChips.push(esc(tr('Zwycięstwo', 'Victory')) + ': <strong>+' + bd.victoryPart + '</strong>');
+      if (bd.stageMult !== 1) breakdownChips.push(esc(tr('Etap', 'Stage')) + ': <strong>×' + bd.stageMult + '</strong>');
+      if (bd.modeMult !== 1) breakdownChips.push(esc(tr('Tryb', 'Mode')) + ': <strong>×' + bd.modeMult + '</strong>');
       if (bd.foxBonus > 0) breakdownChips.push(esc(fox.name) + ': <strong>+' + Math.round(bd.foxBonus * 100) + '%</strong>');
-      if (bd.metaBonus > 0) breakdownChips.push('Kapliczka: <strong>+' + Math.round(bd.metaBonus * 100) + '%</strong>');
-      if (bd.extraBonus > 0) breakdownChips.push('Sakiewka / Pakt: <strong>+' + Math.round(bd.extraBonus * 100) + '%</strong>');
+      if (bd.metaBonus > 0) breakdownChips.push(esc(tr('Kapliczka', 'Shrine')) + ': <strong>+' + Math.round(bd.metaBonus * 100) + '%</strong>');
+      if (bd.extraBonus > 0) breakdownChips.push(esc(tr('Sakiewka / Pakt', 'Pouch / Pact')) + ': <strong>+' + Math.round(bd.extraBonus * 100) + '%</strong>');
       if (dmLevel > 0) {
-        const dmMultStr = bd.darkMoonMult > 1 ? ('×' + bd.darkMoonMult.toFixed(2)) : ('Poz. ' + dmLevel);
-        breakdownChips.push('🌙 Mroczny Księżyc (' + dmLevel + '): <strong>' + dmMultStr + '</strong>');
+        const dmMultStr = bd.darkMoonMult > 1 ? ('×' + bd.darkMoonMult.toFixed(2)) : trf('Poz. {lvl}', 'Lv. {lvl}', { lvl: dmLevel });
+        breakdownChips.push(esc(trf('🌙 Mroczny Księżyc ({lvl})', '🌙 Dark Moon ({lvl})', { lvl: dmLevel })) + ': <strong>' + esc(dmMultStr) + '</strong>');
       }
       if (bd.base > 0 && Math.abs(bd.rewardMult - 1) > 0.005) {
-        breakdownChips.push('Baza ×' + bd.rewardMult.toFixed(2) + ': <strong>+' + bd.baseReward + '</strong>');
+        breakdownChips.push(esc(trf('Baza ×{m}', 'Base ×{m}', { m: bd.rewardMult.toFixed(2) })) + ': <strong>+' + bd.baseReward + '</strong>');
       }
       if (bd.directCollected > 0) {
         const ratePct = Math.round(bd.directRate * 100);
-        breakdownChips.push('Pył z rundy (' + ratePct + '% z ' + bd.directCollected + '): <strong>+' + bd.directPart + '</strong>');
+        breakdownChips.push(esc(trf('Pył z rundy ({pct}% z {n})', 'Run Dust ({pct}% of {n})', { pct: ratePct, n: bd.directCollected })) + ': <strong>+' + bd.directPart + '</strong>');
       }
       if (bd.minFloorApplied) {
-        breakdownChips.push('Min. nagroda: <strong>' + bd.total + ' ✨</strong>');
+        breakdownChips.push(esc(tr('Min. nagroda', 'Min. reward')) + ': <strong>' + bd.total + ' ✨</strong>');
       }
     }
     if (dailyBonus > 0) {
-      breakdownChips.push('📅 Wyzwanie Dnia: <strong>+' + dailyBonus + ' ✨</strong>');
+      breakdownChips.push(esc(tr('📅 Wyzwanie Dnia', '📅 Daily Challenge')) + ': <strong>+' + dailyBonus + ' ✨</strong>');
     }
 
     el.summaryDustBreakdown.innerHTML = breakdownChips.map((c) => '<span class="dust-chip">' + c + '</span>').join('');
@@ -7933,32 +8580,50 @@
     // Unlock notifications
     const banners = [];
     if (metaRes.dailyFirstCompletion && dailyBonus > 0) {
-      banners.push('<div class="unlock-banner ach">📅 Ukończono dzisiejsze Wyzwanie Dnia! Premia: <strong>+' + dailyBonus + ' ✨ Gwiezdnego Pyłu</strong>!</div>');
+      banners.push('<div class="unlock-banner ach">' + trf(
+        '📅 Ukończono dzisiejsze Wyzwanie Dnia! Premia: <strong>+{n} ✨ Gwiezdnego Pyłu</strong>!',
+        '📅 Today\'s Daily Challenge completed! Bonus: <strong>+{n} ✨ Stardust</strong>!',
+        { n: dailyBonus }
+      ) + '</div>');
     }
     if (victory && dmLevel > 0) {
-      banners.push('<div class="unlock-banner">🌙 Pokonano Mroczny Księżyc (Poz. ' + dmLevel + ') na etapie <strong>' + esc(stage.name) + '</strong>!</div>');
+      banners.push('<div class="unlock-banner">' + trf(
+        '🌙 Pokonano Mroczny Księżyc (Poz. {lvl}) na etapie <strong>{stage}</strong>!',
+        '🌙 Conquered Dark Moon (Lv. {lvl}) on <strong>{stage}</strong>!',
+        { lvl: dmLevel, stage: esc(stage.name) }
+      ) + '</div>');
     }
     if (metaRes.newlyUnlockedStageId) {
       const ns = Data.getStage(metaRes.newlyUnlockedStageId);
       if (ns) {
-        banners.push('<div class="unlock-banner">🗺️ Odblokowano nową krainę: <strong>' + esc(ns.roman + '. ' + ns.name) + '</strong>!</div>');
+        banners.push('<div class="unlock-banner">' + trf(
+          '🗺️ Odblokowano nową krainę: <strong>{name}</strong>!',
+          '🗺️ New realm unlocked: <strong>{name}</strong>!',
+          { name: esc(ns.roman + '. ' + ns.name) }
+        ) + '</div>');
       }
     }
-    const newAchs = Array.isArray(metaRes.newlyUnlockedAchievementDefs) && metaRes.newlyUnlockedAchievementDefs.length
-      ? metaRes.newlyUnlockedAchievementDefs
-      : (Array.isArray(metaRes.newlyUnlockedAchievements) ? metaRes.newlyUnlockedAchievements.map((id) => Data.ACHIEVEMENTS_BY_ID[id]).filter(Boolean) : []);
+    const newAchIds = Array.isArray(metaRes.newlyUnlockedAchievements)
+      ? metaRes.newlyUnlockedAchievements
+      : (Array.isArray(metaRes.newlyUnlockedAchievementDefs) ? metaRes.newlyUnlockedAchievementDefs.map((a) => a && a.id).filter(Boolean) : []);
+    const newAchs = newAchIds.map((id) => Data.ACHIEVEMENTS_BY_ID && Data.ACHIEVEMENTS_BY_ID[id]).filter(Boolean);
     if (newAchs.length > 0) {
       const names = newAchs.map((a) => a.icon + ' ' + a.name + ' (+' + a.reward + ' ✨)').join(', ');
-      banners.push('<div class="unlock-banner ach">🏆 Nowe osiągnięcia do odbioru: ' + esc(names) + '</div>');
+      banners.push('<div class="unlock-banner ach">' + esc(trf('🏆 Nowe osiągnięcia do odbioru: {names}', '🏆 New achievements ready to claim: {names}', { names })) + '</div>');
     }
     if (Array.isArray(metaRes.newlyDiscoveredEvolutions) && metaRes.newlyDiscoveredEvolutions.length > 0) {
-      banners.push('<div class="unlock-banner ach">📖 Zapisano nowe legendarne ewolucje w Księdze Kronik!</div>');
+      banners.push('<div class="unlock-banner ach">' + esc(tr('📖 Zapisano nowe legendarne ewolucje w Księdze Kronik!', '📖 New legendary evolutions recorded in the Chronicle!')) + '</div>');
     }
     el.summaryUnlockBanners.innerHTML = banners.join('');
 
     // Endless button shown on Victory (before endless already ended)
     el.summaryEndlessBtn.style.display = (victory && !summary.endlessReached) ? 'inline-flex' : 'none';
+  }
 
+  function onRunEnd(summary) {
+    if (!summary) return;
+    closeAllModals();
+    renderRunSummary(summary, { skipCountAnim: false });
     updateHubBadgesAndDust();
     el.summaryModal.classList.add('visible');
   }
@@ -7971,18 +8636,18 @@
     el.importSaveInput.value = jsonStr;
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       navigator.clipboard.writeText(jsonStr).then(() => {
-        setSaveStatus('✓ Skopiowano kod zapisu JSON do schowka!', true);
-        showToast('📋 Skopiowano zapis do schowka!', 'gold');
+        setSaveStatus(tr('✓ Skopiowano kod zapisu JSON do schowka!', '✓ Save JSON code copied to clipboard!'), true);
+        showToast(tr('📋 Skopiowano zapis do schowka!', '📋 Save copied to clipboard!'), 'gold');
       }).catch(() => {
         el.importSaveInput.select();
         try { document.execCommand('copy'); } catch (_) {}
-        setSaveStatus('✓ Kod zapisu wstawiony do pola poniżej (skopiuj Ctrl+C).', true);
+        setSaveStatus(tr('✓ Kod zapisu wstawiony do pola poniżej (skopiuj Ctrl+C).', '✓ Save code placed in the box below (copy with Ctrl+C).'), true);
       });
     } else {
       el.importSaveInput.select();
       try { document.execCommand('copy'); } catch (_) {}
-      setSaveStatus('✓ Kod zapisu gotowy w polu poniżej (skopiowano).', true);
-      showToast('📋 Zapis wyeksportowany!', 'gold');
+      setSaveStatus(tr('✓ Kod zapisu gotowy w polu poniżej (skopiowano).', '✓ Save code ready in the box below (copied).'), true);
+      showToast(tr('📋 Zapis wyeksportowany!', '📋 Save exported!'), 'gold');
     }
   }
 
@@ -7990,7 +8655,7 @@
     if (!Store || typeof Store.exportSaveJson !== 'function') return;
     Audio.uiClick();
     const jsonStr = Store.exportSaveJson();
-    const dateKey = Data.formatDateKey ? Data.formatDateKey(new Date()) : 'zapis';
+    const dateKey = Data.formatDateKey ? Data.formatDateKey(new Date()) : 'save';
     const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -8000,8 +8665,8 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setSaveStatus('✓ Pobrano plik zapisu: lisek_kroniki_' + dateKey + '.json', true);
-    showToast('💾 Pobrano plik zapisu .json!', 'gold');
+    setSaveStatus(trf('✓ Pobrano plik zapisu: {file}', '✓ Downloaded save file: {file}', { file: 'lisek_kroniki_' + dateKey + '.json' }), true);
+    showToast(tr('💾 Pobrano plik zapisu .json!', '💾 Downloaded .json save file!'), 'gold');
   }
 
   function syncImportUndoBtn() {
@@ -8021,6 +8686,9 @@
       if (typeof st.settings.reducedFx === 'boolean') {
         applyReducedFx(st.settings.reducedFx, true);
       }
+      if (st.settings.lang && typeof I18n.setLang === 'function') {
+        I18n.setLang(st.settings.lang, { syncMeta: false });
+      }
     }
     syncAudioButtons();
     renderAllHub();
@@ -8039,17 +8707,24 @@
       const wCnt = Array.isArray(st.unlockedWeapons) ? st.unlockedWeapons.length : 0;
       const aCnt = Array.isArray(st.unlockedAchievements) ? st.unlockedAchievements.length : 0;
       setSaveStatus(
-        '✓ Zapis wczytany! ✨ Pył: ' + formatNumber(st.stardust) + ' · ' +
-        'Bohaterowie: ' + st.unlockedFoxes.length + ' · ' +
-        'Krainy: ' + st.unlockedStages.length + ' · ' +
-        'Bronie: ' + wCnt + ' · Osiągnięcia: ' + aCnt + '.',
+        trf(
+          '✓ Zapis wczytany! ✨ Pył: {dust} · Bohaterowie: {heroes} · Krainy: {stages} · Bronie: {weapons} · Osiągnięcia: {achs}.',
+          '✓ Save loaded! ✨ Dust: {dust} · Heroes: {heroes} · Realms: {stages} · Weapons: {weapons} · Achievements: {achs}.',
+          {
+            dust: formatNumber(st.stardust),
+            heroes: st.unlockedFoxes.length,
+            stages: st.unlockedStages.length,
+            weapons: wCnt,
+            achs: aCnt
+          }
+        ),
         true
       );
-      showToast('📥 Wczytano zapis kronik!', 'gold');
+      showToast(tr('📥 Wczytano zapis kronik!', '📥 Chronicle save loaded!'), 'gold');
     } else {
-      const errMsg = (res && res.error) ? res.error : 'Nie udało się wczytać zapisu.';
+      const errMsg = (res && res.error) ? res.error : tr('Nie udało się wczytać zapisu.', 'Failed to load save data.');
       setSaveStatus('✖ ' + errMsg, false);
-      showToast('✖ Błąd importu zapisu!', 'danger');
+      showToast(tr('✖ Błąd importu zapisu!', '✖ Save import error!'), 'danger');
     }
   }
 
@@ -8061,10 +8736,13 @@
       const st = Store.getState();
       applyImportedStateToUI(st);
       syncImportUndoBtn();
-      setSaveStatus('↩️ Przywrócono poprzedni zapis sprzed importu (✨ ' + formatNumber(st.stardust) + ' Pyłu).', true);
-      showToast('↩️ Cofnięto import zapisu!', 'gold');
+      setSaveStatus(
+        trf('↩️ Przywrócono poprzedni zapis sprzed importu (✨ {dust} Pyłu).', '↩️ Restored previous save from before import (✨ {dust} Dust).', { dust: formatNumber(st.stardust) }),
+        true
+      );
+      showToast(tr('↩️ Cofnięto import zapisu!', '↩️ Save import undone!'), 'gold');
     } else {
-      setSaveStatus('✖ ' + ((res && res.error) || 'Brak kopii zapasowej.'), false);
+      setSaveStatus('✖ ' + ((res && res.error) || tr('Brak kopii zapasowej.', 'No backup available.')), false);
       syncImportUndoBtn();
     }
   }
@@ -8089,12 +8767,33 @@
     [el.hubSfxBtn, el.hudSfxBtn, el.pauseSfxBtn].forEach((b) => b.addEventListener('click', handleToggleSfx));
     [el.hubMusicBtn, el.hudMusicBtn, el.pauseMusicBtn].forEach((b) => b.addEventListener('click', handleToggleMusic));
 
+    // Language toggle buttons (Hub top bar & Pause modal) + Settings 3-way selector
+    [el.hubLangBtn, el.pauseLangBtn].forEach((btn) => {
+      if (!btn) return;
+      btn.addEventListener('click', () => {
+        ensureAudioUnlocked();
+        Audio.uiClick();
+        const nextLang = I18n.isEn() ? 'pl' : 'en';
+        I18n.setLang(nextLang);
+      });
+    });
+    if (el.settingsLangGroup) {
+      el.settingsLangGroup.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-lang-pref]');
+        if (!btn) return;
+        ensureAudioUnlocked();
+        Audio.uiClick();
+        I18n.setLang(btn.dataset.langPref);
+      });
+    }
+
     // Settings Modal open / close, Graphics Quality, Reduced FX & live VFX slider
     el.hubSettingsBtn.addEventListener('click', () => {
       ensureAudioUnlocked();
       Audio.uiClick();
       setSaveStatus('', true);
       syncImportUndoBtn();
+      syncLangControls();
       if (Store) {
         const stSettings = Store.getState().settings || {};
         applyVfxOpacity(stSettings.vfxOpacity !== undefined ? stSettings.vfxOpacity : 1.0, false);
@@ -8152,7 +8851,7 @@
         handleImportSaveJson();
       };
       reader.onerror = () => {
-        setSaveStatus('✖ Nie udało się odczytać wybranego pliku.', false);
+        setSaveStatus(tr('✖ Nie udało się odczytać wybranego pliku.', '✖ Could not read the selected file.'), false);
       };
       reader.readAsText(file);
     });
@@ -8221,12 +8920,12 @@
           ui.selectedStageId = stgId;
           Store.updateSelection({ stageId: stgId });
           const stg = Data.getStage(stgId);
-          showToast('🗺️ Odblokowano: ' + stg.name + '!', 'gold');
+          showToast(trf('🗺️ Odblokowano: {name}!', '🗺️ Unlocked: {name}!', { name: stg.name }), 'gold');
           popDustPill();
           renderAllHub();
           if (!Audio.isMusicMuted()) Audio.setBiome(stg.biomeStyle);
         } else {
-          showToast('Za mało Gwiezdnego Pyłu!', 'danger');
+          showToast(tr('Za mało Gwiezdnego Pyłu!', 'Not enough Stardust!'), 'danger');
         }
         return;
       }
@@ -8268,15 +8967,15 @@
           ui.selectedFoxId = foxId;
           Store.updateSelection({ foxId });
           const fox = Data.getFox(foxId);
-          showToast((fox.icon || '🐾') + ' Odblokowano: ' + fox.name + '!', 'gold');
+          showToast(trf('{icon} Odblokowano: {name}!', '{icon} Unlocked: {name}!', { icon: fox.icon || '🐾', name: fox.name }), 'gold');
           if (res.newlyUnlockedAchievements && res.newlyUnlockedAchievements.length > 0) {
             Audio.achievement();
-            showToast('🏆 Nowe osiągnięcie do odbioru!', 'gold');
+            showToast(tr('🏆 Nowe osiągnięcie do odbioru!', '🏆 New achievement ready to claim!'), 'gold');
           }
           popDustPill();
           renderAllHub();
         } else {
-          showToast('Za mało Gwiezdnego Pyłu!', 'danger');
+          showToast(tr('Za mało Gwiezdnego Pyłu!', 'Not enough Stardust!'), 'danger');
         }
         return;
       }
@@ -8304,11 +9003,11 @@
             Audio.shopBuy();
             const sk = Data.getFoxSkin ? Data.getFoxSkin(skinId) : null;
             hubFoxCelebrateUntil = performance.now() + 680;
-            showToast('🎨 Odblokowano skórkę: ' + (sk ? sk.name : skinId) + '!', 'gold');
+            showToast(trf('🎨 Odblokowano skórkę: {name}!', '🎨 Unlocked skin: {name}!', { name: sk ? sk.name : skinId }), 'gold');
             popDustPill();
             renderAllHub();
           } else {
-            showToast('Za mało Gwiezdnego Pyłu!', 'danger');
+            showToast(tr('Za mało Gwiezdnego Pyłu!', 'Not enough Stardust!'), 'danger');
           }
           return;
         }
@@ -8338,7 +9037,7 @@
           window.LisekGame.clearSavedSession();
         }
         refreshResumeSessionBanner();
-        showToast('🗑️ Porzucono zapisaną wyprawę.', 'info');
+        showToast(tr('🗑️ Porzucono zapisaną wyprawę.', '🗑️ Saved expedition discarded.'), 'info');
       });
     }
 
@@ -8358,10 +9057,10 @@
       if (res.ok) {
         Audio.shopBuy();
         const u = Data.META_UPGRADES_BY_ID[id];
-        showToast(u.icon + ' ' + u.name + ' → Poz. ' + res.level + '!', 'gold');
+        showToast(trf('{icon} {name} → Poz. {lvl}!', '{icon} {name} → Lv. {lvl}!', { icon: u.icon, name: u.name, lvl: res.level }), 'gold');
         if (res.newlyUnlockedAchievements && res.newlyUnlockedAchievements.length > 0) {
           Audio.achievement();
-          showToast('🏆 Odblokowano osiągnięcie Błogosławieństwo Kapliczki!', 'gold');
+          showToast(tr('🏆 Odblokowano osiągnięcie Błogosławieństwo Kapliczki!', '🏆 Achievement unlocked: Shrine Blessing!'), 'gold');
         }
         popDustPill();
         renderAllHub();
@@ -8374,7 +9073,7 @@
       const res = Store.refundAllMetaUpgrades();
       if (res.ok && res.refunded > 0) {
         Audio.shopBuy();
-        showToast('♻️ Zwrócono ' + formatNumber(res.refunded) + ' ✨ Gwiezdnego Pyłu!', 'gold');
+        showToast(trf('♻️ Zwrócono {n} ✨ Gwiezdnego Pyłu!', '♻️ Refunded {n} ✨ Stardust!', { n: formatNumber(res.refunded) }), 'gold');
         popDustPill();
         renderAllHub();
       }
@@ -8406,7 +9105,7 @@
       const res = Store.claimAchievement(btn.dataset.claimAch);
       if (res.ok) {
         Audio.achievement();
-        showToast('🏆 Odebrano +' + res.reward + ' ✨ Gwiezdnego Pyłu!', 'gold');
+        showToast(trf('🏆 Odebrano +{n} ✨ Gwiezdnego Pyłu!', '🏆 Claimed +{n} ✨ Stardust!', { n: res.reward }), 'gold');
         popDustPill();
         renderAllHub();
       }
@@ -8416,7 +9115,7 @@
       const res = Store.claimAllAchievements();
       if (res.ok && res.totalReward > 0) {
         Audio.achievement();
-        showToast('🏆 Odebrano wszystkie nagrody: +' + formatNumber(res.totalReward) + ' ✨!', 'gold');
+        showToast(trf('🏆 Odebrano wszystkie nagrody: +{n} ✨!', '🏆 Claimed all rewards: +{n} ✨!', { n: formatNumber(res.totalReward) }), 'gold');
         popDustPill();
         renderAllHub();
       }
@@ -8639,7 +9338,7 @@
   /* ==================== BOOTSTRAP ==================== */
   function bootstrap() {
     if (!Data || !Store) {
-      el.loadingSub.textContent = 'Błąd ładowania modułu lisek_data.js!';
+      el.loadingSub.textContent = tr('Błąd ładowania modułu lisek_data.js!', 'Failed to load module lisek_data.js!');
       return;
     }
 
@@ -8665,9 +9364,11 @@
         });
       }
     } catch (_) {}
-    syncAudioButtons();
     spawnHubFireflies();
-    renderAllHub();
+    applyUiLocale();
+    if (typeof I18n.onChange === 'function') {
+      I18n.onChange(() => applyUiLocale());
+    }
     bindEvents();
 
     const lbPanel = document.getElementById('leaderboardPanel');
@@ -8692,9 +9393,11 @@
       if (img && info.imgSrc) img.src = info.imgSrc;
       if (tag) {
         const numTxt = info.bossNum ? (' ' + info.bossNum + '/' + info.totalBosses) : '';
-        tag.textContent = info.isFinal ? ('👑 FINAŁOWY BOSS' + numTxt) : ('⚠️ BOSS NADCHODZI' + numTxt);
+        tag.textContent = info.isFinal
+          ? trf('👑 FINAŁOWY BOSS{num}', '👑 FINAL BOSS{num}', { num: numTxt })
+          : trf('⚠️ BOSS NADCHODZI{num}', '⚠️ BOSS APPROACHING{num}', { num: numTxt });
       }
-      if (name) name.textContent = info.name || 'Pradawny Boss';
+      if (name) name.textContent = info.name || tr('Pradawny Boss', 'Ancient Boss');
       if (sub) sub.textContent = info.title || '';
       box.style.setProperty('--boss-col', info.color || '#ffcf66');
       box.classList.add('visible');
@@ -8708,7 +9411,11 @@
         onAssetsProgress(loaded, total) {
           const pct = Math.max(8, Math.min(100, Math.round((loaded / Math.max(1, total)) * 100)));
           el.loadingBarFill.style.width = pct + '%';
-          el.loadingSub.textContent = 'Wczytywanie ilustracji polany: ' + loaded + ' / ' + total;
+          el.loadingSub.textContent = trf(
+            'Wczytywanie ilustracji polany: {loaded} / {total}',
+            'Loading glade illustrations: {loaded} / {total}',
+            { loaded, total }
+          );
           if (loaded >= total) {
             setTimeout(() => el.loadingOverlay.classList.add('hidden'), 180);
           }
@@ -8716,9 +9423,9 @@
         onHudUpdate,
         onLevelUp,
         onEvolution(evoObj) {
-          const name = evoObj && evoObj.name ? evoObj.name : 'Legendarna Ewolucja';
+          const name = evoObj && evoObj.name ? evoObj.name : tr('Legendarna Ewolucja', 'Legendary Evolution');
           const icon = evoObj && evoObj.icon ? evoObj.icon : '✨';
-          showBanner('✨ EWOLUCJA! ' + icon + ' ' + name + '!', 'evo', 4200);
+          showBanner(trf('✨ EWOLUCJA! {icon} {name}!', '✨ EVOLUTION! {icon} {name}!', { icon, name }), 'evo', 4200);
         },
         onBossIntro: showBossIntro,
         onChestOpen,
@@ -8740,7 +9447,7 @@
         const rInfo = window.LisekGame.getRendererInfo();
         const badge = document.getElementById('pwaVersionBadge');
         if (badge && rInfo && rInfo.backend === 'webgl2') {
-          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '5.2.1') + ' • ⚡ WebGL2';
+          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '5.3.0') + ' • ⚡ WebGL2';
         }
       }
       refreshResumeSessionBanner();
@@ -8771,8 +9478,15 @@
 <script>
 (function(){
   'use strict';
-  var APP_VERSION = '5.2.1';
+  var APP_VERSION = '5.3.0';
   window.__LISEK_APP_VERSION__ = APP_VERSION;
+
+  function pwaPick(pl, en) {
+    if (window.LisekI18n && typeof window.LisekI18n.pick === 'function') {
+      return window.LisekI18n.pick(pl, en);
+    }
+    return pl;
+  }
 
   // Clean up one-shot cache-busting query param after a forced refresh
   try {
@@ -8805,7 +9519,102 @@
   var waitingWorker = null;
   var reloadingForUpdate = false;
   var applyingUpdate = false;
+  var forceCleaning = false;
   var trackedWorkers = typeof WeakSet === 'function' ? new WeakSet() : null;
+
+  var offlineStatusKey = 'local';
+  var updateStatusKey = 'default';
+  var bannerState = 'available';
+
+  function getOfflineStatusText(key) {
+    if (key === 'installed') return pwaPick('📲 Zainstalowano jako PWA ✓', '📲 Installed as PWA ✓');
+    if (key === 'ready') return pwaPick('✅ Gotowa do gry offline (PWA)', '✅ Ready for offline play (PWA)');
+    if (key === 'browser') return pwaPick('🌐 Tryb przeglądarki', '🌐 Browser mode');
+    if (key === 'offline_bundle') return pwaPick('📦 Plik offline (wszystko w jednym)', '📦 Offline bundle (all-in-one)');
+    return pwaPick('✨ Tryb lokalny', '✨ Local mode');
+  }
+
+  function getUpdateStatusText(key) {
+    if (key === 'downloaded') {
+      return pwaPick(
+        '✨ Pobrano nową wersję w tle! Kliknij „Zaktualizuj teraz”, aby przeładować.',
+        '✨ New version downloaded in the background! Click "Update Now" to reload.'
+      );
+    }
+    if (key === 'downloading') return pwaPick('⬇️ Pobieranie nowej wersji w tle…', '⬇️ Downloading new version in the background…');
+    if (key === 'aborted') {
+      return pwaPick(
+        '⚠️ Pobieranie przerwane — spróbuj ponownie lub kliknij „Wymuś odświeżenie”.',
+        '⚠️ Download interrupted — try again or click "Force Refresh".'
+      );
+    }
+    if (key === 'activating') {
+      return pwaPick(
+        '⏳ Aktywowanie nowej wersji i czyszczenie starej pamięci…',
+        '⏳ Activating new version and clearing old cache…'
+      );
+    }
+    if (key === 'cleaning') {
+      return pwaPick(
+        '🧹 Czyszczę pamięć PWA i pobieram świeżą wersję (Twój zapis jest bezpieczny)…',
+        '🧹 Clearing PWA cache and fetching a fresh version (your save is safe)…'
+      );
+    }
+    if (key === 'no_sw') {
+      return pwaPick(
+        'Aktualizacje w tle działają po zainstalowaniu jako PWA (HTTPS). Możesz też kliknąć „Wymuś odświeżenie”.',
+        'Background updates work when installed as a PWA (HTTPS). You can also click "Force Refresh".'
+      );
+    }
+    if (key === 'checking') return pwaPick('🔍 Sprawdzanie nowych wersji…', '🔍 Checking for new versions…');
+    if (key === 'latest') {
+      return pwaPick(
+        '✅ Masz już najnowszą wersję (v' + APP_VERSION + ')!',
+        '✅ You already have the latest version (v' + APP_VERSION + ')!'
+      );
+    }
+    if (key === 'offline') {
+      return pwaPick(
+        '📴 Brak połączenia — gra działa z pamięci offline (v' + APP_VERSION + ').',
+        '📴 No connection — playing from offline cache (v' + APP_VERSION + ').'
+      );
+    }
+    return pwaPick(
+      'Twój zapis gry (Gwiezdny Pył, Bohaterowie i Kapliczka) jest zawsze zachowywany przy aktualizacjach.',
+      'Your save data (Stardust, Heroes, and Shrine) is always preserved across updates.'
+    );
+  }
+
+  function setOfflineStatusKey(key) {
+    offlineStatusKey = key;
+    if (offlineStatus) offlineStatus.textContent = getOfflineStatusText(key);
+  }
+
+  function setUpdateStatusKey(key) {
+    updateStatusKey = key;
+    if (updateStatus) updateStatus.textContent = getUpdateStatusText(key);
+  }
+
+  function applyPwaLocale() {
+    if (offlineStatus) offlineStatus.textContent = getOfflineStatusText(offlineStatusKey);
+    if (updateStatus) updateStatus.textContent = getUpdateStatusText(updateStatusKey);
+    if (bannerTxt) {
+      bannerTxt.textContent = bannerState === 'installing'
+        ? pwaPick('⏳ Instalowanie nowej wersji… zaraz odświeżę grę.', '⏳ Installing the new version… refreshing the game shortly.')
+        : pwaPick('✨ Dostępna nowa wersja gry! Twój zapis pozostanie bezpieczny.', '✨ A new version of the game is available! Your save will stay safe.');
+    }
+    if (updateNowBtn) {
+      updateNowBtn.textContent = bannerState === 'installing'
+        ? pwaPick('⏳ Aktualizowanie…', '⏳ Updating…')
+        : pwaPick('Zaktualizuj teraz', 'Update Now');
+    }
+    if (updateLaterBtn) {
+      updateLaterBtn.textContent = pwaPick('Później', 'Later');
+    }
+    if (forceRefreshBtn && forceCleaning) {
+      forceRefreshBtn.textContent = pwaPick('⏳ Czyszczenie…', '⏳ Clearing…');
+    }
+  }
 
   function safeSaveSnapshot() {
     try {
@@ -8843,13 +9652,11 @@
   function showUpdateBanner(worker) {
     if (worker && worker.state !== 'redundant') waitingWorker = worker;
     applyingUpdate = false;
-    if (updateNowBtn) {
-      updateNowBtn.disabled = false;
-      updateNowBtn.textContent = 'Zaktualizuj teraz';
-    }
-    if (bannerTxt) bannerTxt.textContent = '✨ Dostępna nowa wersja gry! Twój zapis pozostanie bezpieczny.';
+    bannerState = 'available';
+    if (updateNowBtn) updateNowBtn.disabled = false;
+    setUpdateStatusKey('downloaded');
+    applyPwaLocale();
     if (banner) banner.classList.add('visible');
-    if (updateStatus) updateStatus.textContent = '✨ Pobrano nową wersję w tle! Kliknij „Zaktualizuj teraz”, aby przeładować.';
   }
 
   function trackInstallingWorker(nw) {
@@ -8863,17 +9670,17 @@
       return;
     }
     if (updateStatus && navigator.serviceWorker.controller) {
-      updateStatus.textContent = '⬇️ Pobieranie nowej wersji w tle…';
+      setUpdateStatusKey('downloading');
     }
     nw.addEventListener('statechange', function(){
       if (nw.state === 'installed') {
         if (navigator.serviceWorker.controller) {
           showUpdateBanner(nw);
-        } else if (offlineStatus) {
-          offlineStatus.textContent = '✅ Gotowa do gry offline (PWA)';
+        } else {
+          setOfflineStatusKey('ready');
         }
       } else if (nw.state === 'redundant' && !getLiveWaitingWorker() && !reloadingForUpdate) {
-        if (updateStatus) updateStatus.textContent = '⚠️ Pobieranie przerwane — spróbuj ponownie lub kliknij „Wymuś odświeżenie”.';
+        setUpdateStatusKey('aborted');
       }
     });
   }
@@ -8881,13 +9688,11 @@
   function applyWaitingUpdate() {
     if (applyingUpdate) return;
     applyingUpdate = true;
+    bannerState = 'installing';
     safeSaveSnapshot();
-    if (updateNowBtn) {
-      updateNowBtn.disabled = true;
-      updateNowBtn.textContent = '⏳ Aktualizowanie…';
-    }
-    if (bannerTxt) bannerTxt.textContent = '⏳ Instalowanie nowej wersji… zaraz odświeżę grę.';
-    if (updateStatus) updateStatus.textContent = '⏳ Aktywowanie nowej wersji i czyszczenie starej pamięci…';
+    if (updateNowBtn) updateNowBtn.disabled = true;
+    setUpdateStatusKey('activating');
+    applyPwaLocale();
 
     var target = getLiveWaitingWorker();
     if (target) {
@@ -8914,12 +9719,13 @@
   function forceCleanRefresh() {
     if (applyingUpdate) return;
     applyingUpdate = true;
+    forceCleaning = true;
     safeSaveSnapshot();
     if (forceRefreshBtn) {
       forceRefreshBtn.disabled = true;
-      forceRefreshBtn.textContent = '⏳ Czyszczenie…';
+      forceRefreshBtn.textContent = pwaPick('⏳ Czyszczenie…', '⏳ Clearing…');
     }
-    if (updateStatus) updateStatus.textContent = '🧹 Czyszczę pamięć PWA i pobieram świeżą wersję (Twój zapis jest bezpieczny)…';
+    setUpdateStatusKey('cleaning');
 
     var jobs = [];
     if ('caches' in window && typeof caches.keys === 'function') {
@@ -8978,7 +9784,7 @@
     deferredInstallPrompt = null;
     if (hubInstallBtn) hubInstallBtn.style.display = 'none';
     if (settingsInstallBtn) settingsInstallBtn.style.display = 'none';
-    if (offlineStatus) offlineStatus.textContent = '📲 Zainstalowano jako PWA ✓';
+    setOfflineStatusKey('installed');
   });
 
   var canUseSW = !window.__LISEK_OFFLINE__ &&
@@ -8989,7 +9795,7 @@
     window.addEventListener('load', function(){
       navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then(function(reg){
         swRegistration = reg;
-        if (offlineStatus) offlineStatus.textContent = '✅ Gotowa do gry offline (PWA)';
+        setOfflineStatusKey('ready');
 
         if (reg.waiting) {
           showUpdateBanner(reg.waiting);
@@ -9008,7 +9814,7 @@
           }
         });
       }).catch(function(){
-        if (offlineStatus) offlineStatus.textContent = '🌐 Tryb przeglądarki';
+        setOfflineStatusKey('browser');
       });
     });
 
@@ -9021,28 +9827,33 @@
       reloadPageOnce(false);
     });
   } else {
-    if (offlineStatus) offlineStatus.textContent = window.__LISEK_OFFLINE__ ? '📦 Plik offline (wszystko w jednym)' : '🌐 Tryb przeglądarki';
+    setOfflineStatusKey(window.__LISEK_OFFLINE__ ? 'offline_bundle' : 'browser');
   }
 
   if (checkBtn) {
     checkBtn.addEventListener('click', function(){
       if (!swRegistration) {
-        if (updateStatus) updateStatus.textContent = 'Aktualizacje w tle działają po zainstalowaniu jako PWA (HTTPS). Możesz też kliknąć „Wymuś odświeżenie”.';
+        setUpdateStatusKey('no_sw');
         return;
       }
-      if (updateStatus) updateStatus.textContent = '🔍 Sprawdzanie nowych wersji…';
+      setUpdateStatusKey('checking');
       swRegistration.update().then(function(){
         if (swRegistration.waiting) {
           showUpdateBanner(swRegistration.waiting);
         } else if (swRegistration.installing) {
           trackInstallingWorker(swRegistration.installing);
         } else {
-          if (updateStatus) updateStatus.textContent = '✅ Masz już najnowszą wersję (v' + APP_VERSION + ')!';
+          setUpdateStatusKey('latest');
         }
       }).catch(function(){
-        if (updateStatus) updateStatus.textContent = '📴 Brak połączenia — gra działa z pamięci offline (v' + APP_VERSION + ').';
+        setUpdateStatusKey('offline');
       });
     });
+  }
+
+  applyPwaLocale();
+  if (window.LisekI18n && typeof window.LisekI18n.onChange === 'function') {
+    window.LisekI18n.onChange(applyPwaLocale);
   }
 })();
 </script>
