@@ -4562,6 +4562,119 @@
     border: 1px solid rgba(94, 227, 170, 0.42);
     color: #9ff5cf;
   }
+
+  /* ================= PAINTED UI ICONS, MOBILE TOUCH & ACCESSIBILITY ================= */
+  .ui-icon-img {
+    object-fit: contain;
+    display: inline-block;
+    vertical-align: middle;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.58));
+  }
+  .ui-icon-img.gear-img { width: 26px; height: 26px; }
+  .ui-icon-img.tarot-img { width: 48px; height: 48px; }
+  .ui-icon-img.chest-img { width: 30px; height: 30px; }
+  .ui-icon-img.roulette-img { width: 32px; height: 32px; }
+  .ui-icon-img.wu-img { width: 24px; height: 24px; }
+  .ui-icon-img.dps-ico-img { width: 20px; height: 20px; flex-shrink: 0; }
+  .ui-icon-img.merchant-img { width: 28px; height: 28px; }
+  .ui-icon-img.inline-ico-img { width: 17px; height: 17px; margin-right: 3px; flex-shrink: 0; }
+  .ult-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ult-hero-img {
+    width: 36px;
+    height: 36px;
+    object-fit: contain;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.78));
+  }
+  @media (max-width: 560px), (max-height: 500px) and (pointer: coarse) {
+    .ult-hero-img { width: 28px; height: 28px; }
+  }
+
+  /* Touch devices: hide desktop keyboard hints (E/PPM, Spacja, WASD, 1/2/3) */
+  .controls-strip-touch { display: none; }
+  @media (hover: none) and (pointer: coarse) {
+    .ult-key,
+    .dash-key,
+    .tarot-hotkey,
+    .controls-strip-desktop { display: none !important; }
+    .controls-strip-touch { display: flex !important; }
+  }
+  html.is-touch .ult-key,
+  html.is-touch .dash-key,
+  html.is-touch .tarot-hotkey,
+  html.is-touch .controls-strip-desktop { display: none !important; }
+  html.is-touch .controls-strip-touch { display: flex !important; }
+
+  /* Accessibility: Reduced flashes & screen shake */
+  .a11y-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: rgba(9, 17, 23, 0.68);
+    border: 1px solid rgba(246, 207, 120, 0.24);
+  }
+  .a11y-toggle-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .a11y-toggle-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+  .a11y-toggle-desc {
+    font-size: 11.2px;
+    color: var(--text-muted);
+    line-height: 1.35;
+  }
+  .a11y-switch-btn {
+    flex-shrink: 0;
+    min-width: 72px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(246, 207, 120, 0.42);
+    background: rgba(18, 30, 38, 0.92);
+    color: var(--text-soft);
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  }
+  .a11y-switch-btn[aria-checked="true"] {
+    background: linear-gradient(180deg, #43b581, #267856);
+    border-color: #a6ffd8;
+    color: #fff;
+    box-shadow: 0 0 12px rgba(94, 227, 170, 0.35);
+  }
+  .pause-a11y-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 0 0 12px;
+    padding: 7px 12px;
+    border-radius: 12px;
+    background: rgba(12, 22, 30, 0.72);
+    border: 1px solid rgba(246, 207, 120, 0.25);
+  }
+  html.reduced-fx .chest-flash.burst { animation: none !important; opacity: 0 !important; }
+  html.reduced-fx .chest-sunburst,
+  html.reduced-fx .chest-beams,
+  html.reduced-fx #ultBtn.ready,
+  html.reduced-fx .gear-slot.evolved,
+  html.reduced-fx .tarot-evo-hint.ready,
+  html.reduced-fx .tarot-syn-hint.ready,
+  html.reduced-fx .hub-firefly { animation: none !important; }
 </style>
 </head>
 <body>
@@ -4611,11 +4724,11 @@
       <div id="hubDustPill" class="dust-pill" title="Twój Gwiezdny Pył">
         <span>✨</span><span id="hubDustVal">0</span>
       </div>
-      <a id="hubWikiBtn" href="wiki/index.html" target="_blank" rel="noopener" class="icon-toggle-btn wiki-nav-btn" title="Otwórz Encyklopedię i Przewodnik Gry (Wiki)">📖 Wiki</a>
-      <button type="button" id="hubSfxBtn" class="icon-toggle-btn" title="Dźwięki SFX">🔊 SFX</button>
-      <button type="button" id="hubMusicBtn" class="icon-toggle-btn" title="Muzyka">🎵 Muzyka</button>
-      <button type="button" id="hubInstallBtn" class="icon-toggle-btn" title="Zainstaluj jako aplikację offline na pulpicie">📲 Zainstaluj</button>
-      <button type="button" id="hubSettingsBtn" class="icon-toggle-btn icon-gear-btn" title="Ustawienia VFX i Zapis (JSON)">⚙️</button>
+      <a id="hubWikiBtn" href="wiki/index.html" target="_blank" rel="noopener" class="icon-toggle-btn wiki-nav-btn" title="Otwórz Encyklopedię i Przewodnik Gry (Wiki)" aria-label="Otwórz Encyklopedię i Przewodnik Gry (Wiki)">📖 Wiki</a>
+      <button type="button" id="hubSfxBtn" class="icon-toggle-btn" title="Dźwięki SFX" aria-label="Przełącz efekty dźwiękowe SFX">🔊 SFX</button>
+      <button type="button" id="hubMusicBtn" class="icon-toggle-btn" title="Muzyka" aria-label="Przełącz muzykę w tle">🎵 Muzyka</button>
+      <button type="button" id="hubInstallBtn" class="icon-toggle-btn" title="Zainstaluj jako aplikację offline na pulpicie" aria-label="Zainstaluj grę jako aplikację offline">📲 Zainstaluj</button>
+      <button type="button" id="hubSettingsBtn" class="icon-toggle-btn icon-gear-btn" title="Ustawienia Grafiki, Dostępności i Zapisu (JSON)" aria-label="Ustawienia grafiki, dostępności i zapisu gry">⚙️</button>
     </div>
   </header>
 
@@ -4674,26 +4787,29 @@
       <div class="expedition-footer">
         <div id="resumeSessionCard" class="resume-session-card" aria-live="polite">
           <div class="resume-session-left">
-            <img id="resumeFoxImg" class="resume-fox-img" src="assets/hero_star.webp" alt="Lisek">
+            <img id="resumeFoxImg" class="resume-fox-img" src="assets/hero_star.webp" alt="Bohater">
             <div class="resume-session-info">
               <div class="resume-session-kicker">💾 Przerwana wyprawa czeka</div>
-              <div id="resumeSessionTitle" class="resume-session-title">Lisek • Polana</div>
+              <div id="resumeSessionTitle" class="resume-session-title">Bohater • Polana</div>
               <div id="resumeSessionMeta" class="resume-session-meta">⏱️ 00:00 • Poz. 1 • ❤️ 100/100</div>
             </div>
           </div>
           <div class="resume-session-actions">
             <button type="button" id="resumeSessionBtn" class="btn-primary-gold resume-btn-go">▶ Wznów wyprawę</button>
-            <button type="button" id="discardSessionBtn" class="btn-secondary resume-btn-drop" title="Porzuć zapisaną wyprawę">✕</button>
+            <button type="button" id="discardSessionBtn" class="btn-secondary resume-btn-drop" title="Porzuć zapisaną wyprawę" aria-label="Porzuć zapisaną wyprawę">✕</button>
           </div>
         </div>
         <button type="button" id="startRunBtn" class="cta-start-btn">✨ Rozpocznij Wyprawę</button>
-        <div class="controls-strip">
+        <div class="controls-strip controls-strip-desktop">
           <span class="ctrl-item"><kbd>WASD</kbd> / <kbd>Strzałki</kbd> Ruch</span>
           <span class="ctrl-item"><kbd>Spacja</kbd> / <kbd>Shift</kbd> Sus</span>
           <span class="ctrl-item"><kbd>E</kbd> / <kbd>PPM</kbd> Wielki Czar</span>
           <span class="ctrl-item"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Karty</span>
           <span class="ctrl-item"><kbd>P</kbd> / <kbd>Esc</kbd> Pauza</span>
           <span class="ctrl-item"><kbd>Mysz / Dotyk</kbd> Joystick</span>
+        </div>
+        <div class="controls-strip controls-strip-touch">
+          <span class="ctrl-item">👆 Przeciągnij palcem — ruch • SUS • Wielki Czar</span>
         </div>
       </div>
     </section>
@@ -4722,11 +4838,11 @@
           <button type="button" id="subTabEvo" class="subtab-btn active">✨ Receptury Ewolucji (<span id="evoCountTxt">0/21</span>)</button>
           <button type="button" id="subTabBestiary" class="subtab-btn">🐾 Bestiariusz (<span id="bestiaryCountTxt">0/31</span>)</button>
         </div>
-        <div class="section-hint">Rozwiń broń do Poz. 5 i zdobądź pasujący Relikt, aby odblokować Legendarną Ewolucję!</div>
+        <div class="section-hint">Rozwiń broń do Poz. 5 i zdobądź pasujący Relikt (Poz. 1+ — jeden Relikt ewoluuje wszystkie sparowane bronie!), aby odblokować Legendarną Ewolucję!</div>
       </div>
       <div class="hub-scroll-pane">
         <div id="chronicleEvoView">
-          <div class="bestiary-section-title">⚔️ Arsenał Zaklęć — Odblokowania za Wyzwania (<span id="weaponsUnlockCountTxt">4/21</span>)</div>
+          <div class="bestiary-section-title">⚔️ Arsenał Zaklęć — Odblokowania za Wyzwania (<span id="weaponsUnlockCountTxt">10/21</span>)</div>
           <div id="weaponsUnlockGrid" class="weapons-unlock-grid"></div>
           <div class="bestiary-section-title">✨ Synergie Żywiołów (11 par broni działających razem!)</div>
           <div id="synergiesGrid" class="synergies-grid"></div>
@@ -4747,7 +4863,7 @@
       <div class="ach-top-bar">
         <div>
           <div class="shrine-title">🏆 Kronika Osiągnięć</div>
-          <div id="achSummarySub" class="section-hint">Odblokowane: 0 / 20</div>
+          <div id="achSummarySub" class="section-hint">Odblokowane: 0 / 34</div>
         </div>
         <button type="button" id="claimAllAchBtn" class="btn-primary-gold" disabled>✨ Odbierz wszystkie nagrody</button>
       </div>
@@ -4816,7 +4932,7 @@
   <div class="hud-top-left">
     <div class="fox-hud-cluster">
       <div class="hud-portrait-ring">
-        <img id="hudFoxImg" src="assets/hero_star.webp" alt="Lisek">
+        <img id="hudFoxImg" src="assets/hero_star.webp" alt="Bohater">
       </div>
       <div class="hp-card">
         <div class="hp-row">
@@ -4845,9 +4961,9 @@
 
   <!-- Top Right Quick Audio & Pause -->
   <div class="hud-top-right">
-    <button type="button" id="hudSfxBtn" class="hud-icon-btn" title="Przełącz SFX">🔊</button>
-    <button type="button" id="hudMusicBtn" class="hud-icon-btn" title="Przełącz Muzykę">🎵</button>
-    <button type="button" id="hudPauseBtn" class="hud-icon-btn" title="Pauza (P / Esc)">⏸️</button>
+    <button type="button" id="hudSfxBtn" class="hud-icon-btn" title="Przełącz SFX" aria-label="Przełącz efekty dźwiękowe SFX">🔊</button>
+    <button type="button" id="hudMusicBtn" class="hud-icon-btn" title="Przełącz Muzykę" aria-label="Przełącz muzykę w tle">🎵</button>
+    <button type="button" id="hudPauseBtn" class="hud-icon-btn" title="Pauza (P / Esc)" aria-label="Pauza">⏸️</button>
   </div>
 
   <!-- Circular Fairytale Radar -->
@@ -4863,7 +4979,7 @@
   </div>
 
   <!-- Ultimate Orb (Bottom Right, left of Dash) -->
-  <button type="button" id="ultBtn" title="Wielki Czar (E / PPM)">
+  <button type="button" id="ultBtn" title="Wielki Czar (E / PPM)" aria-label="Użyj Wielkiego Czaru">
     <svg class="ult-ring-svg" viewBox="0 0 88 88" aria-hidden="true">
       <circle class="ult-ring-bg" cx="44" cy="44" r="39"></circle>
       <circle id="ultRingFill" class="ult-ring-fill" cx="44" cy="44" r="39"></circle>
@@ -4874,7 +4990,7 @@
   </button>
 
   <!-- Dash Button -->
-  <button type="button" id="dashBtn" title="Magiczny Sus (Spacja / Shift)">
+  <button type="button" id="dashBtn" title="Magiczny Sus (Spacja / Shift)" aria-label="Wykonaj Magiczny Sus">
     <div id="dashCdOverlay" class="dash-cd-overlay"></div>
     <span id="dashBtnLabel" class="dash-label">SUS</span>
     <span class="dash-key">Spacja</span>
@@ -4933,11 +5049,11 @@
   <div class="modal-panel">
     <div class="merchant-header">
       <div class="merchant-portrait">
-        <img src="assets/npc_badger_merchant.webp" alt="Borsuk-Alchemik">
+        <img src="assets/npc_badger_merchant.webp" alt="Stary Borsuk Zielarz">
       </div>
       <div class="merchant-speech">
-        <h2 class="modal-title" style="text-align:left;font-size:21px;margin:0;">🦡 Kram Borsuka-Alchemika</h2>
-        <div id="merchantBubbleTxt" class="merchant-bubble">„Witaj, mały Lisku! Świeże mikstury z porannej rosy — wybieraj śmiało, zanim mgła zgęstnieje!”</div>
+        <h2 class="modal-title" style="text-align:left;font-size:21px;margin:0;">🦡 Kram Starego Borsuka Zielarza</h2>
+        <div id="merchantBubbleTxt" class="merchant-bubble">„Witaj, dzielny wędrowcze! Świeże zioła i mikstury z porannej rosy — wybieraj śmiało!”</div>
         <div class="merchant-wallet-row">
           <span class="dust-pill">✨ Pył w rundzie: <span id="merchantDustVal">0</span></span>
           <span class="bonus-pill" style="background:rgba(166,34,64,0.28);border-color:rgba(255,112,140,0.62);color:#ffe0e6;">❤️ HP: <span id="merchantHpVal">100 / 100</span></span>
@@ -4984,7 +5100,7 @@
         <div id="pauseBuildList" class="build-list"></div>
       </div>
       <div class="pause-box">
-        <div class="pause-box-title">📜 Statystyki Liska</div>
+        <div id="pauseStatsTitle" class="pause-box-title">📜 Statystyki Bohatera</div>
         <div id="pauseStatsGrid" class="stats-mini-grid"></div>
       </div>
     </div>
@@ -5000,6 +5116,10 @@
         <button type="button" class="gfx-tier-btn" data-gfx-quality="medium">✨ Średni</button>
         <button type="button" class="gfx-tier-btn active" data-gfx-quality="ultra">🌟 Ultra</button>
       </div>
+    </div>
+    <div class="pause-a11y-bar">
+      <span class="pause-vfx-label">♿ Ogranicz błyski i wstrząsy:</span>
+      <button type="button" id="pauseReducedFxBtn" class="a11y-switch-btn" role="switch" aria-checked="false" aria-label="Ogranicz błyski i wstrząsy">Wył.</button>
     </div>
     <div class="modal-btn-row" style="margin-bottom:14px;">
       <button type="button" id="pauseSfxBtn" class="icon-toggle-btn">🔊 SFX: Wł.</button>
@@ -5107,6 +5227,20 @@
 
     <div class="settings-section">
       <div class="settings-section-title">
+        <span>♿ Dostępność i Komfort Wzroku</span>
+        <span id="settingsReducedFxPill" class="vfx-pct-pill">Wył.</span>
+      </div>
+      <div class="a11y-toggle-row">
+        <div class="a11y-toggle-copy">
+          <div class="a11y-toggle-label">Ogranicz błyski i wstrząsy</div>
+          <div class="a11y-toggle-desc">Wyłącza wstrząsy kamery oraz przygasza mocny bloom i błyski ekranu (domyślnie respektuje ustawienie systemowe prefers-reduced-motion).</div>
+        </div>
+        <button type="button" id="settingsReducedFxBtn" class="a11y-switch-btn" role="switch" aria-checked="false" aria-label="Ogranicz błyski i wstrząsy">Wył.</button>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-section-title">
         <span>💾 Eksport i Import Zapisu (JSON)</span>
       </div>
       <div class="save-actions-row">
@@ -5129,7 +5263,7 @@
     <div class="settings-section">
       <div class="settings-section-title">
         <span>📱 Aplikacja PWA i Aktualizacje</span>
-        <span id="pwaVersionBadge" class="vfx-pct-pill">v5.1.1</span>
+        <span id="pwaVersionBadge" class="vfx-pct-pill">v5.2.0</span>
       </div>
       <div class="pwa-version-row">
         <span id="pwaOfflineStatus" class="pwa-status-pill">✨ Tryb lokalny</span>
@@ -5138,7 +5272,7 @@
           <button type="button" id="pwaSettingsInstallBtn" class="btn-primary-gold" style="display:none;padding:6px 14px;font-size:12px;">📲 Zainstaluj apkę</button>
         </div>
       </div>
-      <div id="pwaUpdateStatus" style="font-size:11.5px;color:var(--text-soft);">Twój zapis gry (Gwiezdny Pył, Liski i Kapliczka) jest zawsze zachowywany przy aktualizacjach.</div>
+      <div id="pwaUpdateStatus" style="font-size:11.5px;color:var(--text-soft);">Twój zapis gry (Gwiezdny Pył, Bohaterowie i Kapliczka) jest zawsze zachowywany przy aktualizacjach.</div>
     </div>
 
     <div class="modal-btn-row">
@@ -5160,6 +5294,7 @@
       <span id="darkMoonBonusPill" class="darkmoon-stat-pill gold">✨ Bonus Pyłu: +0% (×1.00)</span>
       <span id="darkMoonStageBestPill" class="darkmoon-stat-pill">🏆 Rekord etapu: Poz. 0</span>
     </div>
+    <p id="darkMoonPressureHint" class="section-hint" style="margin:6px 0 10px;text-align:center;color:#d6c8f5;font-size:0.82rem;"></p>
 
     <div id="darkMoonModsGrid" class="darkmoon-grid"></div>
 
@@ -5176,7 +5311,7 @@
     <div class="modal-header">
       <div id="dailyStatusBadge" class="chest-tier-badge" style="margin-bottom:6px;">✨ Nagroda Dnia: +180 ✨</div>
       <h2 id="dailyTitle" class="modal-title">📅 Wyzwanie Dnia</h2>
-      <p id="dailyDateSub" class="modal-subtitle">Codzienna deterministyczna próba dla każdego Liska</p>
+      <p id="dailyDateSub" class="modal-subtitle">Codzienna deterministyczna próba dla każdego bohatera</p>
     </div>
 
     <div class="daily-rule-banner">
@@ -5218,16 +5353,53 @@
   };
   const Store = Data && Data.MetaStore ? Data.MetaStore : null;
 
+  const REDUCED_FX_STORAGE_KEY = 'lisek_reduced_fx';
+
+  function detectTouchDevice() {
+    try {
+      const coarse = Boolean(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+      const hasTouch = ('ontouchstart' in window) || ((navigator.maxTouchPoints || 0) > 0);
+      return coarse || hasTouch;
+    } catch (_) {
+      return false;
+    }
+  }
+  const IS_TOUCH_DEVICE = detectTouchDevice();
+  if (IS_TOUCH_DEVICE) {
+    document.documentElement.classList.add('is-touch');
+    if (document.body) document.body.classList.add('is-touch');
+  }
+
   const ULT_RING_CIRC = 2 * Math.PI * 39; // 245.044
 
   const MERCHANT_GREETINGS = [
-    '„Witaj, mały Lisku! Świeże mikstury z porannej rosy — wybieraj śmiało, zanim mgła zgęstnieje!”',
-    '„Ach, dzielny wędrowiec! Mam dziś eliksiry, które nawet Sowie Księżyca zjeżą pióra!”',
+    '„Witaj, dzielny wędrowcze! Stary Borsuk Zielarz ma świeże zioła z porannej rosy — wybieraj śmiało!”',
+    '„Ach, dzielny gość! Mam dziś eliksiry, które nawet Sowie Księżyca zjeżą pióra!”',
     '„Rozgość się przy mojej latarence! Złoty pył z polany najlepiej zamienić w prawdziwą moc.”',
     '„Psst… ukryłem pod płaszczem kilka rzadkich skarbów. Specjalna cena dla przyjaciela lasu!”'
   ];
 
-  const ROULETTE_ICONS = ['✨', '🍃', '🌠', '🫧', '⚡', '🌰', '🏮', '🌙', '🎵', '🐝', '👑', '🔮', '💎', '🍀'];
+  const ROULETTE_ICONS = (() => {
+    const ap = (Data && Data.ASSET_PATHS) || {};
+    return [
+      { src: ap.wpn_boomerang || null, icon: '🍃' },
+      { src: null, icon: '🌠' },
+      { src: ap.wpn_skillet || null, icon: '🍳' },
+      { src: null, icon: '🫧' },
+      { src: ap.wpn_duck || null, icon: '🦆' },
+      { src: ap.wpn_acorn || null, icon: '🌰' },
+      { src: ap.wpn_lantern || null, icon: '🏮' },
+      { src: null, icon: '🌙' },
+      { src: ap.wpn_turret_base || null, icon: '🏰' },
+      { src: ap.wpn_bee || null, icon: '🐝' },
+      { src: ap.wpn_puffball || null, icon: '🍄' },
+      { src: ap.wpn_claw_slash || null, icon: '🐾' },
+      { src: ap.wpn_slipper || null, icon: '🥿' },
+      { src: ap.wpn_broom || null, icon: '🧹' },
+      { src: ap.wpn_tail_sweep || null, icon: '🦊' },
+      { src: null, icon: '💎' }
+    ];
+  })();
 
   /* ==================== UI STATE ==================== */
   const ui = {
@@ -5247,6 +5419,7 @@
     lastWeaponsSig: '',
     lastPassivesSig: '',
     lastBuffsSig: '',
+    lastUltImgSrc: '',
     // Chest roulette state
     chestPayload: null,
     chestSpinning: false,
@@ -5403,10 +5576,12 @@
     pauseModal: document.getElementById('pauseModal'),
     pauseMetaLine: document.getElementById('pauseMetaLine'),
     pauseBuildList: document.getElementById('pauseBuildList'),
+    pauseStatsTitle: document.getElementById('pauseStatsTitle'),
     pauseStatsGrid: document.getElementById('pauseStatsGrid'),
     pauseVfxSlider: document.getElementById('pauseVfxSlider'),
     pauseVfxVal: document.getElementById('pauseVfxVal'),
     pauseGfxGroup: document.getElementById('pauseGfxGroup'),
+    pauseReducedFxBtn: document.getElementById('pauseReducedFxBtn'),
     pauseSfxBtn: document.getElementById('pauseSfxBtn'),
     pauseMusicBtn: document.getElementById('pauseMusicBtn'),
     pauseResumeBtn: document.getElementById('pauseResumeBtn'),
@@ -5434,6 +5609,8 @@
     settingsVfxSlider: document.getElementById('settingsVfxSlider'),
     settingsVfxVal: document.getElementById('settingsVfxVal'),
     settingsVfxPreviewSpells: document.getElementById('settingsVfxPreviewSpells'),
+    settingsReducedFxPill: document.getElementById('settingsReducedFxPill'),
+    settingsReducedFxBtn: document.getElementById('settingsReducedFxBtn'),
     exportCopyBtn: document.getElementById('exportCopyBtn'),
     exportDownloadBtn: document.getElementById('exportDownloadBtn'),
     importFileBtn: document.getElementById('importFileBtn'),
@@ -5474,6 +5651,75 @@
       .replace(/"/g, '&quot;');
   }
 
+  function renderIconHtml(iconSrc, fallbackEmoji, cls, altText) {
+    const fb = esc(fallbackEmoji || '✨');
+    const c = cls ? (' ' + cls) : '';
+    if (iconSrc) {
+      return (
+        '<img class="ui-icon-img' + c + '" src="' + esc(iconSrc) + '" alt="' + esc(altText || '') + '"' +
+        ' onerror="this.style.display=\'none\';if(this.nextElementSibling)this.nextElementSibling.style.display=\'inline\';">' +
+        '<span class="ui-icon-fb" style="display:none;" aria-hidden="true">' + fb + '</span>'
+      );
+    }
+    return '<span class="ui-icon-emoji' + c + '" aria-hidden="true">' + fb + '</span>';
+  }
+
+  function resolveItemIconSrc(item) {
+    if (!item) return null;
+    if (item.iconSrc) return item.iconSrc;
+    if (!Data) return null;
+    if (item.evoId && Data.EVOLUTIONS && Data.EVOLUTIONS[item.evoId] && Data.EVOLUTIONS[item.evoId].iconSrc) {
+      return Data.EVOLUTIONS[item.evoId].iconSrc;
+    }
+    if ((item.kind === 'evolution' || item.evolved || item.isEvolution) && Data.EVOLUTIONS && Data.EVOLUTIONS[item.id]) {
+      return Data.EVOLUTIONS[item.id].iconSrc || null;
+    }
+    if (Data.EVOLUTIONS && Data.EVOLUTIONS[item.id] && Data.EVOLUTIONS[item.id].iconSrc) {
+      return Data.EVOLUTIONS[item.id].iconSrc;
+    }
+    if (Data.WEAPONS && Data.WEAPONS[item.id] && Data.WEAPONS[item.id].iconSrc) {
+      return Data.WEAPONS[item.id].iconSrc;
+    }
+    return null;
+  }
+
+  function resolveInitialReducedFx(savedSetting) {
+    try {
+      const stored = window.localStorage ? window.localStorage.getItem(REDUCED_FX_STORAGE_KEY) : null;
+      if (stored === '1') return true;
+      if (stored === '0') return false;
+    } catch (_) {}
+    if (typeof savedSetting === 'boolean') return savedSetting;
+    try {
+      return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function applyReducedFx(enabled, persist) {
+    const on = Boolean(enabled);
+    window.__LISEK_REDUCED_FX__ = on;
+    document.documentElement.classList.toggle('reduced-fx', on);
+
+    const label = on ? 'Wł.' : 'Wył.';
+    if (el.settingsReducedFxPill) el.settingsReducedFxPill.textContent = label;
+    [el.settingsReducedFxBtn, el.pauseReducedFxBtn].forEach((btn) => {
+      if (!btn) return;
+      btn.setAttribute('aria-checked', on ? 'true' : 'false');
+      btn.textContent = on ? '✓ Wł.' : 'Wył.';
+    });
+
+    if (persist) {
+      try {
+        if (window.localStorage) window.localStorage.setItem(REDUCED_FX_STORAGE_KEY, on ? '1' : '0');
+      } catch (_) {}
+      if (Store && typeof Store.updateSettings === 'function') {
+        Store.updateSettings({ reducedFx: on, screenShake: !on });
+      }
+    }
+  }
+
   function formatTime(sec) {
     const s = Math.max(0, Math.floor(Number(sec) || 0));
     const m = Math.floor(s / 60);
@@ -5502,13 +5748,19 @@
 
     el.hubSfxBtn.textContent = sfxMuted ? '🔇 SFX' : '🔊 SFX';
     el.hubSfxBtn.classList.toggle('muted', sfxMuted);
+    el.hubSfxBtn.setAttribute('aria-pressed', sfxMuted ? 'false' : 'true');
     el.hubMusicBtn.textContent = musMuted ? '🔇 Muzyka' : '🎵 Muzyka';
     el.hubMusicBtn.classList.toggle('muted', musMuted);
+    el.hubMusicBtn.setAttribute('aria-pressed', musMuted ? 'false' : 'true');
 
     el.hudSfxBtn.textContent = sfxMuted ? '🔇' : '🔊';
     el.hudSfxBtn.classList.toggle('muted', sfxMuted);
+    el.hudSfxBtn.setAttribute('aria-pressed', sfxMuted ? 'false' : 'true');
+    el.hudSfxBtn.setAttribute('aria-label', sfxMuted ? 'Włącz efekty dźwiękowe SFX' : 'Wycisz efekty dźwiękowe SFX');
     el.hudMusicBtn.textContent = musMuted ? '🔇' : '🎵';
     el.hudMusicBtn.classList.toggle('muted', musMuted);
+    el.hudMusicBtn.setAttribute('aria-pressed', musMuted ? 'false' : 'true');
+    el.hudMusicBtn.setAttribute('aria-label', musMuted ? 'Włącz muzykę w tle' : 'Wycisz muzykę w tle');
 
     el.pauseSfxBtn.textContent = sfxMuted ? '🔇 SFX: Wył.' : '🔊 SFX: Wł.';
     el.pauseSfxBtn.classList.toggle('muted', sfxMuted);
@@ -5803,6 +6055,8 @@
     el.darkMoonLevelPill.textContent = '🌙 Poziom: ' + totals.level + ' / ' + (Data.DARK_MOON_MODS ? Data.DARK_MOON_MODS.length : 6);
     el.darkMoonBonusPill.textContent = '✨ Bonus Pyłu: +' + totals.stardustBonusPct + '% (×' + totals.stardustMult.toFixed(2) + ')';
     el.darkMoonStageBestPill.textContent = '🏆 Rekord (' + stage.name + '): Poz. ' + stageBest;
+    const dmHintEl = document.getElementById('darkMoonPressureHint');
+    if (dmHintEl && totals.pressureSummary) dmHintEl.textContent = '⚖️ ' + totals.pressureSummary;
     el.darkMoonResetBtn.disabled = totals.level === 0;
 
     el.darkMoonModsGrid.innerHTML = (Data.DARK_MOON_MODS || []).map((mod) => {
@@ -5850,7 +6104,7 @@
       '<div class="daily-info-card">' +
         '<img src="' + esc(fox.imgSrc) + '" alt="' + esc(fox.name) + '">' +
         '<div style="min-width:0;">' +
-          '<div style="font-size:10.5px;color:var(--text-muted);text-transform:uppercase;">Lisek Dnia</div>' +
+          '<div style="font-size:10.5px;color:var(--text-muted);text-transform:uppercase;">Bohater Dnia</div>' +
           '<div style="font-family:var(--font-display);font-size:14.5px;font-weight:700;color:var(--gold-bright);">' + esc(fox.name) + '</div>' +
           '<div style="font-size:11px;color:#e6d4ff;">' + (ult ? (esc(ult.icon) + ' ' + esc(ult.name)) : esc(fox.startWeaponName)) + '</div>' +
         '</div>' +
@@ -5890,19 +6144,23 @@
       [0, 2], [1, 2], [1, 2], [0, 1], [0, 1], [3, 1]
     ];
     hubFoxAnimTimer = setInterval(() => {
-      if (!el.hubOverlay || !el.hubOverlay.classList.contains('visible')) return;
-      const spriteEl = el.foxesGrid && el.foxesGrid.querySelector('.fox-sprite-anim');
-      if (!spriteEl) return;
+      if (document.hidden) return;
+      if (!el.hubScreen || el.hubScreen.classList.contains('hidden')) return;
+      const spriteEls = el.foxesGrid ? el.foxesGrid.querySelectorAll('.fox-sprite-anim') : null;
+      if (!spriteEls || spriteEls.length === 0) return;
       let col = 0, row = 1;
       if (performance.now() < hubFoxCelebrateUntil) {
-        col = 3; row = 3; // Radosny skok triumfu po kliknięciu Liska!
+        col = 3; row = 3; // Radosny skok triumfu po kliknięciu bohatera!
       } else {
         const pair = idleFrames[tick % idleFrames.length];
         col = pair[0];
         row = pair[1];
         tick++;
       }
-      spriteEl.style.backgroundPosition = (col * 33.3333).toFixed(3) + '% ' + (row * 33.3333).toFixed(3) + '%';
+      const pos = (col * 33.3333).toFixed(3) + '% ' + (row * 33.3333).toFixed(3) + '%';
+      for (let i = 0; i < spriteEls.length; i++) {
+        spriteEls[i].style.backgroundPosition = pos;
+      }
     }, 210);
   }
 
@@ -5942,7 +6200,7 @@
           '</div>' +
           '<div class="fox-name">' + esc(fox.name) + '</div>' +
           '<div class="fox-title">' + esc(fox.title) + '</div>' +
-          '<div class="fox-weapon-pill">' + (wDef ? wDef.icon : '✨') + ' ' + esc(fox.startWeaponName) + '</div>' +
+          '<div class="fox-weapon-pill">' + renderIconHtml(wDef && wDef.iconSrc, wDef ? wDef.icon : '✨', 'inline-ico-img', fox.startWeaponName) + ' ' + esc(fox.startWeaponName) + '</div>' +
           chipsHtml +
           (ult ? '<div class="fox-ult-line" title="Wielki Czar (E / PPM): ' + esc(ult.shortDesc) + '">' + esc(ult.icon) + ' ' + esc(ult.name) + '</div>' : '') +
           '<div class="fox-perk">' + esc(fox.perkShort) + '</div>' +
@@ -6017,7 +6275,7 @@
 
     el.shrineBonusesWrap.innerHTML = pills.length
       ? pills.map((p) => '<span class="bonus-pill">' + esc(p) + '</span>').join('')
-      : '<span class="bonus-pill empty">Brak aktywnych błogosławieństw — wzmocnij Liska za Gwiezdny Pył!</span>';
+      : '<span class="bonus-pill empty">Brak aktywnych błogosławieństw — wzmocnij drużynę za Gwiezdny Pył!</span>';
 
     const anyBought = Data.META_UPGRADES.some((u) => (state.metaUpgrades[u.id] || 0) > 0);
     el.refundMetaBtn.disabled = !anyBought;
@@ -6059,7 +6317,7 @@
   function renderChronicle() {
     const state = Store.getState();
 
-    // 1. Arsenał Zaklęć — Odblokowania za osiągnięcia (4 startowe + 8 do odblokowania!)
+    // 1. Arsenał Zaklęć — Odblokowania za osiągnięcia (10 startowych + 11 do odblokowania)
     if (el.weaponsUnlockGrid && Array.isArray(Data.WEAPONS_LIST)) {
       let unlockedCnt = 0;
       el.weaponsUnlockGrid.innerHTML = Data.WEAPONS_LIST.map((w) => {
@@ -6071,7 +6329,7 @@
         return (
           '<div class="weapon-unlock-card' + (info.unlocked ? '' : ' locked') + '">' +
             '<div class="wu-head">' +
-              '<div class="wu-title"><span class="wu-icon">' + esc(w.icon) + '</span><span>' + esc(w.name) + '</span></div>' +
+              '<div class="wu-title"><span class="wu-icon">' + renderIconHtml(w.iconSrc, w.icon, 'wu-img', w.name) + '</span><span>' + esc(w.name) + '</span></div>' +
               '<span class="wu-badge' + (info.unlocked ? '' : ' locked') + '">' + (info.unlocked ? (info.isStarter ? '✓ Startowa' : '🔓 Odkryta') : '🔒 Zablokowana') + '</span>' +
             '</div>' +
             '<div class="wu-desc">' + esc(w.shortDesc) + '</div>' +
@@ -6087,24 +6345,24 @@
       }
     }
 
-    // 2. Synergie Żywiołów (4)
+    // 2. Synergie Żywiołów (11)
     if (el.synergiesGrid && Array.isArray(Data.SYNERGIES)) {
       el.synergiesGrid.innerHTML = Data.SYNERGIES.map((syn) => {
-        const wNames = (syn.weapons || []).map((wid) => {
+        const wNamesHtml = (syn.weapons || []).map((wid) => {
           const wd = Data.getWeapon(wid);
-          return wd ? (wd.icon + ' ' + wd.name) : wid;
-        }).join(' + ');
+          return wd ? (renderIconHtml(wd.iconSrc, wd.icon, 'inline-ico-img', wd.name) + esc(wd.name)) : esc(wid);
+        }).join(' <span style="opacity:0.7;margin:0 3px;">+</span> ');
         return (
           '<div class="synergy-card">' +
             '<div class="synergy-card-head"><span>' + esc(syn.icon + ' ' + syn.name) + '</span></div>' +
-            '<div style="font-size:11px;color:#ffe49c;margin-bottom:4px;font-weight:600;">' + esc(wNames) + '</div>' +
+            '<div style="font-size:11px;color:#ffe49c;margin-bottom:4px;font-weight:600;display:flex;align-items:center;flex-wrap:wrap;gap:2px;">' + wNamesHtml + '</div>' +
             '<div class="wu-desc">' + esc(syn.description) + '</div>' +
           '</div>'
         );
       }).join('');
     }
 
-    // 3. Evolutions (10)
+    // 3. Evolutions (21)
     const discoveredSet = new Set(state.discoveredEvolutions || []);
     el.evoCountTxt.textContent = discoveredSet.size + '/' + Data.EVOLUTIONS_LIST.length;
     if (el.evoCountTxt2) el.evoCountTxt2.textContent = discoveredSet.size + '/' + Data.EVOLUTIONS_LIST.length;
@@ -6116,11 +6374,11 @@
       return (
         '<div class="evo-recipe-card' + (disc ? ' discovered' : '') + '">' +
           '<div class="evo-formula">' +
-            '<span class="formula-chip">' + (w ? w.icon : '✨') + ' ' + esc(w ? w.name : evo.weaponId) + ' <span class="lv5-tag">Poz. 5</span></span>' +
+            '<span class="formula-chip">' + renderIconHtml(w && w.iconSrc, w ? w.icon : '✨', 'inline-ico-img', w ? w.name : evo.weaponId) + ' ' + esc(w ? w.name : evo.weaponId) + ' <span class="lv5-tag">Poz. 5</span></span>' +
             '<span class="formula-op">+</span>' +
-            '<span class="formula-chip">' + (p ? p.icon : '🔮') + ' ' + esc(p ? p.name : evo.passiveId) + '</span>' +
+            '<span class="formula-chip">' + (p ? esc(p.icon) : '🔮') + ' ' + esc(p ? p.name : evo.passiveId) + '</span>' +
             '<span class="formula-op">=</span>' +
-            '<span class="formula-chip result">' + (disc ? evo.icon : '❓') + ' ' + esc(disc ? evo.name : 'Nieodkryta: ' + evo.name) + '</span>' +
+            '<span class="formula-chip result">' + (disc ? renderIconHtml(evo.iconSrc, evo.icon, 'inline-ico-img', evo.name) : '❓') + ' ' + esc(disc ? evo.name : 'Nieodkryta: ' + evo.name) + '</span>' +
           '</div>' +
           '<div class="evo-recipe-desc">' +
             (disc
@@ -6190,7 +6448,7 @@
           '<div class="lb-rank">' + medal + '</div>' +
           '<img class="lb-fox-img" src="' + esc(fox ? fox.imgSrc : 'assets/hero_star.webp') + '" alt="">' +
           '<div class="lb-main">' +
-            '<div class="lb-name">' + badge + esc(fox ? fox.name : 'Lisek') + ' • ' + esc(modeLbl) + '</div>' +
+            '<div class="lb-name">' + badge + esc(fox ? fox.name : 'Bohater') + ' • ' + esc(modeLbl) + '</div>' +
             '<div class="lb-meta">' + esc(stage ? stage.name : '') + ' • Poz. ' + r.level + ' • ⚔️' + formatNumber(r.kills) + bossTxt + comboTxt + '</div>' +
           '</div>' +
           '<div class="lb-score">⭐ ' + formatNumber(r.score) + '</div>' +
@@ -6230,7 +6488,7 @@
       const prog = Store.getAchievementProgress(ach.id);
       const pct = Math.min(100, Math.round((prog.current / Math.max(1, prog.target)) * 100));
       const claimable = prog.unlocked && !prog.claimed;
-      const isTimeAch = ach.id === 'survive_15m';
+      const isTimeAch = ach.id === 'survive_15m' || ach.format === 'time';
       const progLabel = isTimeAch
         ? (formatTime(prog.current) + ' / ' + formatTime(prog.target))
         : (formatNumber(prog.current) + ' / ' + formatNumber(prog.target));
@@ -6291,7 +6549,7 @@
       : (summary.endless ? ' • ∞ Bez Kresu' : (summary.darkMoonLevel > 0 ? (' • 🌙 ' + summary.darkMoonLevel) : ''));
     if (el.resumeSessionTitle) {
       const roman = summary.stageRoman ? (summary.stageRoman + '. ') : '';
-      el.resumeSessionTitle.textContent = (summary.foxName || 'Lisek') + ' • ' + roman + (summary.stageName || 'Polana') + modeTag;
+      el.resumeSessionTitle.textContent = (summary.foxName || 'Bohater') + ' • ' + roman + (summary.stageName || 'Polana') + modeTag;
     }
     if (el.resumeSessionMeta) {
       const tTxt = formatTime(summary.elapsed || 0);
@@ -6342,6 +6600,7 @@
     ui.lastPassivesSig = '';
     ui.lastBuffsSig = '';
     ui.lastBannerText = '';
+    ui.lastUltImgSrc = '';
 
     closeAllModals();
     el.hubScreen.classList.add('hidden');
@@ -6462,7 +6721,8 @@
 
     // Pre-populate HUD identity
     const startSkin = (fox.id === 'star' && Data.getFoxSkin) ? Data.getFoxSkin(state.selectedFoxSkin) : null;
-    el.hudFoxImg.src = (startSkin && startSkin.imgSrc) || fox.imgSrc;
+    const heroImgSrc = (startSkin && startSkin.imgSrc) || fox.imgSrc;
+    el.hudFoxImg.src = heroImgSrc;
     el.hudFoxName.textContent = fox.name;
     el.hudStageTxt.textContent = stage.name;
     el.hudTimeTxt.textContent = '00:00 / ' + formatTime(mode.durationSec);
@@ -6476,9 +6736,11 @@
     el.hudShrinePill.classList.remove('visible');
 
     // Reset Ult orb appearance
+    ui.lastUltImgSrc = '';
     updateUltOrb({
       name: ult ? ult.name : 'Wielki Czar',
       icon: ult ? ult.icon : '🌟',
+      imgSrc: heroImgSrc,
       color: ult ? ult.color : '#ffe484',
       charge: 0,
       maxCharge: ult ? ult.chargeKills : 36,
@@ -6508,10 +6770,10 @@
 
   /* ==================== HUD: RADAR & ULTIMATE ORB ==================== */
   const RADAR_TERRAIN_COLORS = {
-    water: [45, 168, 184, 0.78],
-    chasm: [10, 8, 34, 0.82],
-    wall: [122, 98, 78, 0.9],
-    bridge: [240, 200, 120, 0.92]
+    water: [48, 178, 198, 210],
+    chasm: [12, 10, 38, 218],
+    wall: [128, 102, 80, 232],
+    bridge: [244, 206, 124, 240]
   };
   function drawRadarTerrain(ctx, radar, cx, cy, R) {
     const V = window.LisekVFX;
@@ -6520,44 +6782,115 @@
     const range = Math.max(200, Number(radar.range) || 1200);
     const px = Number(radar.playerX) || 0;
     const py = Number(radar.playerY) || 0;
-    const N = 30; // siatka 30×30 próbek
+    const N = 96; // Wysoka rozdzielczość próbek 96×96 + wygładzanie krawędzi 3×3 (koniec ze schodkami rzeki!)
     const size = Math.ceil(R * 2);
     let cache = ui.radarTerrain;
-    const moved = !cache || cache.biome !== biome || cache.size !== size || Math.hypot(px - cache.px, py - cache.py) > 45;
+    const moved = !cache || cache.biome !== biome || cache.size !== size || Math.hypot(px - cache.px, py - cache.py) > 42;
     if (moved) {
       if (!cache) {
-        cache = ui.radarTerrain = { canvas: document.createElement('canvas') };
+        const sc = document.createElement('canvas');
+        sc.width = N; sc.height = N;
+        cache = ui.radarTerrain = {
+          canvas: document.createElement('canvas'),
+          sampleCanvas: sc,
+          sampleCtx: sc.getContext('2d'),
+          cls: new Uint8Array(N * N),
+          imgData: null
+        };
       }
       if (cache.canvas.width !== size) cache.canvas.width = size;
       if (cache.canvas.height !== size) cache.canvas.height = size;
       cache.biome = biome; cache.size = size; cache.px = px; cache.py = py;
-      const g = cache.canvas.getContext('2d');
-      g.clearRect(0, 0, size, size);
-      const cell = size / N;
-      const worldPerPx = range / (R - 11);
+
+      const cls = cache.cls;
+      cls.fill(0);
+      const halfN = N * 0.5;
+      const maxR2 = (N * 0.54) * (N * 0.54); // lekki margines dla płynnego przesuwania między przeliczeniami
+      const worldPerSample = (range / (R - 11)) * (size / N);
+
       for (let j = 0; j < N; j++) {
+        const dy = (j + 0.5) - halfN;
+        const dy2 = dy * dy;
+        const rowOff = j * N;
         for (let i = 0; i < N; i++) {
-          const sxp = (i + 0.5) * cell - size / 2;
-          const syp = (j + 0.5) * cell - size / 2;
-          const a = V.evalBiomeArchitecture(px + sxp * worldPerPx, py + syp * worldPerPx, biome);
-          let key = null;
-          if (a.isBridge) key = 'bridge';
-          else if (a.isWater) key = 'water';
-          else if (a.kind === 'wall') key = 'wall';
-          else if (!a.walkable) key = 'chasm';
-          if (!key) continue;
-          const c = RADAR_TERRAIN_COLORS[key];
-          g.fillStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + c[3] + ')';
-          g.fillRect(Math.floor(i * cell), Math.floor(j * cell), Math.ceil(cell) + 0.5, Math.ceil(cell) + 0.5);
+          const dx = (i + 0.5) - halfN;
+          if (dx * dx + dy2 > maxR2) continue;
+          const a = V.evalBiomeArchitecture(px + dx * worldPerSample, py + dy * worldPerSample, biome);
+          if (a.isBridge) cls[rowOff + i] = 4;
+          else if (a.isWater) cls[rowOff + i] = 1;
+          else if (a.kind === 'wall') cls[rowOff + i] = 3;
+          else if (!a.walkable) cls[rowOff + i] = 2;
         }
       }
+
+      const sg = cache.sampleCtx;
+      if (!cache.imgData) cache.imgData = sg.createImageData(N, N);
+      const data = cache.imgData.data;
+      const pal = [
+        [0, 0, 0, 0],
+        RADAR_TERRAIN_COLORS.water,
+        RADAR_TERRAIN_COLORS.chasm,
+        RADAR_TERRAIN_COLORS.wall,
+        RADAR_TERRAIN_COLORS.bridge
+      ];
+
+      // Jednoprzebiegowe wygładzanie Gaussa 3×3 (1-2-1) z ostrzejszym mostkiem na wierzchu -> jedwabiście gładka rzeka!
+      for (let j = 0; j < N; j++) {
+        const j0 = j > 0 ? j - 1 : 0;
+        const j2 = j < N - 1 ? j + 1 : N - 1;
+        const r0 = j0 * N, r1 = j * N, r2 = j2 * N;
+        for (let i = 0; i < N; i++) {
+          const out = (r1 + i) * 4;
+          const cMid = cls[r1 + i];
+          if (cMid === 4) {
+            const bc = pal[4];
+            data[out] = bc[0]; data[out + 1] = bc[1]; data[out + 2] = bc[2]; data[out + 3] = bc[3];
+            continue;
+          }
+          const i0 = i > 0 ? i - 1 : 0;
+          const i2 = i < N - 1 ? i + 1 : N - 1;
+          // 9 sąsiadów z wagami [1,2,1; 2,4,2; 1,2,1]
+          const k00 = cls[r0 + i0], k01 = cls[r0 + i], k02 = cls[r0 + i2];
+          const k10 = cls[r1 + i0], k11 = cMid,        k12 = cls[r1 + i2];
+          const k20 = cls[r2 + i0], k21 = cls[r2 + i], k22 = cls[r2 + i2];
+          if ((k00 | k01 | k02 | k10 | k11 | k12 | k20 | k21 | k22) === 0) {
+            data[out + 3] = 0;
+            continue;
+          }
+          let sr = 0, sgn = 0, sb = 0, sa = 0;
+          const acc = (code, w) => {
+            if (!code) return;
+            const c = pal[code];
+            const wa = w * c[3];
+            sr += c[0] * wa; sgn += c[1] * wa; sb += c[2] * wa; sa += wa;
+          };
+          acc(k00, 1); acc(k01, 2); acc(k02, 1);
+          acc(k10, 2); acc(k11, 4); acc(k12, 2);
+          acc(k20, 1); acc(k21, 2); acc(k22, 1);
+          if (sa > 0) {
+            data[out] = Math.round(sr / sa);
+            data[out + 1] = Math.round(sgn / sa);
+            data[out + 2] = Math.round(sb / sa);
+            data[out + 3] = Math.round(sa / 16);
+          } else {
+            data[out + 3] = 0;
+          }
+        }
+      }
+      sg.putImageData(cache.imgData, 0, 0);
+
+      const g = cache.canvas.getContext('2d');
+      g.clearRect(0, 0, size, size);
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(cache.sampleCanvas, 0, 0, size, size);
     }
     // Przesunięcie subpikselowe od ostatniego przeliczenia (płynny ruch mapy między odświeżeniami)
     const worldPerPx = range / (R - 11);
     const offX = -(px - cache.px) / worldPerPx;
     const offY = -(py - cache.py) / worldPerPx;
     ctx.save();
-    ctx.globalAlpha = 0.62;
+    ctx.globalAlpha = 0.68;
     ctx.drawImage(cache.canvas, cx - size / 2 + offX, cy - size / 2 + offY);
     ctx.restore();
   }
@@ -6726,8 +7059,25 @@
     const ready = !isActive && (Boolean(ult.ready) || pct >= 100);
 
     el.ultBtn.style.setProperty('--ult-color', ult.color || '#ffe484');
-    el.ultBtn.title = (ult.name || 'Wielki Czar') + ' (E / PPM)';
-    el.ultBtnIcon.textContent = ult.icon || '🌟';
+    const ultName = ult.name || 'Wielki Czar';
+    el.ultBtn.title = IS_TOUCH_DEVICE ? ultName : (ultName + ' (E / PPM)');
+    el.ultBtn.setAttribute('aria-label', ultName + (ready ? ' — gotowy do użycia' : isActive ? ' — aktywny' : (' — ' + Math.floor(pct) + '%')));
+
+    // Portret aktywnego bohatera zamiast emoji na przycisku Wielkiego Czaru (z fallbackiem na emoji)
+    const foxDef = ult.foxId && Data && Data.getFox ? Data.getFox(ult.foxId) : null;
+    const portraitSrc = ult.imgSrc || (foxDef && foxDef.imgSrc) || null;
+    const ultSig = (portraitSrc || '') + '|' + (ult.icon || '🌟');
+    if (ultSig !== ui.lastUltImgSrc) {
+      ui.lastUltImgSrc = ultSig;
+      if (portraitSrc) {
+        el.ultBtnIcon.innerHTML =
+          '<img class="ult-hero-img" src="' + esc(portraitSrc) + '" alt="' + esc(ultName) + '"' +
+          ' onerror="this.style.display=\'none\';if(this.nextElementSibling)this.nextElementSibling.style.display=\'inline\';">' +
+          '<span style="display:none;" aria-hidden="true">' + esc(ult.icon || '🌟') + '</span>';
+      } else {
+        el.ultBtnIcon.textContent = ult.icon || '🌟';
+      }
+    }
 
     const ringFrac = ready ? 1 : (pct / 100);
     el.ultRingFill.style.strokeDashoffset = (ULT_RING_CIRC * (1 - ringFrac)).toFixed(2);
@@ -6819,9 +7169,10 @@
       el.hudWeaponsRow.innerHTML = weapons.map((w) => {
         const evo = Boolean(w.evolved);
         const title = evo ? ('★ ' + (w.evoName || w.name) + ' (Ewolucja)') : (w.name + ' (Poz. ' + w.level + ')');
+        const icoSrc = resolveItemIconSrc(w);
         return (
           '<div class="gear-slot' + (evo ? ' evolved' : '') + '" title="' + esc(title) + '">' +
-            '<span>' + esc(w.icon || '✨') + '</span>' +
+            renderIconHtml(icoSrc, w.icon || '✨', 'gear-img', w.name) +
             '<span class="gear-lvl">' + (evo ? '★' : (w.level || 1)) + '</span>' +
           '</div>'
         );
@@ -6931,19 +7282,21 @@
     if (card && card.evoHint && typeof card.evoHint === 'object') {
       const eh = card.evoHint;
       const pIcon = eh.partnerIcon || '🔮';
+      const pSrc = eh.partnerIconSrc || (eh.partnerId && Data && Data.WEAPONS && Data.WEAPONS[eh.partnerId] && Data.WEAPONS[eh.partnerId].iconSrc) || null;
+      const pIconHtml = renderIconHtml(pSrc, pIcon, 'inline-ico-img', eh.partnerName || '');
       const pName = eh.partnerName || '';
       const eName = eh.evoName || '';
       if (eh.ownedPartner) {
         return (
           '<div class="tarot-evo-hint ready">' +
-            '🔗 Ewolucja GOTOWA z: ' + esc(pIcon) + ' ' + esc(pName) +
+            '🔗 Ewolucja GOTOWA z: ' + pIconHtml + ' ' + esc(pName) +
             (eName ? (' → <strong>' + esc(eName) + '</strong>!') : '!') +
           '</div>'
         );
       }
       return (
         '<div class="tarot-evo-hint">' +
-          '🔗 Łączy się z: ' + esc(pIcon) + ' ' + esc(pName) +
+          '🔗 Łączy się z: ' + pIconHtml + ' ' + esc(pName) +
         '</div>'
       );
     }
@@ -6962,7 +7315,8 @@
     if (sh.ownedPartner) {
       return '<div class="tarot-syn-hint ready" style="--syn-color:' + esc(sh.color || '#ffe38c') + ';">⚡ Odpala synergię: ' + esc(sh.icon) + ' <strong>' + esc(sh.name) + '</strong>!</div>';
     }
-    return '<div class="tarot-syn-hint" style="--syn-color:' + esc(sh.color || '#ffe38c') + ';">⚡ Synergia z ' + esc(sh.partnerIcon) + ' ' + esc(sh.partnerName) + ' → ' + esc(sh.name) + '</div>';
+    const pSrc = sh.partnerIconSrc || (sh.partnerId && Data && Data.WEAPONS && Data.WEAPONS[sh.partnerId] && Data.WEAPONS[sh.partnerId].iconSrc) || null;
+    return '<div class="tarot-syn-hint" style="--syn-color:' + esc(sh.color || '#ffe38c') + ';">⚡ Synergia z ' + renderIconHtml(pSrc, sh.partnerIcon, 'inline-ico-img', sh.partnerName || '') + ' ' + esc(sh.partnerName) + ' → ' + esc(sh.name) + '</div>';
   }
 
   function onLevelUp(payload) {
@@ -6979,20 +7333,23 @@
     el.tarotGrid.classList.remove('banish-active');
 
     el.levelUpTitle.textContent = '✨ Awans na Poziom ' + (payload.level || 2) + '!';
-    el.levelUpSub.textContent = 'Wybierz kartę przeznaczenia • klawisze 1, 2 lub 3';
+    el.levelUpSub.textContent = IS_TOUCH_DEVICE
+      ? 'Wybierz kartę przeznaczenia'
+      : 'Wybierz kartę przeznaczenia • klawisze 1, 2 lub 3';
 
     el.tarotGrid.innerHTML = payload.cards.map((card, i) => {
       const isEvo = card.kind === 'evolution' || card.rarity === 'legendary';
       const canBanish = card.kind === 'weapon' || card.kind === 'passive';
       const rarityClass = card.rarity ? (' rarity-' + card.rarity) : '';
       const tagText = isEvo ? '✨ EWOLUCJA!' : (card.tag || (card.kind === 'passive' ? 'Relikt' : 'Zaklęcie'));
+      const cSrc = resolveItemIconSrc(card);
       return (
         '<button type="button" class="tarot-card' + rarityClass + (isEvo ? ' is-evolution' : '') + (canBanish ? ' banishable' : '') + '"' +
           ' data-card-index="' + i + '"' +
           ' style="--card-accent:' + esc(card.color || '#f6cf78') + ';">' +
           '<span class="tarot-hotkey">' + (i + 1) + '</span>' +
           '<span class="tarot-tag">' + esc(tagText) + '</span>' +
-          '<div class="tarot-icon">' + esc(card.icon || '✨') + '</div>' +
+          '<div class="tarot-icon">' + renderIconHtml(cSrc, card.icon || '✨', 'tarot-img', card.name) + '</div>' +
           '<div class="tarot-name">' + esc(card.name) + '</div>' +
           '<div class="tarot-desc">' + esc(card.desc || '') + '</div>' +
           buildEvoHintHtml(card) +
@@ -7026,7 +7383,9 @@
       el.levelUpSub.textContent = 'TRYB WYGNANIA: Kliknij kartę, aby usunąć ją z puli w tej wyprawie';
     } else {
       el.banishBtn.textContent = '🚫 Wygnaj kartę (' + (ui.currentLevelUp.banishesLeft || 0) + ')';
-      el.levelUpSub.textContent = 'Wybierz kartę przeznaczenia • klawisze 1, 2 lub 3';
+      el.levelUpSub.textContent = IS_TOUCH_DEVICE
+        ? 'Wybierz kartę przeznaczenia'
+        : 'Wybierz kartę przeznaczenia • klawisze 1, 2 lub 3';
     }
   }
 
@@ -7046,10 +7405,12 @@
     el.chestModal.classList.remove('spinning');
     el.chestModal.classList.add('revealed');
 
-    // Flash burst
+    // Flash burst (suppressed when reduced FX is enabled)
     el.chestFlash.classList.remove('burst');
-    void el.chestFlash.offsetWidth;
-    el.chestFlash.classList.add('burst');
+    if (!window.__LISEK_REDUCED_FX__) {
+      void el.chestFlash.offsetWidth;
+      el.chestFlash.classList.add('burst');
+    }
 
     if (typeof Audio.chestReveal === 'function') {
       Audio.chestReveal(tier);
@@ -7064,7 +7425,7 @@
     } else if (tier === 3) {
       el.chestTierBadge.textContent = '🌟 POTRÓJNA • 3× SKARB';
       el.chestTitle.textContent = payload.tierLabel || '🌟 POTRÓJNA SKRZYNIA SKARBÓW!';
-      el.chestSub.textContent = 'Szczęście Liska rozbłyska potrójną nagrodą!';
+      el.chestSub.textContent = 'Szczęście bohatera rozbłyska potrójną nagrodą!';
     } else {
       el.chestTierBadge.textContent = '✨ ZŁOTA SKRZYNIA';
       el.chestTitle.textContent = payload.tierLabel || '✨ Skrzynia Zaczarowanego Skarbu!';
@@ -7076,9 +7437,10 @@
           const isEvo = it.kind === 'evolution' || it.rarity === 'legendary' || Boolean(Data.EVOLUTIONS[it.id]);
           const desc = it.desc || it.description || '';
           const delayMs = idx * 105;
+          const itSrc = resolveItemIconSrc(it);
           return (
             '<div class="chest-reward-row reveal-pop' + (isEvo ? ' evo' : '') + '" style="animation-delay:' + delayMs + 'ms;">' +
-              '<div class="chest-reward-icon">' + esc(it.icon || '✨') + '</div>' +
+              '<div class="chest-reward-icon">' + renderIconHtml(itSrc, it.icon || '✨', 'chest-img', it.name) + '</div>' +
               '<div style="min-width:0;flex:1;">' +
                 '<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">' +
                   '<strong style="font-family:var(--font-display);font-size:15px;color:var(--gold-bright);">' + esc(it.name || 'Skarb Polany') + '</strong>' +
@@ -7141,9 +7503,9 @@
         const i0 = ROULETTE_ICONS[(step * 3) % ROULETTE_ICONS.length];
         const i1 = ROULETTE_ICONS[(step * 3 + 5) % ROULETTE_ICONS.length];
         const i2 = ROULETTE_ICONS[(step * 3 + 9) % ROULETTE_ICONS.length];
-        el.rouletteSlot0.textContent = i0;
-        el.rouletteSlot1.textContent = i1;
-        el.rouletteSlot2.textContent = i2;
+        el.rouletteSlot0.innerHTML = renderIconHtml(i0.src, i0.icon, 'roulette-img', '');
+        el.rouletteSlot1.innerHTML = renderIconHtml(i1.src, i1.icon, 'roulette-img', '');
+        el.rouletteSlot2.innerHTML = renderIconHtml(i2.src, i2.icon, 'roulette-img', '');
       }, ms);
       ui.chestTimers.push(tid);
     });
@@ -7178,9 +7540,9 @@
       return;
     }
     ui.currentMerchant = payload;
-    const dust = Math.max(0, Math.floor(Number(payload.stardustInRun) || 0));
-    const hp = Math.max(0, Math.ceil(Number(payload.hp) || 0));
-    const maxHp = Math.max(1, Math.ceil(Number(payload.maxHp) || 100));
+    const dust = Math.max(0, Math.round(Number(payload.stardustInRun) || 0));
+    const hp = Math.max(0, Math.round(Number(payload.hp) || 0));
+    const maxHp = Math.max(1, Math.round(Number(payload.maxHp) || 100));
 
     el.merchantDustVal.textContent = formatNumber(dust);
     el.merchantHpVal.textContent = hp + ' / ' + maxHp;
@@ -7195,19 +7557,23 @@
         btnLabel = '✓ Kupiono';
       } else if (isHpCost) {
         const pct = item.hpCostPct ? Math.round(item.hpCostPct * 100) : (Number(item.cost) || 20);
-        const hpCost = Math.max(1, Math.floor(hp * (pct / 100)));
-        canAfford = hp > hpCost + 1;
+        const hpCost = (typeof item.hpCost === 'number' && item.hpCost > 0)
+          ? Math.round(item.hpCost)
+          : Math.max(1, Math.round(hp * (pct / 100)));
+        canAfford = typeof item.canAfford === 'boolean' ? item.canAfford : (hp > hpCost);
         btnLabel = '❤️ Zapłać ' + hpCost + ' HP (-' + pct + '%)';
       } else {
         const cost = Math.max(0, Math.floor(Number(item.cost) || 0));
-        canAfford = dust >= cost;
+        canAfford = typeof item.canAfford === 'boolean' ? item.canAfford : (dust >= cost);
         btnLabel = '✨ Kup za ' + cost + ' Pyłu';
       }
+      const mDef = Data && Data.MERCHANT_ITEMS_BY_ID ? Data.MERCHANT_ITEMS_BY_ID[item.id] : null;
+      const mSrc = item.iconSrc || (mDef && mDef.iconSrc) || null;
 
       return (
         '<div class="merchant-card' + (bought ? ' bought' : '') + '">' +
           '<div class="merchant-card-head">' +
-            '<div class="merchant-item-icon" style="--item-color:' + esc(item.color || '#f6cf78') + ';">' + esc(item.icon || '🧪') + '</div>' +
+            '<div class="merchant-item-icon" style="--item-color:' + esc(item.color || '#f6cf78') + ';">' + renderIconHtml(mSrc, item.icon || '🧪', 'merchant-img', item.name) + '</div>' +
             '<div style="min-width:0;">' +
               '<div class="merchant-item-name">' + esc(item.name) + '</div>' +
               '<div style="font-size:11.5px;font-weight:700;color:var(--emerald);">' + esc(item.shortEffect || '') + '</div>' +
@@ -7230,7 +7596,7 @@
     }
     const isFreshOpen = !el.merchantModal.classList.contains('visible');
     if (isFreshOpen) {
-      el.merchantBubbleTxt.textContent = MERCHANT_GREETINGS[Math.floor(Math.random() * MERCHANT_GREETINGS.length)];
+      el.merchantBubbleTxt.textContent = payload.greeting || MERCHANT_GREETINGS[Math.floor(Math.random() * MERCHANT_GREETINGS.length)];
     }
     renderMerchantModal(payload);
     el.merchantModal.classList.add('visible');
@@ -7290,23 +7656,29 @@
     }
     syncAudioButtons();
     if (Store) {
-      const savedAlpha = Store.getState().settings && Store.getState().settings.vfxOpacity;
+      const savedSettings = Store.getState().settings || {};
+      const savedAlpha = savedSettings.vfxOpacity;
       applyVfxOpacity(savedAlpha !== undefined ? savedAlpha : 1.0, false);
-      const savedGfx = Store.getState().settings && Store.getState().settings.graphicsQuality;
+      const savedGfx = savedSettings.graphicsQuality;
       applyGraphicsQuality(savedGfx || 'ultra', false);
+      applyReducedFx(resolveInitialReducedFx(savedSettings.reducedFx), false);
     }
 
     const bs = buildSummary || {};
     const st = bs.stats || {};
     const metaParts = [st.foxName, st.stageName, st.modeName].filter(Boolean);
     el.pauseMetaLine.textContent = metaParts.length ? metaParts.join(' • ') : 'Podgląd obecnego zestawu zaklęć i statystyk';
+    if (el.pauseStatsTitle) {
+      el.pauseStatsTitle.textContent = st.foxName ? ('📜 Statystyki: ' + st.foxName) : '📜 Statystyki Bohatera';
+    }
 
     const buildRows = [];
     (bs.weapons || []).forEach((w) => {
       const evo = Boolean(w.evolved);
+      const wSrc = resolveItemIconSrc(w);
       buildRows.push(
         '<div class="build-item-row' + (evo ? ' evo' : '') + '">' +
-          '<span>' + esc(w.icon || '✨') + ' <strong>' + esc(evo ? (w.evoName || w.name) : w.name) + '</strong></span>' +
+          '<span style="display:inline-flex;align-items:center;gap:4px;">' + renderIconHtml(wSrc, w.icon || '✨', 'inline-ico-img', w.name) + '<strong>' + esc(evo ? (w.evoName || w.name) : w.name) + '</strong></span>' +
           '<span>' + (evo ? '★ EWOLUCJA' : ('Poz. ' + (w.level || 1))) + '</span>' +
         '</div>'
       );
@@ -7397,9 +7769,12 @@
     evosList.forEach((e) => {
       const eId = typeof e === 'string' ? e : (e && e.id);
       const eDef = eId ? Data.EVOLUTIONS[eId] : null;
+      const eLabel = eDef ? eDef.name : (typeof e === 'object' && e ? e.name : String(e));
+      const eIco = eDef ? eDef.icon : (typeof e === 'object' && e ? e.icon : '✨');
       trophies.push(
         '<span class="summary-trophy-pill" style="border-color:#ffe484;">' +
-          esc(eDef ? (eDef.icon + ' ' + eDef.name) : (typeof e === 'object' && e ? (e.icon + ' ' + e.name) : String(e))) +
+          renderIconHtml(eDef && eDef.iconSrc, eIco, 'inline-ico-img', eLabel) +
+          esc(eLabel) +
         '</span>'
       );
     });
@@ -7409,7 +7784,8 @@
       if (wd) {
         trophies.push(
           '<span class="summary-trophy-pill" style="border-color:#7ef2a6;color:#d6ffea;">🔓 Odblokowano broń: ' +
-            esc(wd.icon + ' ' + wd.name) +
+            renderIconHtml(wd.iconSrc, wd.icon, 'inline-ico-img', wd.name) +
+            esc(wd.name) +
           '</span>'
         );
       }
@@ -7425,7 +7801,8 @@
       nextUnlocks.forEach((x) => {
         trophies.push(
           '<span class="summary-trophy-pill next-unlock" title="' + esc(x.info.requirementText || '') + '">🔒 Następna: ' +
-            esc(x.w.icon + ' ' + x.w.name) + ' — ' + esc(x.info.label || x.info.shortReq || '') +
+            renderIconHtml(x.w.iconSrc, x.w.icon, 'inline-ico-img', x.w.name) +
+            esc(x.w.name) + ' — ' + esc(x.info.label || x.info.shortReq || '') +
             ' <span class="next-unlock-bar"><span style="width:' + Math.round(x.pct * 100) + '%"></span></span>' +
           '</span>'
         );
@@ -7446,11 +7823,12 @@
         const pct = Math.max(4, Math.min(100, (dmg / maxDmg) * 100));
         const evo = Boolean(ws.evolved);
         const barColor = ws.color || (evo ? '#ffe484' : '#7ee3ff');
+        const wsSrc = resolveItemIconSrc(ws);
         return (
           '<div class="dps-row">' +
             '<div class="dps-row-top">' +
               '<span class="dps-name' + (evo ? ' evolved' : '') + '">' +
-                '<span>' + esc(ws.icon || '✨') + '</span>' +
+                renderIconHtml(wsSrc, ws.icon || '✨', 'dps-ico-img', ws.name || ws.id) +
                 '<span>' + esc(ws.name || ws.id) + (evo ? ' ★' : '') + '</span>' +
               '</span>' +
               '<span class="dps-metrics">' +
@@ -7496,29 +7874,54 @@
     const bossCount = Array.isArray(summary.bossesDefeated)
       ? summary.bossesDefeated.length
       : (Number(summary.bossKills) || 0);
-    const timePart = Math.floor(elapsed / 25) * 2;
-    const killPart = Math.floor(kills / 12);
-    const bossPart = bossCount * 18;
-    const vicPart = victory ? 45 : 0;
-
     const dmIds = Array.isArray(summary.darkMoonIds) ? summary.darkMoonIds : [];
     const dmTotals = Data.computeDarkMoonTotals ? Data.computeDarkMoonTotals(dmIds) : { level: 0, stardustBonusPct: 0, stardustMult: 1 };
     const dmLevel = Math.max(dmTotals.level, Number(summary.darkMoonLevel ?? metaRes.darkMoonLevel ?? 0) || 0);
 
-    const breakdownChips = [
-      'Czas: <strong>+' + timePart + '</strong>',
-      'Wrogowie: <strong>+' + killPart + '</strong>'
-    ];
-    if (bossPart > 0) breakdownChips.push('Bossowie: <strong>+' + bossPart + '</strong>');
-    if (vicPart > 0) breakdownChips.push('Zwycięstwo: <strong>+' + vicPart + '</strong>');
-    if (summary.stardustInRun > 0) breakdownChips.push('Zebrany w rundzie: <strong>+' + Math.floor(summary.stardustInRun) + '</strong>');
-    if (stage.stardustMult !== 1) breakdownChips.push('Etap: <strong>×' + stage.stardustMult + '</strong>');
-    if (mode.stardustMult !== 1) breakdownChips.push('Tryb: <strong>×' + mode.stardustMult + '</strong>');
-    if (fox.bonuses && fox.bonuses.stardustMult !== 1) breakdownChips.push(esc(fox.name) + ': <strong>×' + fox.bonuses.stardustMult + '</strong>');
-    if (bonuses.stardustMult > 1) breakdownChips.push('Kapliczka: <strong>×' + bonuses.stardustMult.toFixed(2) + '</strong>');
-    if (dmLevel > 0) {
-      const dmMultStr = dmTotals.stardustMult > 1 ? ('×' + dmTotals.stardustMult.toFixed(2)) : ('Poz. ' + dmLevel);
-      breakdownChips.push('🌙 Mroczny Księżyc (' + dmLevel + '): <strong>' + dmMultStr + '</strong>');
+    const bd = summary.stardustBreakdown || metaRes.stardustBreakdown || (
+      typeof Data.calculateRunStardustBreakdown === 'function'
+        ? Data.calculateRunStardustBreakdown({
+            stageId: stage.id,
+            foxId: fox.id,
+            modeId: mode.id,
+            victory,
+            durationSec: elapsed,
+            kills,
+            bossKills: bossCount,
+            stardustCollected: Math.floor(Number(summary.stardustInRun) || 0),
+            bonusStardustMult: Number(summary.bonusStardustMult) || 1.0,
+            darkMoonIds: dmIds,
+            darkMoonMult: dmTotals.stardustMult
+          }, bonuses)
+        : null
+    );
+
+    const breakdownChips = [];
+    if (bd) {
+      if (bd.isEndlessDelta) breakdownChips.push('∞ Premia Nieskończonego');
+      if (bd.timePart > 0 || !bd.isEndlessDelta) breakdownChips.push('Czas: <strong>+' + bd.timePart + '</strong>');
+      if (bd.killPart > 0 || !bd.isEndlessDelta) breakdownChips.push('Wrogowie: <strong>+' + bd.killPart + '</strong>');
+      if (bd.bossPart > 0) breakdownChips.push('Bossowie: <strong>+' + bd.bossPart + '</strong>');
+      if (bd.victoryPart > 0) breakdownChips.push('Zwycięstwo: <strong>+' + bd.victoryPart + '</strong>');
+      if (bd.stageMult !== 1) breakdownChips.push('Etap: <strong>×' + bd.stageMult + '</strong>');
+      if (bd.modeMult !== 1) breakdownChips.push('Tryb: <strong>×' + bd.modeMult + '</strong>');
+      if (bd.foxBonus > 0) breakdownChips.push(esc(fox.name) + ': <strong>+' + Math.round(bd.foxBonus * 100) + '%</strong>');
+      if (bd.metaBonus > 0) breakdownChips.push('Kapliczka: <strong>+' + Math.round(bd.metaBonus * 100) + '%</strong>');
+      if (bd.extraBonus > 0) breakdownChips.push('Sakiewka / Pakt: <strong>+' + Math.round(bd.extraBonus * 100) + '%</strong>');
+      if (dmLevel > 0) {
+        const dmMultStr = bd.darkMoonMult > 1 ? ('×' + bd.darkMoonMult.toFixed(2)) : ('Poz. ' + dmLevel);
+        breakdownChips.push('🌙 Mroczny Księżyc (' + dmLevel + '): <strong>' + dmMultStr + '</strong>');
+      }
+      if (bd.base > 0 && Math.abs(bd.rewardMult - 1) > 0.005) {
+        breakdownChips.push('Baza ×' + bd.rewardMult.toFixed(2) + ': <strong>+' + bd.baseReward + '</strong>');
+      }
+      if (bd.directCollected > 0) {
+        const ratePct = Math.round(bd.directRate * 100);
+        breakdownChips.push('Pył z rundy (' + ratePct + '% z ' + bd.directCollected + '): <strong>+' + bd.directPart + '</strong>');
+      }
+      if (bd.minFloorApplied) {
+        breakdownChips.push('Min. nagroda: <strong>' + bd.total + ' ✨</strong>');
+      }
     }
     if (dailyBonus > 0) {
       breakdownChips.push('📅 Wyzwanie Dnia: <strong>+' + dailyBonus + ' ✨</strong>');
@@ -7614,6 +8017,9 @@
       if (typeof st.settings.musicMuted === 'boolean') Audio.setMusicMuted(st.settings.musicMuted);
       applyVfxOpacity(st.settings.vfxOpacity !== undefined ? st.settings.vfxOpacity : 1.0, true);
       applyGraphicsQuality(st.settings.graphicsQuality || 'ultra', true);
+      if (typeof st.settings.reducedFx === 'boolean') {
+        applyReducedFx(st.settings.reducedFx, true);
+      }
     }
     syncAudioButtons();
     renderAllHub();
@@ -7633,7 +8039,7 @@
       const aCnt = Array.isArray(st.unlockedAchievements) ? st.unlockedAchievements.length : 0;
       setSaveStatus(
         '✓ Zapis wczytany! ✨ Pył: ' + formatNumber(st.stardust) + ' · ' +
-        'Liski: ' + st.unlockedFoxes.length + ' · ' +
+        'Bohaterowie: ' + st.unlockedFoxes.length + ' · ' +
         'Krainy: ' + st.unlockedStages.length + ' · ' +
         'Bronie: ' + wCnt + ' · Osiągnięcia: ' + aCnt + '.',
         true
@@ -7682,7 +8088,7 @@
     [el.hubSfxBtn, el.hudSfxBtn, el.pauseSfxBtn].forEach((b) => b.addEventListener('click', handleToggleSfx));
     [el.hubMusicBtn, el.hudMusicBtn, el.pauseMusicBtn].forEach((b) => b.addEventListener('click', handleToggleMusic));
 
-    // Settings Modal open / close, Graphics Quality & live VFX slider
+    // Settings Modal open / close, Graphics Quality, Reduced FX & live VFX slider
     el.hubSettingsBtn.addEventListener('click', () => {
       ensureAudioUnlocked();
       Audio.uiClick();
@@ -7692,6 +8098,7 @@
         const stSettings = Store.getState().settings || {};
         applyVfxOpacity(stSettings.vfxOpacity !== undefined ? stSettings.vfxOpacity : 1.0, false);
         applyGraphicsQuality(stSettings.graphicsQuality || 'ultra', false);
+        applyReducedFx(resolveInitialReducedFx(stSettings.reducedFx), false);
       }
       el.settingsModal.classList.add('visible');
     });
@@ -7713,6 +8120,15 @@
         ensureAudioUnlocked();
         Audio.uiClick();
         applyGraphicsQuality(btn.dataset.gfxQuality, true);
+      });
+    });
+    [el.settingsReducedFxBtn, el.pauseReducedFxBtn].forEach((btn) => {
+      if (!btn) return;
+      btn.addEventListener('click', () => {
+        ensureAudioUnlocked();
+        Audio.uiClick();
+        const nextOn = !Boolean(window.__LISEK_REDUCED_FX__);
+        applyReducedFx(nextOn, true);
       });
     });
 
@@ -8231,13 +8647,23 @@
     ui.selectedStageId = state.lastSelection.stageId || 'meadow';
     ui.selectedModeId = state.lastSelection.modeId || 'classic';
 
-    // Sync initial audio mute, graphics quality & VFX opacity preferences with MetaStore
+    // Sync initial audio mute, graphics quality, reduced FX & VFX opacity preferences with MetaStore
     if (state.settings) {
       if (typeof state.settings.sfxMuted === 'boolean') Audio.setSfxMuted(state.settings.sfxMuted);
       if (typeof state.settings.musicMuted === 'boolean') Audio.setMusicMuted(state.settings.musicMuted);
       applyVfxOpacity(state.settings.vfxOpacity !== undefined ? state.settings.vfxOpacity : 1.0, false);
       applyGraphicsQuality(state.settings.graphicsQuality || 'ultra', false);
     }
+    applyReducedFx(resolveInitialReducedFx(state.settings ? state.settings.reducedFx : null), false);
+    try {
+      const prm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+      if (prm && typeof prm.addEventListener === 'function') {
+        prm.addEventListener('change', (ev) => {
+          const hasStored = window.localStorage && window.localStorage.getItem(REDUCED_FX_STORAGE_KEY) !== null;
+          if (!hasStored) applyReducedFx(Boolean(ev.matches), false);
+        });
+      }
+    } catch (_) {}
     syncAudioButtons();
     spawnHubFireflies();
     renderAllHub();
@@ -8313,7 +8739,7 @@
         const rInfo = window.LisekGame.getRendererInfo();
         const badge = document.getElementById('pwaVersionBadge');
         if (badge && rInfo && rInfo.backend === 'webgl2') {
-          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '5.1.1') + ' • ⚡ WebGL2';
+          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '5.2.0') + ' • ⚡ WebGL2';
         }
       }
       refreshResumeSessionBanner();
@@ -8344,7 +8770,7 @@
 <script>
 (function(){
   'use strict';
-  var APP_VERSION = '5.1.1';
+  var APP_VERSION = '5.2.0';
   window.__LISEK_APP_VERSION__ = APP_VERSION;
 
   var versionBadge = document.getElementById('pwaVersionBadge');

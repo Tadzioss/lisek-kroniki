@@ -826,12 +826,24 @@ void main() {
     return;
   }
 
-  // mode == 0 (unlit stamp/UI), mode == 1 (world sun-rim lit sprite), mode == 4 (elemental frozen/burning sprite)
+  // mode == 0 (unlit stamp/UI), mode == 1 (world sun-rim lit sprite), mode == 4 (elemental frozen/burning sprite), mode == 9 (spirit/fur tinted sprite)
   int slot = int(v_fx.x + 0.5);
   vec4 tex = sampleSlot(slot, v_uv);
   if (tex.a <= 0.003) discard;
 
-  vec3 rgb = tex.rgb * v_color.rgb;
+  vec3 rgb;
+  if (mode == 9) {
+    // Ethereal Spirit Kitsune / Fur-Tint mode: preserves dark ink & luminous tip while tinting midtones cleanly!
+    vec3 base = tex.rgb / max(tex.a, 0.004);
+    float lum = dot(base, vec3(0.299, 0.587, 0.114));
+    float midMask = smoothstep(0.14, 0.38, lum) * (1.0 - smoothstep(0.80, 0.97, lum));
+    vec3 spiritCol = mix(v_color.rgb, vec3(1.0), 0.14);
+    vec3 tinted = mix(base * 0.86, vec3(lum * 1.18) * spiritCol, 0.78 * midMask);
+    vec3 spiritRim = mix(v_color.rgb, vec3(1.0), 0.52) * (0.10 + 0.12 * smoothstep(0.50, 0.94, lum));
+    rgb = clamp(tinted + spiritRim * 0.50, 0.0, 1.0) * tex.a;
+  } else {
+    rgb = tex.rgb * v_color.rgb;
+  }
 
   // Medium & Ultra: 1-tap painterly Studio Ghibli directional sun/moon rim lighting on world sprites!
   if ((mode == 1 || mode == 4) && u_quality >= 1 && u_rimColor.a > 0.01) {
@@ -889,10 +901,10 @@ vec3 extractBright(vec2 uv) {
   float luma = dot(c, vec3(0.299, 0.587, 0.114));
   float maxC = max(c.r, max(c.g, c.b));
   float sat = maxC - min(c.r, min(c.g, c.b));
-  // Favor true light sources, firepools, lanterns & magic orbs without causing glare on slimes or river ripples!
-  float w = smoothstep(0.78, 1.08, maxC + sat * 0.18) * smoothstep(0.54, 0.94, luma + sat * 0.28);
-  vec3 bLight = texture(u_auxTex, uv).rgb * 0.40;
-  return c * w + bLight;
+  // Favor true light sources, firepools, lanterns & magic orbs without blowing out heroes, turrets or marble bridges!
+  float w = smoothstep(0.84, 1.12, maxC + sat * 0.14) * smoothstep(0.60, 0.96, luma + sat * 0.24);
+  vec3 bLight = texture(u_auxTex, uv).rgb * 0.56;
+  return c * (w * 0.72) + bLight;
 }
 
 void main() {
@@ -925,6 +937,7 @@ uniform float u_dayProgress;
 uniform float u_bossActive;
 uniform float u_frostFreeze; // 0..1 Frost Fox Time-Stop crystalline border
 uniform float u_lowHp;       // 0..1 Low-HP heartbeat pulse
+uniform float u_bloomScale;  // Single-composite velvety bloom intensity (dampened under Reduced FX)
 uniform int u_waveCount;
 uniform vec4 u_waves[6];     // screenUvX, screenUvY, radiusNormY, strength
 
@@ -963,9 +976,9 @@ void main() {
     col = texture(u_sceneTex, sampleUv).rgb;
   }
 
-  // 2. Soft Velvety Studio Ghibli Bloom Composite (screen-style highlight protection keeps sprites & water natural!)
+  // 2. Soft Velvety Studio Ghibli Bloom Composite (single composite — highlight protection keeps sprites & bridges crisp!)
   vec3 bloom = texture(u_bloomTex, sampleUv).rgb;
-  col += bloom * 0.27 * (1.0 - col * 0.55);
+  col += bloom * u_bloomScale * (1.0 - col * 0.62);
 
   // 3. Studio Ghibli Day-Cycle Split Toning & Gentle Filmic Highlight Roll-Off
   float golden = smoothstep(0.32, 0.54, u_dayProgress) * (1.0 - smoothstep(0.62, 0.80, u_dayProgress));
@@ -1236,6 +1249,7 @@ void main() {
         bossActive: gl.getUniformLocation(this.postFinalProg, 'u_bossActive'),
         frostFreeze: gl.getUniformLocation(this.postFinalProg, 'u_frostFreeze'),
         lowHp: gl.getUniformLocation(this.postFinalProg, 'u_lowHp'),
+        bloomScale: gl.getUniformLocation(this.postFinalProg, 'u_bloomScale'),
         waveCount: gl.getUniformLocation(this.postFinalProg, 'u_waveCount'),
         waves: gl.getUniformLocation(this.postFinalProg, 'u_waves[0]')
       };
@@ -1386,20 +1400,96 @@ void main() {
         g.fill();
       });
 
-      // Fairytale autumn leaf stamp (tinted per leaf color)
-      this.stamps.leaf = this._bakeStamp(32, 32, (g) => {
-        g.fillStyle = '#ffffff';
+      // Painterly Studio Ghibli botanical leaf stamp (tinted per leaf color)
+      this.stamps.leaf = this._bakeStamp(64, 64, (g) => {
+        g.save();
+        g.translate(32, 32);
+        const lg = g.createLinearGradient(-22, -12, 24, 14);
+        lg.addColorStop(0.0, '#d8d8d8');
+        lg.addColorStop(0.45, '#ffffff');
+        lg.addColorStop(1.0, '#c8c8c8');
+        g.fillStyle = lg;
         g.beginPath();
-        g.moveTo(4, 16);
-        g.quadraticCurveTo(14, 5, 28, 16);
-        g.quadraticCurveTo(14, 27, 4, 16);
+        g.moveTo(-24, 2);
+        g.bezierCurveTo(-12, -18, 10, -19, 26, -1);
+        g.bezierCurveTo(11, 18, -12, 18, -24, 2);
         g.closePath();
         g.fill();
-        g.strokeStyle = 'rgba(0,0,0,0.22)';
-        g.lineWidth = 1.2;
+        // Soft sunlit upper-half watercolor highlight
+        g.fillStyle = 'rgba(255, 255, 255, 0.36)';
         g.beginPath();
-        g.moveTo(6, 16); g.lineTo(24, 16);
+        g.moveTo(-18, 0);
+        g.bezierCurveTo(-8, -14, 10, -14, 21, -1);
+        g.quadraticCurveTo(2, 1, -18, 0);
+        g.closePath();
+        g.fill();
+        // Warm soft botanical contour & delicate midrib + veins
+        g.strokeStyle = 'rgba(34, 24, 18, 0.34)';
+        g.lineWidth = 2.0;
+        g.lineJoin = 'round';
         g.stroke();
+        g.strokeStyle = 'rgba(42, 30, 20, 0.28)';
+        g.lineWidth = 1.6;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(-26, 3); g.quadraticCurveTo(-2, 0, 20, -1);
+        g.moveTo(-7, 1); g.lineTo(1, -8);
+        g.moveTo(-4, 1); g.lineTo(4, 9);
+        g.moveTo(5, 0); g.lineTo(12, -7);
+        g.moveTo(6, 0); g.lineTo(13, 6);
+        g.stroke();
+        g.restore();
+      });
+
+      // Painterly swirling seasonal petal stamp (for Cyklon Czterech Pór Roku — tinted per season!)
+      this.stamps.cyclone_petal = this._bakeStamp(64, 64, (g) => {
+        g.save();
+        g.translate(32, 32);
+        const aura = g.createRadialGradient(0, 0, 4, 0, 0, 28);
+        aura.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+        aura.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        g.fillStyle = aura;
+        g.fillRect(-32, -32, 64, 64);
+
+        // Graceful notched blossom / maple-wing petal silhouette
+        const pg = g.createRadialGradient(-6, -6, 3, 2, 2, 26);
+        pg.addColorStop(0.0, '#ffffff');
+        pg.addColorStop(0.55, '#f4f4f4');
+        pg.addColorStop(1.0, '#bfbfbf');
+        g.fillStyle = pg;
+        g.beginPath();
+        g.moveTo(-23, 3);
+        g.bezierCurveTo(-16, -18, 8, -22, 23, -8);
+        g.quadraticCurveTo(16, -2, 22, 6);
+        g.bezierCurveTo(9, 20, -15, 19, -23, 3);
+        g.closePath();
+        g.fill();
+
+        // Soft painterly inner sheen & delicate contour
+        g.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        g.beginPath();
+        g.ellipse(-2, -5, 13, 6, -0.22, 0, Math.PI * 2);
+        g.fill();
+
+        g.strokeStyle = 'rgba(38, 26, 22, 0.30)';
+        g.lineWidth = 1.8;
+        g.lineJoin = 'round';
+        g.beginPath();
+        g.moveTo(-23, 3);
+        g.bezierCurveTo(-16, -18, 8, -22, 23, -8);
+        g.quadraticCurveTo(16, -2, 22, 6);
+        g.bezierCurveTo(9, 20, -15, 19, -23, 3);
+        g.closePath();
+        g.stroke();
+
+        // Delicate glowing center vein
+        g.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+        g.lineWidth = 1.5;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(-17, 2); g.quadraticCurveTo(0, -1, 14, -2);
+        g.stroke();
+        g.restore();
       });
 
       // Volumetric god-ray shaft
@@ -1489,45 +1579,67 @@ void main() {
         g.fill();
       });
 
-      // Luminous Golden Celtic Harp Emblem (flashes softly around fox on Harp pluck!)
-      this.stamps.harp_emblem = this._bakeStamp(96, 96, (g) => {
-        const aura = g.createRadialGradient(48, 48, 4, 48, 48, 44);
-        aura.addColorStop(0, 'rgba(255,248,200,0.48)');
-        aura.addColorStop(0.55, 'rgba(255,220,120,0.16)');
-        aura.addColorStop(1, 'rgba(255,220,120,0)');
+      // Painterly Luminous Golden Celtic Harp Emblem (128x128 sculpted gilded gradients & soft bloom!)
+      this.stamps.harp_emblem = this._bakeStamp(128, 128, (g) => {
+        const aura = g.createRadialGradient(64, 64, 6, 64, 64, 58);
+        aura.addColorStop(0, 'rgba(255, 248, 206, 0.56)');
+        aura.addColorStop(0.50, 'rgba(255, 214, 118, 0.22)');
+        aura.addColorStop(1, 'rgba(255, 198, 92, 0)');
         g.fillStyle = aura;
-        g.fillRect(0, 0, 96, 96);
-        g.strokeStyle = '#ffffff';
+        g.fillRect(0, 0, 128, 128);
+
         g.lineCap = 'round';
         g.lineJoin = 'round';
-        // Shimmering vertical strings inside frame
-        g.lineWidth = 1.6;
-        g.globalAlpha = 0.82;
-        for (let s = 0; s < 5; s++) {
-          const sx = 35 + s * 6.5;
-          const topY = 23 + Math.sin(s * 0.7) * 5 + s * 2.2;
-          const botY = 74 - s * 4.8;
-          g.beginPath();
-          g.moveTo(sx, topY);
-          g.lineTo(sx, botY);
-          g.stroke();
+
+        // Shimmering vertical strings with soft outer glow
+        for (let s = 0; s < 6; s++) {
+          const sx = 45 + s * 8.2;
+          const topY = 31 + Math.sin(s * 0.65) * 6 + s * 2.8;
+          const botY = 98 - s * 6.0;
+          g.strokeStyle = 'rgba(255, 242, 180, 0.34)';
+          g.lineWidth = 4.2;
+          g.beginPath(); g.moveTo(sx, topY); g.lineTo(sx, botY); g.stroke();
+          g.strokeStyle = 'rgba(255, 254, 240, 0.90)';
+          g.lineWidth = 1.5;
+          g.beginPath(); g.moveTo(sx, topY); g.lineTo(sx, botY); g.stroke();
         }
-        // Ornate curved golden harp frame (pillar + sweeping harmonic neck + soundboard)
-        g.globalAlpha = 1.0;
-        g.lineWidth = 4.2;
-        g.beginPath();
-        g.moveTo(29, 78);
-        g.quadraticCurveTo(25, 46, 30, 17);
-        g.bezierCurveTo(44, 15, 58, 30, 72, 23);
-        g.quadraticCurveTo(64, 56, 35, 78);
-        g.closePath();
+
+        // Sculpted gilded frame outer shadow & luminous gold-ivory gradient stroke
+        const traceFrame = () => {
+          g.beginPath();
+          g.moveTo(38, 102);
+          g.quadraticCurveTo(32, 60, 39, 23);
+          g.bezierCurveTo(58, 18, 76, 39, 95, 29);
+          g.quadraticCurveTo(85, 74, 47, 102);
+          g.closePath();
+        };
+        const goldG = g.createLinearGradient(30, 20, 96, 104);
+        goldG.addColorStop(0.0, '#fffce0');
+        goldG.addColorStop(0.35, '#ffe078');
+        goldG.addColorStop(0.72, '#e8a83c');
+        goldG.addColorStop(1.0, '#fff2b0');
+
+        traceFrame();
+        g.strokeStyle = 'rgba(130, 74, 18, 0.45)';
+        g.lineWidth = 9.0;
         g.stroke();
-        // Base pedestal
-        g.lineWidth = 4.5;
-        g.beginPath();
-        g.moveTo(23, 79);
-        g.lineTo(42, 79);
+        g.strokeStyle = goldG;
+        g.lineWidth = 6.2;
         g.stroke();
+        g.strokeStyle = 'rgba(255, 255, 242, 0.75)';
+        g.lineWidth = 2.0;
+        g.stroke();
+
+        // Ornate carved scroll finial & pedestal base
+        g.fillStyle = goldG;
+        g.beginPath(); g.arc(39, 22, 5.2, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(95, 29, 4.4, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = goldG;
+        g.lineWidth = 6.5;
+        g.beginPath(); g.moveTo(29, 104); g.lineTo(57, 104); g.stroke();
+        g.strokeStyle = 'rgba(255, 255, 240, 0.85)';
+        g.lineWidth = 2.0;
+        g.beginPath(); g.moveTo(31, 102.5); g.lineTo(55, 102.5); g.stroke();
       });
 
       // Iridescent Translucent Dew Bubble (for Bańka Rosy!)
@@ -1655,110 +1767,187 @@ void main() {
         g.stroke();
       });
 
-      // Fairytale Glowing Firefly with Translucent Wings (for Krążące Świetliki / Korona Słońca!)
-      this.stamps.firefly_bug = this._bakeStamp(64, 64, (g) => {
-        const aura = g.createRadialGradient(32, 32, 2, 32, 32, 28);
-        aura.addColorStop(0, 'rgba(255,255,235,0.92)');
-        aura.addColorStop(0.45, 'rgba(255,235,140,0.34)');
-        aura.addColorStop(1, 'rgba(255,220,100,0)');
+      // Painterly Fairytale Glowing Firefly with Veined Gossamer Wings & Honey-Lantern Abdomen
+      this.stamps.firefly_bug = this._bakeStamp(96, 96, (g) => {
+        const aura = g.createRadialGradient(48, 52, 4, 48, 50, 44);
+        aura.addColorStop(0.0, 'rgba(255, 252, 224, 0.92)');
+        aura.addColorStop(0.38, 'rgba(255, 226, 126, 0.44)');
+        aura.addColorStop(0.75, 'rgba(255, 190, 82, 0.14)');
+        aura.addColorStop(1.0, 'rgba(255, 180, 60, 0)');
         g.fillStyle = aura;
-        g.fillRect(0, 0, 64, 64);
-        // Translucent fairy wings
-        g.fillStyle = 'rgba(255, 255, 255, 0.72)';
-        g.save(); g.translate(23, 25); g.rotate(-0.55);
-        g.beginPath(); g.ellipse(0, 0, 12, 5.5, 0, 0, Math.PI * 2); g.fill();
-        g.restore();
-        g.save(); g.translate(41, 25); g.rotate(0.55);
-        g.beginPath(); g.ellipse(0, 0, 12, 5.5, 0, 0, Math.PI * 2); g.fill();
-        g.restore();
-        // Radiant firefly body + glowing lantern tail
-        g.fillStyle = '#fffef0';
-        g.beginPath();
-        g.ellipse(32, 35, 6.2, 10.5, 0, 0, Math.PI * 2);
-        g.fill();
-      });
+        g.fillRect(0, 0, 96, 96);
 
-      // Blazing Fiery Meteor / Solar Flare Head (for Spadająca Kometa & Korona Słońca!)
-      this.stamps.comet_head = this._bakeStamp(64, 64, (g) => {
-        const aura = g.createRadialGradient(36, 32, 3, 32, 32, 28);
-        aura.addColorStop(0, 'rgba(255,255,255,1.0)');
-        aura.addColorStop(0.32, 'rgba(255,230,130,0.88)');
-        aura.addColorStop(0.68, 'rgba(255,120,45,0.42)');
-        aura.addColorStop(1, 'rgba(255,80,20,0)');
-        g.fillStyle = aura;
-        g.fillRect(0, 0, 64, 64);
-        // Sweeping flame collar pointing backward (-X)
-        g.fillStyle = 'rgba(255, 165, 70, 0.85)';
-        g.beginPath();
-        g.moveTo(49, 32);
-        g.quadraticCurveTo(36, 17, 10, 24);
-        g.lineTo(21, 32);
-        g.lineTo(10, 40);
-        g.quadraticCurveTo(36, 47, 49, 32);
-        g.closePath();
-        g.fill();
-        // White-hot core
-        g.fillStyle = '#ffffff';
-        g.beginPath();
-        g.arc(38, 32, 8.5, 0, Math.PI * 2);
-        g.fill();
-      });
+        // Iridescent veined gossamer fairy wings (left & right)
+        for (const sgn of [-1, 1]) {
+          g.save();
+          g.translate(48 + sgn * 15, 38);
+          g.rotate(sgn * 0.52);
+          const wg = g.createRadialGradient(sgn * -3, -2, 2, 0, 0, 22);
+          wg.addColorStop(0.0, 'rgba(255, 255, 255, 0.88)');
+          wg.addColorStop(0.55, 'rgba(218, 252, 255, 0.56)');
+          wg.addColorStop(1.0, 'rgba(195, 238, 255, 0.16)');
+          g.fillStyle = wg;
+          g.beginPath();
+          g.ellipse(0, 0, 19, 8.5, 0, 0, Math.PI * 2);
+          g.fill();
+          g.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+          g.lineWidth = 1.2;
+          g.stroke();
+          // Delicate wing vein
+          g.strokeStyle = 'rgba(255, 250, 220, 0.52)';
+          g.lineWidth = 1.0;
+          g.beginPath();
+          g.moveTo(-sgn * 14, 1); g.quadraticCurveTo(0, -2, sgn * 14, 0);
+          g.stroke();
+          g.restore();
+        }
 
-      // Faceted Glass Crystal Prism Emitter (for Tęczowy Pryzmat — oriented along +X!)
-      this.stamps.crystal_prism = this._bakeStamp(64, 64, (g) => {
-        g.save();
-        g.translate(32, 32);
-        // Subtle iridescent aura behind glass
-        const aura = g.createRadialGradient(0, 0, 4, 0, 0, 28);
-        aura.addColorStop(0, 'rgba(210, 245, 255, 0.65)');
-        aura.addColorStop(0.55, 'rgba(180, 140, 255, 0.25)');
-        aura.addColorStop(1, 'rgba(120, 200, 255, 0)');
-        g.fillStyle = aura;
-        g.fillRect(-32, -32, 64, 64);
+        // Tiny warm-shaded head & cute curved antennae
+        g.strokeStyle = 'rgba(255, 238, 175, 0.85)';
+        g.lineWidth = 1.6;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(45, 34); g.quadraticCurveTo(40, 24, 35, 22);
+        g.moveTo(51, 34); g.quadraticCurveTo(56, 24, 61, 22);
+        g.stroke();
+        g.fillStyle = '#ffe4a8';
+        g.beginPath(); g.arc(48, 36, 5.4, 0, Math.PI * 2); g.fill();
 
-        // Main faceted triangular crystal prism pointing along +X
-        const bodyG = g.createLinearGradient(-16, -20, 22, 20);
-        bodyG.addColorStop(0, '#eefbff');
-        bodyG.addColorStop(0.45, '#b8e8ff');
-        bodyG.addColorStop(1, '#98b4ff');
+        // Glowing honey-gold lantern abdomen (soft multi-stop radial gradient)
+        const bodyG = g.createRadialGradient(46, 52, 2, 48, 54, 17);
+        bodyG.addColorStop(0.0, '#ffffff');
+        bodyG.addColorStop(0.45, '#fff6c2');
+        bodyG.addColorStop(0.82, '#ffd068');
+        bodyG.addColorStop(1.0, 'rgba(255, 175, 58, 0.65)');
         g.fillStyle = bodyG;
-        g.strokeStyle = '#2d3b66';
-        g.lineWidth = 2.6;
-        g.lineJoin = 'round';
         g.beginPath();
-        g.moveTo(23, 0);
-        g.lineTo(-16, -20);
-        g.lineTo(-16, 20);
+        g.ellipse(48, 53, 9.5, 15.5, 0, 0, Math.PI * 2);
+        g.fill();
+      });
+
+      // Painterly Watercolor Solar Meteor / Falling Star Head (128x128 organic flame plumes & pearl core!)
+      this.stamps.comet_head = this._bakeStamp(128, 128, (g) => {
+        const aura = g.createRadialGradient(74, 64, 6, 64, 64, 58);
+        aura.addColorStop(0.0, 'rgba(255, 255, 245, 1.0)');
+        aura.addColorStop(0.28, 'rgba(255, 232, 138, 0.85)');
+        aura.addColorStop(0.62, 'rgba(255, 132, 54, 0.36)');
+        aura.addColorStop(1.0, 'rgba(255, 78, 28, 0)');
+        g.fillStyle = aura;
+        g.fillRect(0, 0, 128, 128);
+
+        // Soft layered watercolor flame plumes sweeping backward (-X) with organic curled wisps
+        const drawPlume = (topY, botY, tipX, col0, col1) => {
+          const fg = g.createLinearGradient(96, 64, tipX, 64);
+          fg.addColorStop(0.0, col0);
+          fg.addColorStop(0.65, col1);
+          fg.addColorStop(1.0, 'rgba(255, 100, 32, 0)');
+          g.fillStyle = fg;
+          g.beginPath();
+          g.moveTo(98, 64);
+          g.bezierCurveTo(86, topY, 52, topY - 4, tipX, 64 - (64 - topY) * 0.48);
+          g.quadraticCurveTo(tipX + 22, 64, tipX, 64 + (botY - 64) * 0.48);
+          g.bezierCurveTo(52, botY + 4, 86, botY, 98, 64);
+          g.closePath();
+          g.fill();
+        };
+        drawPlume(30, 98, 12, 'rgba(255, 152, 64, 0.82)', 'rgba(255, 96, 36, 0.42)');
+        drawPlume(40, 88, 26, 'rgba(255, 224, 118, 0.90)', 'rgba(255, 146, 52, 0.46)');
+
+        // Swirling warm core with gentle 4-point star kiss
+        const coreG = g.createRadialGradient(78, 62, 2, 76, 64, 22);
+        coreG.addColorStop(0.0, '#ffffff');
+        coreG.addColorStop(0.55, '#fff6cc');
+        coreG.addColorStop(0.88, 'rgba(255, 206, 98, 0.62)');
+        coreG.addColorStop(1.0, 'rgba(255, 170, 64, 0)');
+        g.fillStyle = coreG;
+        g.beginPath(); g.arc(76, 64, 22, 0, Math.PI * 2); g.fill();
+      });
+
+      // Painterly Faceted Arcane Crystal Prism Emitter (128x128 pearlescent glass & soft spectral glow!)
+      this.stamps.crystal_prism = this._bakeStamp(128, 128, (g) => {
+        g.save();
+        g.translate(64, 64);
+        // Soft dreamy iridescent aura behind crystal
+        const aura = g.createRadialGradient(4, 0, 6, 0, 0, 56);
+        aura.addColorStop(0.0, 'rgba(235, 250, 255, 0.72)');
+        aura.addColorStop(0.45, 'rgba(176, 212, 255, 0.34)');
+        aura.addColorStop(0.78, 'rgba(196, 154, 255, 0.16)');
+        aura.addColorStop(1.0, 'rgba(120, 190, 255, 0)');
+        g.fillStyle = aura;
+        g.fillRect(-64, -64, 128, 128);
+
+        // Beveled 6-point fairytale arcane crystal silhouette pointing along +X
+        const traceGem = () => {
+          g.beginPath();
+          g.moveTo(46, 0);
+          g.quadraticCurveTo(22, -26, -12, -38);
+          g.quadraticCurveTo(-32, -34, -36, -16);
+          g.quadraticCurveTo(-40, 0, -36, 16);
+          g.quadraticCurveTo(-32, 34, -12, 38);
+          g.quadraticCurveTo(22, 26, 46, 0);
+          g.closePath();
+        };
+
+        const bodyG = g.createLinearGradient(-34, -36, 42, 36);
+        bodyG.addColorStop(0.0, '#f5feff');
+        bodyG.addColorStop(0.32, '#c8f2ff');
+        bodyG.addColorStop(0.68, '#a6c6ff');
+        bodyG.addColorStop(1.0, '#8d96e8');
+        traceGem();
+        g.fillStyle = bodyG;
+        g.fill();
+
+        // Soft upper luminous specular facet
+        const hiG = g.createLinearGradient(-22, -34, 24, 2);
+        hiG.addColorStop(0.0, 'rgba(255, 255, 255, 0.92)');
+        hiG.addColorStop(1.0, 'rgba(225, 248, 255, 0.22)');
+        g.fillStyle = hiG;
+        g.beginPath();
+        g.moveTo(41, -1);
+        g.quadraticCurveTo(18, -22, -11, -33);
+        g.lineTo(-24, -10);
+        g.lineTo(4, -2);
         g.closePath();
         g.fill();
+
+        // Soft lower lavender-indigo crystal refraction facet
+        const shG = g.createLinearGradient(-16, 4, 28, 34);
+        shG.addColorStop(0.0, 'rgba(122, 134, 224, 0.36)');
+        shG.addColorStop(1.0, 'rgba(164, 118, 240, 0.16)');
+        g.fillStyle = shG;
+        g.beginPath();
+        g.moveTo(41, 1);
+        g.lineTo(4, 2);
+        g.lineTo(-24, 10);
+        g.lineTo(-11, 33);
+        g.quadraticCurveTo(18, 22, 41, 1);
+        g.closePath();
+        g.fill();
+
+        // Inner soft spectral prism sheen near exit tip (smooth watercolor fan, no harsh dots!)
+        const specG = g.createLinearGradient(22, -18, 22, 18);
+        specG.addColorStop(0.0, 'rgba(255, 96, 120, 0.55)');
+        specG.addColorStop(0.32, 'rgba(255, 232, 92, 0.55)');
+        specG.addColorStop(0.66, 'rgba(72, 235, 255, 0.55)');
+        specG.addColorStop(1.0, 'rgba(186, 102, 255, 0.55)');
+        g.fillStyle = specG;
+        g.beginPath();
+        g.moveTo(40, 0);
+        g.lineTo(14, -14);
+        g.lineTo(14, 14);
+        g.closePath();
+        g.fill();
+
+        // Gentle warm-indigo painterly contour + inner silver highlight edge
+        traceGem();
+        g.strokeStyle = 'rgba(54, 68, 122, 0.62)';
+        g.lineWidth = 3.2;
+        g.lineJoin = 'round';
         g.stroke();
 
-        // Top specular glass facet
-        g.fillStyle = 'rgba(255, 255, 255, 0.88)';
-        g.beginPath();
-        g.moveTo(19, -1);
-        g.lineTo(-13, -17);
-        g.lineTo(-4, 0);
-        g.closePath();
-        g.fill();
-
-        // Bottom cool shadow facet
-        g.fillStyle = 'rgba(116, 134, 218, 0.42)';
-        g.beginPath();
-        g.moveTo(19, 1);
-        g.lineTo(-4, 0);
-        g.lineTo(-13, 17);
-        g.closePath();
-        g.fill();
-
-        // Tiny refracted rainbow glints along the exit tip
-        const rCols = ['#ff2e44', '#ffe438', '#36e05c', '#22d8ff', '#b44cff'];
-        for (let k = 0; k < rCols.length; k++) {
-          g.fillStyle = rCols[k];
-          g.beginPath();
-          g.arc(17 - Math.abs(k - 2) * 1.4, (k - 2) * 3.8, 2.0, 0, Math.PI * 2);
-          g.fill();
-        }
+        // Crisp pearlescent pinpoint glint at upper bevel
+        g.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        g.beginPath(); g.ellipse(-6, -15, 7, 3.2, -0.35, 0, Math.PI * 2); g.fill();
         g.restore();
       });
 
@@ -2084,14 +2273,21 @@ void main() {
         g.restore();
       });
 
-      // Pre-bake crisp pickup stamps using existing LisekVFX art (100% identical visuals, 20x faster!)
+      // Pre-bake HD painterly pickup stamps using LisekVFX art (100% identical visuals, 20x faster!)
       const vfx = global.LisekVFX;
       if (vfx && typeof vfx.drawPickup === 'function') {
-        this.stamps.xp0 = this._bakeStamp(64, 64, (g) => { vfx.drawPickup(g, 'xp', 32, 34, 0, 0.3); });
-        this.stamps.xp1 = this._bakeStamp(64, 64, (g) => { vfx.drawPickup(g, 'xp', 32, 34, 1, 0.3); });
-        this.stamps.xp2 = this._bakeStamp(72, 72, (g) => { vfx.drawPickup(g, 'xp', 36, 38, 2, 0.3); });
-        this.stamps.berry = this._bakeStamp(64, 64, (g) => { vfx.drawPickup(g, 'berry', 32, 34, 0, 0.3); });
-        this.stamps.magnet = this._bakeStamp(72, 72, (g) => { vfx.drawPickup(g, 'magnet', 36, 38, 0, 0.3); });
+        const bakePk = (w, type, tier) => this._bakeStamp(w, w, (g) => {
+          g.save();
+          g.scale(w / 68, w / 68);
+          vfx.drawPickup(g, type, 34, 36, tier, 0.3);
+          g.restore();
+        });
+        this.stamps.xp0 = bakePk(80, 'xp', 0);
+        this.stamps.xp1 = bakePk(80, 'xp', 1);
+        this.stamps.xp2 = bakePk(88, 'xp', 2);
+        this.stamps.berry = bakePk(80, 'berry', 0);
+        this.stamps.magnet = bakePk(88, 'magnet', 0);
+        this.stamps.stardust = bakePk(88, 'stardust', 0);
       }
       if (vfx) {
         if (typeof vfx.drawSpellAcorn === 'function') {
@@ -2112,9 +2308,10 @@ void main() {
           this.stamps.crescent = this._bakeStamp(128, 128, (g) => { vfx.drawSpellCrescent(g, 64, 64, 0, 44, 0.85, 0); });
         }
         if (typeof vfx.drawEnemyProjectile === 'function') {
-          for (const k of ['orb', 'thorn', 'frost', 'star', 'spore']) {
-            this.stamps['ep_' + k] = this._bakeStamp(48, 48, (g) => {
-              vfx.drawEnemyProjectile(g, { kind: k, x: 24, y: 24, angle: 0, r: 10 }, 0.4);
+          // Bake ALL 8 enemy/boss projectile types into 64x64 unclipped stamps (incl. crystal, feather, acorn!)
+          for (const k of ['orb', 'thorn', 'frost', 'star', 'spore', 'crystal', 'feather', 'acorn']) {
+            this.stamps['ep_' + k] = this._bakeStamp(64, 64, (g) => {
+              vfx.drawEnemyProjectile(g, { kind: k, x: 32, y: 32, angle: 0, r: 11 }, 0.4);
             });
           }
         }
@@ -2296,7 +2493,7 @@ void main() {
         ['edge_shrine', '⛩️', '#7aeaff'],
         ['edge_merchant', '🦡', '#58f29c'],
         ['edge_pact', '🔮', '#c084fc'],
-        ['edge_chest', '🧰', '#ffd966'],
+        ['edge_chest', '🎁', '#ffd966'],
         ['edge_boss', '👑', '#ff6b7a']
       ];
       for (let i = 0; i < edgeIcons.length; i++) {
@@ -2956,6 +3153,7 @@ void main() {
       this.stats.drawCalls++;
 
       // 3. Final Composite to Main Screen (Shockwave UV Refraction + Bloom + Ghibli Color Grading + Vignette)
+      const reducedFx = !!(global && global.__LISEK_REDUCED_FX__);
       gl.useProgram(this.postFinalProg);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, Math.round(W * this.dpr), Math.round(H * this.dpr));
@@ -2968,15 +3166,71 @@ void main() {
       gl.uniform1f(this.pfLoc.dayProgress, dayProgress || 0);
       gl.uniform1f(this.pfLoc.bossActive, bossActive ? 1.0 : 0.0);
       gl.uniform1f(this.pfLoc.frostFreeze, frostFreeze || 0);
-      gl.uniform1f(this.pfLoc.lowHp, lowHp || 0);
-      gl.uniform1i(this.pfLoc.waveCount, waveCount || 0);
-      if (waveCount > 0) gl.uniform4fv(this.pfLoc.waves, this._wavesBuf);
+      gl.uniform1f(this.pfLoc.lowHp, reducedFx ? (lowHp || 0) * 0.4 : (lowHp || 0));
+      gl.uniform1f(this.pfLoc.bloomScale, reducedFx ? 0.10 : 0.28);
+      const effWaves = reducedFx ? 0 : (waveCount || 0);
+      gl.uniform1i(this.pfLoc.waveCount, effWaves);
+      if (effWaves > 0) gl.uniform4fv(this.pfLoc.waves, this._wavesBuf);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.bindVertexArray(null);
       gl.enable(gl.BLEND);
       this.blendMode = 'normal';
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       this.stats.drawCalls++;
+    }
+
+    // Batched dashed elliptical ring helper (for sanctuary camp, pact altar, runestone & shrine halos!)
+    _drawDashedEllipseGL(cx, cy, rx, ry, segs, dashFrac, rot, width, r, g, b, a, additive) {
+      if (a <= 0.004 || segs <= 0) return;
+      const step = TAU / segs;
+      const arcLen = step * clamp(dashFrac || 0.52, 0.1, 0.92);
+      for (let i = 0; i < segs; i++) {
+        const a0 = rot + i * step;
+        const a1 = a0 + arcLen;
+        const x0 = cx + Math.cos(a0) * rx;
+        const y0 = cy + Math.sin(a0) * ry;
+        const x1 = cx + Math.cos(a1) * rx;
+        const y1 = cy + Math.sin(a1) * ry;
+        this._drawLineQuad(x0, y0, x1, y1, width, r, g, b, a, additive);
+      }
+    }
+
+    // 3-slice (9-slice along bridge axis) renderer: keeps end pillars crisp while tiling the middle deck!
+    _drawSlicedBridgeGL(tex, it, litMode) {
+      const img = it.img;
+      const iw = img.naturalWidth || 1;
+      const ih = img.naturalHeight || 1;
+      const w = it.w;
+      const h = it.h;
+      const rot = it.rot || 0;
+      const alpha = it.alpha !== undefined ? it.alpha : 1;
+      const flipX = !!it.flipX;
+      const vTop = it.sliceV[0];
+      const vBot = it.sliceV[1];
+      const natH = w * (ih / iw);
+      const capTop = Math.min(h * 0.36, natH * vTop);
+      const capBot = Math.min(h * 0.36, natH * (1 - vBot));
+      const midTotal = Math.max(0, h - capTop - capBot);
+      const tileNatH = Math.max(16, natH * (vBot - vTop));
+      const nTiles = midTotal > 2 ? Math.max(1, Math.round(midTotal / tileNatH)) : 0;
+      const segH = nTiles > 0 ? (midTotal / nTiles) : 0;
+      // Local +Y vector in world space when rotated by rot
+      const axX = -Math.sin(rot);
+      const axY = Math.cos(rot);
+      const drawSlice = (localY, sh, v0, v1) => {
+        const px = it.x + axX * localY;
+        const py = it.y + axY * localY;
+        this._drawTexRect(tex, px, py, w, sh, 0.5, rot, flipX, 1, 1, 1, alpha, 0, 0, v0, 1, v1, litMode);
+      };
+      // Top cap (tiny 1px inward overlap avoids hairline seams on rotated bridges)
+      drawSlice(-h * 0.5 + capTop * 0.5, capTop + 1.0, 0, vTop);
+      // Tiled middle deck
+      for (let k = 0; k < nTiles; k++) {
+        const ly = -h * 0.5 + capTop + (k + 0.5) * segH;
+        drawSlice(ly, segH + 1.2, vTop, vBot);
+      }
+      // Bottom cap
+      drawSlice(h * 0.5 - capBot * 0.5, capBot + 1.0, vBot, 1);
     }
 
     // ------------------------------------------------------------------------
@@ -3188,7 +3442,11 @@ void main() {
         }
         if (isImageReady(it.img)) {
           const tex = this._getImgTex(it.img, false);
-          this._drawTexRect(tex, it.x, it.y, it.w, it.h, 0.5, it.rot || 0, !!it.flipX, 1, 1, 1, it.alpha !== undefined ? it.alpha : 1, 0, 0, 0, 1, 1, litMode);
+          if (it.sliceV) {
+            this._drawSlicedBridgeGL(tex, it, litMode);
+          } else {
+            this._drawTexRect(tex, it.x, it.y, it.w, it.h, 0.5, it.rot || 0, !!it.flipX, 1, 1, 1, it.alpha !== undefined ? it.alpha : 1, 0, 0, 0, 1, 1, litMode);
+          }
         }
       }
       // Batched additive bridge lantern glows in one sweep
@@ -3369,7 +3627,7 @@ void main() {
         const p = clamp(1 - u.activeTimeLeft / Math.max(0.1, u.activeDuration), 0, 1);
         const ux = r.fox.id === 'star' ? u.originX : pl.x;
         const uy = r.fox.id === 'star' ? u.originY : pl.y;
-        const urad = r.fox.id === 'star' ? 460 : r.fox.id === 'bear' ? 440 : r.fox.id === 'lynx' ? (215 * r.stats.areaMult) : r.fox.id === 'badger' ? (360 * r.stats.areaMult) : 340;
+        const urad = r.fox.id === 'star' ? 460 : r.fox.id === 'bear' ? 440 : r.fox.id === 'lynx' ? (215 * r.stats.areaMult) : r.fox.id === 'badger' ? (((u.def && u.def.params && u.def.params.slamRadius) || 320) * r.stats.areaMult) : 340;
         const uRgb = getColorRGB(u.def.color || '#ffe484');
         if (qL >= 1) {
           this._drawShaderQuad(ux, uy, urad, urad, uRgb[0], uRgb[1], uRgb[2], (0.56 + 0.14 * Math.sin(time * 7)) * spellAlpha, 1 - p, 6, true);
@@ -3506,6 +3764,28 @@ void main() {
           lights.push({ x: sw.x, y: sw.y, r: rad * 1.3, color: '#7ef268', intensity: 0.75 * inv });
           pushWave(sw.x, sw.y, rad, 0.013 * inv);
 
+        } else if (sw.kind === 'palisade') {
+          // Ult Bobra (Twierdza Palisady): szmaragdowo-złota fala uderzeniowa z palikami i liśćmi!
+          const pRgb = getColorRGB(sw.color || '#78f0a4');
+          this._drawCircleSDF(sw.x, sw.y, rad, rad, pRgb[0], pRgb[1], pRgb[2], inv * 0.84 * spellAlpha, clamp(0.84 + p * 0.10, 0.78, 0.96), true);
+          this._drawCircleSDF(sw.x, sw.y, rad * 0.86, rad * 0.86, 1.0, 0.88, 0.44, inv * 0.52 * spellAlpha, clamp(0.88 + p * 0.08, 0.82, 0.97), true);
+          this._drawCircleSDF(sw.x, sw.y, rad * 0.92, rad * 0.92, pRgb[0], pRgb[1], pRgb[2], inv * 0.20 * spellAlpha, -1.5, true);
+          const stakeCount = 10;
+          for (let k = 0; k < stakeCount; k++) {
+            const ang = (k / stakeCount) * TAU + i * 0.31;
+            const r0 = rad * 0.84;
+            const r1 = rad * 1.04;
+            const sx0 = sw.x + Math.cos(ang) * r0;
+            const sy0 = sw.y + Math.sin(ang) * r0;
+            const sx1 = sw.x + Math.cos(ang) * r1;
+            const sy1 = sw.y + Math.sin(ang) * r1 - 8 * inv;
+            this._drawLineQuad(sx0, sy0, sx1, sy1, 5.2 * inv + 1.4, 0.82, 0.62, 0.34, inv * 0.90 * spellAlpha, false);
+            this._setBlend('additive');
+            this._drawTexRect(this.stamps.sparkle, sx1, sy1, 16 * inv + 5, 16 * inv + 5, 0.5, time * 5 + k, false, pRgb[0], pRgb[1], pRgb[2], inv * 0.88 * spellAlpha, 0, 0, 0, 1, 1);
+          }
+          lights.push({ x: sw.x, y: sw.y, r: rad * 1.35, color: sw.color || '#78f0a4', intensity: 0.85 * inv });
+          pushWave(sw.x, sw.y, rad, 0.015 * inv);
+
         } else {
           // moon_burst / synergy_nova
           const col = sw.kind === 'synergy_nova' ? getColorRGB(sw.color || '#ffe28c') : [0.76, 0.88, 1.0];
@@ -3527,7 +3807,9 @@ void main() {
         }
       }
 
-      // 2E. Pickups (100% pre-baked GL stamps -> 1 single draw call for hundreds of XP gems!)
+      // 2E. Pickups (100% pre-baked GL stamps + hand-painted pickup_stardust.png!)
+      const hasStardustSpr = !!(A && isImageReady(A.pickup_stardust));
+      const stardustTex = hasStardustSpr ? this._getImgTex(A.pickup_stardust, false) : (this.stamps.stardust || this.stamps.xp2);
       this._setBlend('normal');
       for (let i = 0; i < r.pickups.length; i++) {
         const pk = r.pickups[i];
@@ -3536,8 +3818,15 @@ void main() {
         let stTex = this.stamps.xp0;
         let sz = 44;
         if (pk.type === 'stardust') {
-          stTex = this.stamps.xp2; sz = 54;
-          lights.push({ x: pk.x, y: pk.y, r: 52, color: '#ffe46b', intensity: 0.65 });
+          const pulse = 0.92 + 0.08 * Math.sin(time * 6.2 + pk.x * 0.08);
+          this._drawShadow(pk.x, pk.y + 10, 13, 5.5, 0.28);
+          this._drawGlow(pk.x, pk.y + bob, 32 * pulse, '#e6ccff', 0.44);
+          this._setBlend('normal');
+          const rot = hasStardustSpr ? Math.sin(time * 3.2 + pk.x * 0.04) * 0.14 : 0;
+          const sdSz = hasStardustSpr ? (42 * pulse) : 54;
+          this._drawTexRect(stardustTex, pk.x, pk.y + bob, sdSz, sdSz, 0.5, rot, false, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+          lights.push({ x: pk.x, y: pk.y, r: 56, color: '#f2d6ff', intensity: 0.70 });
+          continue;
         } else if (pk.type === 'berry' || pk.type === 'heal') {
           stTex = this.stamps.berry; sz = 50;
         } else if (pk.type === 'magnet') {
@@ -3574,6 +3863,14 @@ void main() {
           this._drawPropGL({ type: 'pact_altar', x: item.pa.x, y: item.pa.y, scale: 1.08, seed: item.pa.seed }, A, PROP_SPECS, time, 1);
         } else if (item.kind === 'chest') {
           this._drawPropGL({ type: 'chest', x: item.ch.x, y: item.ch.y, scale: 1.05, seed: item.ch.seed }, A, PROP_SPECS, time, 1);
+        } else if (item.kind === 'shrine_prop') {
+          const sh = item.sh;
+          const shType = item.biome === 'autumn' ? 'autumn_shrine' : 'runestone';
+          this._drawPropGL({ type: shType, x: sh.x, y: sh.y, scale: 0.94, seed: 1.7 }, A, PROP_SPECS, time, 1);
+          if (sh.playerInside || (sh.progress || 0) > 0.02) {
+            const pGlow = 0.88 + 0.12 * Math.sin(time * 5.2);
+            this._queueGlow(sh.x, sh.y - 44, (58 + (sh.progress || 0) * 28) * pGlow, sh.playerInside ? '#ffe478' : '#7aeaff', 0.36 + (sh.progress || 0) * 0.24);
+          }
         } else if (item.kind === 'clone') {
           this._drawMoonCloneGL(engine, item.mc, time);
         } else if (item.kind === 'turret') {
@@ -3604,10 +3901,11 @@ void main() {
             this._drawTexRect(bSt, tur.x, tur.y, bSz, bSz, hasBaseImg ? 0.78 : 0.72, 0, false, 1, 1, 1, 1, 0, 0, 0, 1, 1, litMode);
           }
           const hx = tur.x - Math.cos(aim) * recoil * 5.5;
-          const hy = tur.y - (hasBaseImg ? (evo ? 32 : 28) : 23) + bob - Math.sin(aim) * recoil * 5.5;
+          const hy = tur.y - (hasBaseImg ? (evo ? 34 : 29) : 23) + bob - Math.sin(aim) * recoil * 5.5;
           if (hSt) {
-            const hSz = evo ? 56 : 50;
-            this._drawTexRect(hSt, hx, hy, hSz, hSz, 0.5, aim, false, 1, 1, 1, 1, 0, 0, 0, 1, 1, litMode);
+            const hSz = evo ? 54 : 50;
+            const flipHeadV = !evo && Math.cos(aim) < 0;
+            this._drawTexRect(hSt, hx, hy, hSz, hSz, 0.5, aim, false, 1, 1, 1, 1, 0, 0, flipHeadV ? 1 : 0, 1, flipHeadV ? 0 : 1, litMode);
           }
           // Compact lifespan bar beneath turret
           const bw = 28;
@@ -3618,12 +3916,20 @@ void main() {
           }
           this._queueGlow(hx + Math.cos(aim) * 12, hy + Math.sin(aim) * 12, evo ? 26 : 20, evo ? '#ffe478' : '#7ef5a8', (tur.boosted ? 0.62 : 0.40) * spellAlpha);
         } else if (item.kind === 'ult_clone') {
-          const img = A[r.foxAsset || r.fox.asset];
+          const heroAsset = r.foxAsset || r.fox.asset;
+          const atlasImg = A[`${heroAsset}_anim`];
+          const useAtlas = !!(isImageReady(atlasImg) && atlasImg.naturalWidth >= 512);
+          const img = useAtlas ? atlasImg : A[heroAsset];
           if (isImageReady(img)) {
-            const sz = this._fitSize(img, 64);
+            const CELL = useAtlas ? (atlasImg.naturalWidth / 4) : 0;
+            const srcRect = useAtlas ? { sx: 1 * CELL, sy: 2 * CELL, sw: CELL, sh: CELL } : null;
+            const sz = useAtlas ? { w: 96, h: 96 } : this._fitSize(img, 76);
+            const anchorY = useAtlas ? 0.9375 : 0.78;
             this._drawSpriteEntityGL(img, item.cl.x, item.cl.y, sz.w, sz.h, {
-              facing: pl.facing, hopY: 6 + Math.sin(time * 12) * 3, alpha: 0.82,
-              glowColor: '#c2d8ff', glowRadius: 42, time
+              srcRect, anchorY,
+              facing: item.cl.facing !== undefined ? item.cl.facing : pl.facing,
+              hopY: 6 + Math.sin(time * 12) * 3, alpha: 0.82,
+              tintColor: '#d4e2ff', glowColor: '#c2d8ff', glowRadius: 46, time
             });
           }
         } else if (item.kind === 'enemy') {
@@ -3737,18 +4043,20 @@ void main() {
           this._drawTexRect(bt, pr.x, pr.y, bSz, bSz, 0.5, pr.spin, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1, litMode);
         } else if (pr.kind === 'acorn') {
           if (pr.evolved) {
-            // Gniew Pradawnego Dębu: szmaragdowo-złoty żołądź z liśćmi dębu i magicznym szlakiem (oba sprite'y celują w +X)!
+            // Gniew Pradawnego Dębu: szmaragdowo-złoty żołądź (malowany PNG celuje pod +45°, więc offset -PI/4!)
             this._drawRibbon(pr.trail, pr.x, pr.y, 10, '#78ee5e', '#f0ffc6', 0.74 * spellAlpha);
             this._drawGlow(pr.x, pr.y, 28, '#80f566', 0.52 * spellAlpha);
             this._setBlend('normal');
+            const hasEvoSpr = !!(A && isImageReady(A.wpn_acorn_evo));
             const aTex = this._resolveWpnTex(A, 'wpn_acorn_evo', this.stamps.acorn_evo);
-            this._drawTexRect(aTex, pr.x, pr.y, 46, 46, 0.5, pr.angle || 0, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1, litMode);
+            this._drawTexRect(aTex, pr.x, pr.y, 46, 46, 0.5, (pr.angle || 0) - (hasEvoSpr ? Math.PI * 0.25 : 0), false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1, litMode);
             lights.push({ x: pr.x, y: pr.y, r: 80, color: '#80f566', intensity: 0.70 });
           } else {
             this._drawRibbon(pr.trail, pr.x, pr.y, 6, '#d9984a', '#ffe8b4', 0.58 * spellAlpha);
             this._setBlend('normal');
+            const hasBaseSpr = !!(A && isImageReady(A.wpn_acorn));
             const aTex = this._resolveWpnTex(A, 'wpn_acorn', this.stamps.acorn);
-            this._drawTexRect(aTex, pr.x, pr.y, 36, 36, 0.5, pr.angle || 0, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1, litMode);
+            this._drawTexRect(aTex, pr.x, pr.y, 36, 36, 0.5, (pr.angle || 0) - (hasBaseSpr ? Math.PI * 0.25 : 0), false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1, litMode);
           }
         } else if (pr.kind === 'lantern') {
           // Rzut paraboliczny Lampionu: miękki cień na ziemi podkreśla wysokość lotu w 3D!
@@ -3847,18 +4155,19 @@ void main() {
           this._setBlend('additive');
           this._drawTexRect(this.stamps.star5, pr.x, pr.y, stSz, stSz, 0.5, time * 7.5 + i * 1.3, false, 1.0, 0.95, 0.70, 0.96 * spellAlpha, 0, 0, 0, 1, 1);
         } else if (pr.kind === 'cyclonePetal') {
-          // Cyklon Czterech Pór Roku: nasycone liście w barwach 4 pór roku (wiosna, lato, jesień, zima)!
+          // Cyklon Czterech Pór Roku: malowane płatki w barwach 4 pór roku (wiosna, lato, jesień, zima)!
           const seasonIdx = (Math.abs(Math.round((pr.angle || i) * 7)) + i) & 3;
           const sCols = [
-            [1.0, 0.48, 0.72], // wiosna (róż wiśni)
-            [0.34, 0.94, 0.46], // lato (szmaragd)
-            [1.0, 0.58, 0.16], // jesień (bursztyn)
-            [0.44, 0.88, 1.0]  // zima (lodowy błękit)
+            [1.0, 0.56, 0.78], // wiosna (róż wiśni)
+            [0.38, 0.94, 0.52], // lato (szmaragd)
+            [1.0, 0.64, 0.22], // jesień (bursztyn)
+            [0.52, 0.90, 1.0]  // zima (lodowy błękit)
           ];
           const sc = sCols[seasonIdx];
-          this._drawGlow(pr.x, pr.y, 20, seasonIdx === 0 ? '#ff88b8' : seasonIdx === 1 ? '#68f080' : seasonIdx === 2 ? '#ffa040' : '#7ae8ff', 0.36 * spellAlpha);
+          this._drawGlow(pr.x, pr.y, 22, seasonIdx === 0 ? '#ff88b8' : seasonIdx === 1 ? '#68f080' : seasonIdx === 2 ? '#ffa040' : '#7ae8ff', 0.34 * spellAlpha);
           this._setBlend('normal');
-          this._drawTexRect(this.stamps.leaf, pr.x, pr.y, 34, 26, 0.5, time * 9.5 + i * 1.4, false, sc[0], sc[1], sc[2], 0.98 * spellAlpha, 0, 0, 0, 1, 1);
+          const pTex = this.stamps.cyclone_petal || this.stamps.leaf;
+          this._drawTexRect(pTex, pr.x, pr.y, 38, 32, 0.5, time * 9.5 + i * 1.4, false, sc[0], sc[1], sc[2], 0.98 * spellAlpha, 0, 0, 0, 1, 1);
         } else if (pr.kind === 'duck') {
           const st = this._resolveWpnTex(A, pr.evolved ? 'wpn_duck_evo' : 'wpn_duck', pr.evolved ? this.stamps.duck_evo : this.stamps.duck);
           const sz = Math.max(46, (pr.radius || 17) * (pr.evolved ? 3.1 : 2.85));
@@ -4055,25 +4364,42 @@ void main() {
             const ar = clamp(ms.arcRad || ms.arcWidth || 1.05, 0.6, TAU);
             const rad = ms.radius || ms.range || 98;
             const tKey = ms.evolved ? 'wpn_tail_sweep_evo' : 'wpn_tail_sweep';
+            // Dla Liska naturalna ruda kita; dla pozostałych zwierząt eteryczny duchowy tint z palety bohatera (Kita Ducha Lisicy)!
+            const isFoxHero = !r.fox || r.fox.id === 'star';
+            const heroPal = r.foxPalette || (r.fox && r.fox.palette) || {};
+            let tR = 1, tG = 1, tB = 1, tailMode = litMode, tailAlphaMult = 1.0;
+            let glowHex = '#ffa83e';
+            let swRgb = [1.0, 0.84, 0.52];
+            if (!isFoxHero) {
+              const fRgb = getColorRGB(heroPal.fur || '#d8c8b8');
+              const aRgb = getColorRGB(heroPal.accent || heroPal.lightColor || '#c8e4ff');
+              tR = clamp(fRgb[0] * 0.44 + aRgb[0] * 0.56, 0.25, 1.0);
+              tG = clamp(fRgb[1] * 0.44 + aRgb[1] * 0.56, 0.25, 1.0);
+              tB = clamp(fRgb[2] * 0.44 + aRgb[2] * 0.56, 0.25, 1.0);
+              tailMode = 9;
+              tailAlphaMult = 0.88;
+              glowHex = heroPal.accent || heroPal.lightColor || '#c8e4ff';
+              swRgb = [clamp(aRgb[0] * 0.7 + 0.3, 0, 1), clamp(aRgb[1] * 0.7 + 0.3, 0, 1), clamp(aRgb[2] * 0.7 + 0.3, 0, 1)];
+            }
             if (A && isImageReady(A[tKey])) {
               const tex = this._resolveWpnTex(A, tKey, null);
               if (ms.evolved) {
-                // Taniec Dziewięciu Ogonów: dynamicznie wirujący wir 9 puszystych ogonów z ciepłą złotą poświatą!
+                // Taniec Dziewięciu Kitsune: dynamicznie wirujący wir 9 puszystych ogonów z poświatą!
                 const fade = (p < 0.15 ? (p / 0.15) : (p > 0.70 ? (1 - p) / 0.30 : 1.0)) * spellAlpha;
                 const pop = 0.80 + 0.24 * Math.sin(Math.min(1, p * 1.35) * Math.PI * 0.5) + 0.06 * p;
                 const sz = rad * 2.15 * pop;
                 const dirSpin = ms.flip ? 1 : -1;
                 const spinRot = (ms.angle || 0) + dirSpin * (0.25 + p * TAU * 0.92);
-                this._drawGlow(ms.x, ms.y, rad * 1.12, '#ffa83e', fade * 0.42);
-                this._drawCircleSDF(ms.x, ms.y, rad * 0.98 * pop, rad * 0.98 * pop, 1.0, 0.86, 0.42, fade * 0.45, 0.90, true);
+                this._drawGlow(ms.x, ms.y, rad * 1.12, glowHex, fade * 0.40);
+                this._drawCircleSDF(ms.x, ms.y, rad * 0.98 * pop, rad * 0.98 * pop, swRgb[0], swRgb[1], swRgb[2], fade * 0.42, 0.90, true);
                 this._setBlend('normal');
                 if (p < 0.72) {
-                  this._drawTexRect(tex, ms.x, ms.y, sz * 0.80, sz * 0.80, 0.5, spinRot - dirSpin * 0.36, !!ms.flip, 1, 0.95, 0.82, fade * 0.28, 0, 0, 0, 1, 1, litMode);
+                  this._drawTexRect(tex, ms.x, ms.y, sz * 0.80, sz * 0.80, 0.5, spinRot - dirSpin * 0.36, !!ms.flip, tR, tG, tB, fade * 0.28 * tailAlphaMult, 0, 0, 0, 1, 1, tailMode);
                 }
-                this._drawTexRect(tex, ms.x, ms.y, sz, sz, 0.5, spinRot, !!ms.flip, 1, 1, 1, fade, 0, 0, 0, 1, 1, litMode);
-                lights.push({ x: ms.x, y: ms.y, r: rad * 1.2, color: '#ffae44', intensity: 0.58 * fade });
+                this._drawTexRect(tex, ms.x, ms.y, sz, sz, 0.5, spinRot, !!ms.flip, tR, tG, tB, fade * tailAlphaMult, 0, 0, 0, 1, 1, tailMode);
+                lights.push({ x: ms.x, y: ms.y, r: rad * 1.2, color: glowHex, intensity: 0.56 * fade });
               } else {
-                // Bazowy Zamach Ogonem: puszysty malowany ogon zamiatający po orbicie przez faktyczny arcRad (60° Lv1 -> 330° Lv5)!
+                // Bazowa Kita Ducha Lisicy: puszysty malowany ogon zamiatający po orbicie przez faktyczny arcRad (60° Lv1 -> 330° Lv5)!
                 const ease = 1 - Math.pow(1 - p, 2.1);
                 const fade = (p < 0.14 ? (p / 0.14) : (p > 0.72 ? (1 - p) / 0.28 : 1.0)) * spellAlpha;
                 const dir = ms.flip ? 1 : -1;
@@ -4081,18 +4407,21 @@ void main() {
                 const curAng = startAng + dir * ar * ease;
                 const trailSpan = Math.min(ar * ease, Math.min(ar * 0.92, 3.8));
                 const trailStart = curAng - dir * trailSpan;
-                this._drawArcSwoosh(ms.x, ms.y, rad * 0.76, rad * 0.24, trailStart, curAng, 1.0, 0.96, 0.85, fade * 0.52, false);
-                this._drawArcSwoosh(ms.x, ms.y, rad * 0.95, rad * 0.06, trailStart, curAng, 1.0, 0.84, 0.52, fade * 0.60, false);
+                this._drawArcSwoosh(ms.x, ms.y, rad * 0.76, rad * 0.24, trailStart, curAng, isFoxHero ? 1.0 : swRgb[0], isFoxHero ? 0.96 : swRgb[1], isFoxHero ? 0.85 : swRgb[2], fade * 0.50, false);
+                this._drawArcSwoosh(ms.x, ms.y, rad * 0.95, rad * 0.06, trailStart, curAng, swRgb[0], swRgb[1], swRgb[2], fade * 0.58, false);
                 const orbitR = rad * 0.56;
                 const tailSz = clamp(rad * (0.98 + clamp(ar / TAU, 0, 1) * 0.22), 88, 224);
                 const flipX = !!ms.flip;
                 const rotOff = flipX ? (-Math.PI * 0.75) : (-Math.PI * 0.25);
+                if (!isFoxHero) {
+                  this._drawGlow(ms.x + Math.cos(curAng) * orbitR, ms.y + Math.sin(curAng) * orbitR, tailSz * 0.42, glowHex, fade * 0.24);
+                }
                 this._setBlend('normal');
                 if (ar > 2.4 && p > 0.12 && p < 0.84) {
                   const echoAng = curAng - dir * 0.42;
-                  this._drawTexRect(tex, ms.x + Math.cos(echoAng) * orbitR, ms.y + Math.sin(echoAng) * orbitR, tailSz * 0.94, tailSz * 0.94, 0.5, echoAng + rotOff, flipX, 1, 0.96, 0.88, fade * 0.32, 0, 0, 0, 1, 1, litMode);
+                  this._drawTexRect(tex, ms.x + Math.cos(echoAng) * orbitR, ms.y + Math.sin(echoAng) * orbitR, tailSz * 0.94, tailSz * 0.94, 0.5, echoAng + rotOff, flipX, tR, tG, tB, fade * 0.30 * tailAlphaMult, 0, 0, 0, 1, 1, tailMode);
                 }
-                this._drawTexRect(tex, ms.x + Math.cos(curAng) * orbitR, ms.y + Math.sin(curAng) * orbitR, tailSz, tailSz, 0.5, curAng + rotOff, flipX, 1, 1, 1, fade, 0, 0, 0, 1, 1, litMode);
+                this._drawTexRect(tex, ms.x + Math.cos(curAng) * orbitR, ms.y + Math.sin(curAng) * orbitR, tailSz, tailSz, 0.5, curAng + rotOff, flipX, tR, tG, tB, fade * tailAlphaMult, 0, 0, 0, 1, 1, tailMode);
               }
             } else {
               const tex = ms.evolved
@@ -4100,13 +4429,13 @@ void main() {
                 : (ar <= 1.90 ? this.stamps.tail_strip_s : (ar <= 4.30 ? this.stamps.tail_strip_m : this.stamps.tail_strip_l));
               const sz = rad * 2.18;
               this._setBlend('normal');
-              this._drawTexRect(tex, ms.x, ms.y, sz, sz, 0.5, ms.angle || 0, false, 1, 1, 1, 1.0, 0, u0, v0, u1, v1);
+              this._drawTexRect(tex, ms.x, ms.y, sz, sz, 0.5, ms.angle || 0, false, tR, tG, tB, tailAlphaMult, 0, u0, v0, u1, v1, isFoxHero ? 0 : 9);
             }
           } else if (ms.kind === 'skillet') {
             const range = ms.range || 102;
             const sKey = ms.evolved ? 'wpn_wok' : 'wpn_skillet';
             if (A && isImageReady(A[sKey])) {
-              // Patelnia Borsuka / Złoty Wok: dynamiczny zamach przez realny ms.arcWidth (1.45 Lv1 -> 6.28 360° Evo) + miękka smuga!
+              // Żeliwna Patelnia / Złoty Wok: dynamiczny zamach przez realny ms.arcWidth + v-flip zależny od Math.cos(curAng)<0 (czasza nigdy do góry dnem!)
               const tex = this._resolveWpnTex(A, sKey, null);
               const arcW = clamp(ms.arcWidth || (ms.evolved ? TAU : 1.45), 0.6, TAU);
               const ease = 1 - Math.pow(1 - p, 2.2);
@@ -4124,19 +4453,22 @@ void main() {
                 this._drawArcSwoosh(ms.x, ms.y, range * 0.76, range * 0.25, trailStart, curAng, 0.88, 0.92, 0.98, trailA, false);
                 this._drawArcSwoosh(ms.x, ms.y, range * 0.95, range * 0.06, trailStart, curAng, 1.0, 0.98, 0.92, trailA * 0.95, false);
               }
-              const panSz = clamp(range * (ms.evolved ? 1.18 : 1.12), 94, 248);
-              // Rączka (-X) zakotwiczona blisko bohatera, czasza (+X) sięga zasięgu ciosu
-              const pivotDist = Math.max(panSz * 0.47, range - panSz * 0.43);
+              // Rozmiar patelni WebGL == Canvas 2D!
+              const panSz = Math.max(ms.evolved ? 74 : 64, range * (ms.evolved ? 0.68 : 0.62));
+              const pivotDist = range * 0.60;
               const px = ms.x + Math.cos(curAng) * pivotDist;
               const py = ms.y + Math.sin(curAng) * pivotDist;
               if (ms.evolved) {
-                const bx = ms.x + Math.cos(curAng) * (range * 0.76);
-                const by = ms.y + Math.sin(curAng) * (range * 0.76);
+                const bx = ms.x + Math.cos(curAng) * (range * 0.74);
+                const by = ms.y + Math.sin(curAng) * (range * 0.74);
                 this._drawGlow(bx, by, range * 0.36, '#ffd858', fade * 0.42 * spellAlpha);
                 lights.push({ x: bx, y: by, r: range * 0.78, color: '#ffe078', intensity: 0.62 * fade });
               }
+              const flipPanV = Math.cos(curAng) < 0;
+              const pv0 = flipPanV ? 1 : 0;
+              const pv1 = flipPanV ? 0 : 1;
               this._setBlend('normal');
-              this._drawTexRect(tex, px, py, panSz, panSz, 0.5, curAng, false, 1, 1, 1, fade, 0, 0, v0, 1, v1, litMode);
+              this._drawTexRect(tex, px, py, panSz, panSz, 0.5, curAng, false, 1, 1, 1, fade, 0, 0, pv0, 1, pv1, litMode);
             } else {
               const tex = ms.evolved ? this.stamps.wok_strip : this.stamps.skillet_strip;
               if (tex) {
@@ -4149,13 +4481,13 @@ void main() {
         }
       }
 
-      // Enemy projectiles
+      // Enemy projectiles (all 8 unclipped 64x64 stamps: orb, thorn, frost, star, spore, crystal, feather, acorn!)
       this._setBlend('normal');
       for (let i = 0; i < r.enemyProjectiles.length; i++) {
         const ep = r.enemyProjectiles[i];
         if (ep.x < worldLeft || ep.x > worldRight || ep.y < worldTop || ep.y > worldBottom) continue;
         const st = this.stamps['ep_' + ep.kind] || this.stamps.ep_orb;
-        const sz = Math.max(24, (ep.r || 9) * 3.2);
+        const sz = Math.max(36, (ep.r || 9) * 4.6);
         this._drawTexRect(st, ep.x, ep.y, sz, sz, 0.5, ep.angle || 0, false, 1, 1, 1, 1, 0, 0, 0, 1, 1);
       }
 
@@ -4243,7 +4575,7 @@ void main() {
       // ---- PASS 7: SCREEN-SPACE ZONE TINT, EDGE INDICATORS & VIRTUAL JOYSTICK ----
       this._bindTarget(null, W, H, 0, 0);
       this._renderZoneTintGL(engine, vfx, W, H, biome);
-      this._renderEdgeIndicatorsGL(r, W, H, camX, camY);
+      this._renderEdgeIndicatorsGL(r, engine.assets, W, H, camX, camY);
       this._renderJoystickGL(engine.pointer);
 
       this._flush();
@@ -4304,7 +4636,7 @@ void main() {
 
       const isTall = type === 'tree' || type === 'autumn_tree' || type === 'frost_pine' || type === 'sky_tree';
       const isFoliage = isTall || type === 'fern' || type === 'sky_blossoms' || type === 'mushrooms' || type === 'crystal_mushrooms';
-      const isFlatGround = type === 'pond' || type === 'puddle' || type === 'frost_pond' || type === 'pool' || type === 'water_pond';
+      const isFlatGround = type === 'pond' || type === 'puddle' || type === 'frost_pond' || type === 'crystal_pool' || type === 'sky_pool' || type === 'pool' || type === 'water_pond';
 
       if (spec.shadowR > 0) {
         const rx = spec.shadowR * s;
@@ -4316,6 +4648,27 @@ void main() {
             this._drawCastShadow(x, y, rx * 0.92, rx * 0.44, 0.27 * alpha, clamp(drawH / 96, 0.72, 1.45));
           }
         }
+      }
+
+      // Pre-sprite encounter sanctuary circles & runic ground halos (parity with Canvas 2D drawProp!)
+      if (type === 'badger_merchant') {
+        const pulse = 0.82 + 0.18 * Math.sin(time * 2.4 + seed);
+        this._drawCircleSDF(x, y, 76 * s, 76 * s * 0.48, 0.28, 0.89, 0.60, 0.16 * pulse * alpha, -1.35, true);
+        this._drawCircleSDF(x, y, 48 * s, 48 * s * 0.48, 1.0, 0.88, 0.49, 0.20 * pulse * alpha, -1.5, true);
+        this._drawDashedEllipseGL(x, y, 68 * s, 68 * s * 0.48, 22, 0.56, time * 0.35 + seed, 2.4, 1.0, 0.86, 0.46, 0.52 * pulse * alpha, true);
+        this._drawDashedEllipseGL(x, y, 56 * s, 56 * s * 0.48, 20, 0.42, -time * 0.45 + seed, 1.8, 0.38, 0.97, 0.68, 0.44 * pulse * alpha, true);
+      } else if (type === 'pact_altar') {
+        const pulse = 0.78 + 0.22 * Math.sin(time * 2.8 + seed);
+        this._drawCircleSDF(x, y, 78 * s, 78 * s * 0.48, 0.69, 0.46, 1.0, 0.24 * pulse * alpha, -1.4, true);
+        this._drawCircleSDF(x, y, 70 * s, 70 * s * 0.48, 0.73, 0.50, 1.0, 0.56 * pulse * alpha, 0.93, true);
+        this._drawDashedEllipseGL(x, y, 58 * s, 58 * s * 0.48, 20, 0.48, -time * 0.55 + seed, 2.0, 1.0, 0.85, 0.42, 0.50 * pulse * alpha, true);
+      } else if (type === 'runestone' || type === 'autumn_shrine') {
+        const pulse = 0.78 + 0.22 * Math.sin(time * 2.1 + seed);
+        const isAut = type === 'autumn_shrine';
+        this._drawDashedEllipseGL(x, y, 44 * s, 44 * s * 0.45, 16, 0.45, time * 0.25 + seed, 2.0, 1.0, isAut ? 0.72 : 0.88, isAut ? 0.30 : 0.50, (isAut ? 0.34 : 0.30) * pulse * alpha, true);
+      } else if (type === 'chest') {
+        const pulse = 0.82 + 0.18 * Math.sin(time * 3.4 + seed);
+        this._drawCircleSDF(x, y + 2, 42 * s * pulse, 20 * s * pulse, 1.0, 0.85, 0.42, 0.24 * pulse * alpha, -1.5, true);
       }
 
       if (isImageReady(img)) {
@@ -4344,9 +4697,32 @@ void main() {
         }
       }
 
-      // Soft decorative lantern / crystal / mushroom glow (batched after Y-sort!)
+      // Soft decorative lantern / crystal / mushroom / encounter glows (batched after Y-sort!)
       if (type === 'mushrooms' || type === 'crystal_mushrooms') {
-        this._queueGlow(x, y - 16 * s, 46 * s, '#48f5ff', 0.24 * alpha);
+        const pulse = 0.80 + 0.20 * Math.sin(time * 2.6 + seed);
+        this._queueGlow(x, y - 16 * s, (type === 'crystal_mushrooms' ? 54 : 46) * s * pulse, '#48f5ff', (type === 'crystal_mushrooms' ? 0.32 : 0.25) * alpha);
+      } else if (type === 'autumn_mushrooms') {
+        const pulse = 0.84 + 0.16 * Math.sin(time * 2.2 + seed);
+        this._queueGlow(x, y - 14 * s, 40 * s * pulse, '#ffbd4a', 0.20 * alpha);
+      } else if (type === 'runestone' || type === 'autumn_shrine') {
+        const pulse = 0.78 + 0.22 * Math.sin(time * 2.1 + seed);
+        const isAut = type === 'autumn_shrine';
+        this._queueGlow(x, y - 34 * s, 58 * s * pulse, isAut ? '#ffaa3e' : '#ffd76a', (isAut ? 0.28 : 0.24) * alpha);
+      } else if (type === 'crystal_cluster') {
+        const pulse = 0.80 + 0.20 * Math.sin(time * 2.4 + seed);
+        this._queueGlow(x, y - 38 * s, 72 * s * pulse, '#3cf6ee', 0.34 * alpha);
+      } else if (type === 'crystal_stalagmite') {
+        const pulse = 0.78 + 0.22 * Math.sin(time * 2.2 + seed);
+        this._queueGlow(x, y - 42 * s, 56 * s * pulse, '#38e8ff', 0.26 * alpha);
+      } else if (type === 'frost_crystal') {
+        const pulse = 0.80 + 0.20 * Math.sin(time * 2.5 + seed);
+        this._queueGlow(x, y - 42 * s, 68 * s * pulse, '#8aeaff', 0.30 * alpha);
+      } else if (type === 'chest') {
+        const pulse = 0.82 + 0.18 * Math.sin(time * 3.4 + seed);
+        this._queueGlow(x, y - 18 * s, (prop.opened ? 58 : 44) * s * pulse, '#ffda6b', (prop.opened ? 0.38 : 0.28) * alpha);
+      } else if (type === 'badger_merchant') {
+        const pulse = 0.82 + 0.18 * Math.sin(time * 2.4 + seed);
+        this._queueGlow(x, y - 10 * s, 82 * s * pulse, '#ffd666', 0.22 * alpha);
       } else if (type === 'autumn_stump') {
         const lx = x + drawW * ((spec.lanternNX || 0.82) - 0.5);
         const ly = y - drawH * (spec.anchorY - (spec.lanternNY || 0.33));
@@ -4554,13 +4930,14 @@ void main() {
         } else if (da.foxId === 'star' && da.t > 0.28 && this.stamps.star5) {
           const sp = clamp((da.t - 0.28) / 1.45, 0, 1);
           const sa = Math.sin(sp * Math.PI) * 0.94;
+          const stRgb = getColorRGB(heroPal.accent || '#ffe878');
           this._setBlend('additive');
           for (let k = 0; k < 5; k++) {
             const a = -Math.PI * 0.85 + (k / 4) * Math.PI * 0.7;
             const sx2 = dX + Math.cos(a) * (32 + sp * 22);
             const sy2 = dY - 22 + Math.sin(a) * (20 + sp * 16) - sp * 28;
             const stSz = 16 + (k % 2) * 6;
-            this._drawTexRect(this.stamps.star5, sx2, sy2, stSz, stSz, 0.5, time * 3.5 + k, false, 1.0, 0.94, 0.56, sa, 0, 0, 0, 1, 1);
+            this._drawTexRect(this.stamps.star5, sx2, sy2, stSz, stSz, 0.5, time * 3.5 + k, false, stRgb[0], stRgb[1], stRgb[2], sa, 0, 0, 0, 1, 1);
           }
         } else if (da.foxId === 'bear' && da.t > 0.24 && this.stamps.snowflake) {
           const sp = clamp((da.t - 0.24) / 1.5, 0, 1);
@@ -4686,13 +5063,14 @@ void main() {
         tilt += Math.sin(sp * TAU) * 0.11;
       }
 
-      const invulnBlink = pl.invuln > 0 && !(r.ult && r.ult.active && r.fox.id === 'hare') && Math.floor(time * 22) % 2 === 0;
+      const invulnBlink = pl.invulnTimer > 0 && pl.dashTimer <= 0 && !(r.ult && r.ult.active && r.fox.id === 'hare') && Math.floor(time * 16) % 2 === 0;
       const foxGlow = heroPal.lightColor || '#ffe694';
 
+      const reducedFx = !!(global && global.__LISEK_REDUCED_FX__);
       this._drawSpriteEntityGL(img, drawX, drawY, sz.w, sz.h, {
         srcRect, anchorY, facing: pl.facing, facingScale: finalFaceSc,
         hopY, scaleX: sx, scaleY: sy, tilt,
-        flash: pl.hitFlash, alpha: invulnBlink ? 0.65 : (r.ult && r.ult.active && r.fox.id === 'hare' ? 0.82 : 1),
+        flash: reducedFx ? (pl.hitFlash || 0) * 0.30 : pl.hitFlash, alpha: invulnBlink ? 0.62 : (r.ult && r.ult.active && r.fox.id === 'hare' ? 0.82 : 1),
         shadowRadius: 27, shadowAlpha: 0.44,
         glowColor: (r.ult && r.ult.active) ? (heroPal.accent || foxGlow) : (pl.dashTimer > 0 ? heroPal.accent : foxGlow),
         glowRadius: (r.ult && r.ult.active) ? 62 : (pl.dashTimer > 0 ? 50 : 40),
@@ -4702,17 +5080,41 @@ void main() {
 
     _drawMoonCloneGL(engine, mc, time) {
       const r = engine.run;
-      const img = engine.assets[r.foxAsset || r.fox.asset];
-      const sz = this._fitSize(img, 62);
-      const a = clamp(mc.life / Math.min(0.6, mc.maxLife), 0, 1) * 0.78;
+      const A = engine.assets;
+      const heroAsset = r.foxAsset || r.fox.asset;
+      const atlasImg = A[`${heroAsset}_anim`];
+      const useAtlas = !!(isImageReady(atlasImg) && atlasImg.naturalWidth >= 512);
+      const img = useAtlas ? atlasImg : A[heroAsset];
+      const CELL = useAtlas ? (atlasImg.naturalWidth / 4) : 0;
+      const srcRect = useAtlas ? { sx: 1 * CELL, sy: 2 * CELL, sw: CELL, sh: CELL } : null;
+      const sz = useAtlas ? { w: 94, h: 94 } : this._fitSize(img, 74);
+      const anchorY = useAtlas ? 0.9375 : 0.78;
+      const delay = Math.max(0.05, Number(mc.delay) || 0.65);
+      const p = clamp((Number(mc.timer) || 0) / delay, 0, 1);
+      const ringR = Math.max(4, (Number(mc.radius) || 75) * p);
+
+      // Growing lunar detonation ring beneath clone (1:1 parity with Canvas 2D _renderMoonClone!)
+      this._drawCircleSDF(mc.x, mc.y, ringR, ringR, 0.75, 0.84, 1.0, 0.45 + p * 0.50, 0.92, true);
+
       this._drawSpriteEntityGL(img, mc.x, mc.y, sz.w, sz.h, {
-        facing: r.player.facing, hopY: 4 + Math.sin(time * 8 + mc.phase) * 3,
-        alpha: a, shadowAlpha: 0.22, glowColor: '#b7c9ff', glowRadius: 42, time
+        srcRect, anchorY,
+        facing: mc.facing !== undefined ? mc.facing : r.player.facing,
+        hopY: 6 + Math.sin(time * 14) * 3,
+        scaleX: 1 + p * 0.18,
+        scaleY: 1 + p * 0.18,
+        flash: p * 0.7,
+        alpha: 0.78,
+        tintColor: '#d4e2ff',
+        shadowAlpha: 0.22,
+        glowColor: '#c2d8ff',
+        glowRadius: 48 + p * 30,
+        time
       });
     }
 
     _drawEnemyGL(engine, e, time) {
       const A = engine.assets;
+      const pl = engine.run && engine.run.player;
       let img = A[e.def.asset];
       let srcRect = null;
       let anchorY = 0.78;
@@ -4722,20 +5124,66 @@ void main() {
       const animImg = A[animKey];
       const has4x1 = !!(isImageReady(animImg) && animImg.naturalWidth >= 512);
       const hasBossWing = !!(e.isBoss && (e.id === 'moon_owl' || e.id === 'crystal_dragon'));
-      const isWinged = e.id === 'bat' || e.id === 'moth' || e.id === 'crow' || e.id === 'moon_owl' || e.id === 'crystal_dragon' ||
-                       e.id === 'meadow_wasp' || e.id === 'autumn_owl' || e.id === 'frost_hawk' || e.id === 'sky_seraph' || e.id === 'astral_phoenix';
+      // Exact match to FLYING_ENEMY_IDS in lisek_game.js (all 14 winged / floating enemies & bosses)
+      const isWinged = e.id === 'moth' || e.id === 'bat' || e.id === 'lantern' || e.id === 'wasp' ||
+                       e.id === 'crow' || e.id === 'pumpkin' || e.id === 'crystal_wisp' || e.id === 'ice_spirit' ||
+                       e.id === 'sky_seraph' || e.id === 'sun_construct' ||
+                       e.id === 'moon_owl' || e.id === 'crystal_dragon' || e.id === 'aurora_queen' || e.id === 'astral_phoenix';
 
       if (has4x1) {
         const fw = animImg.naturalWidth / 4;
         const fh = animImg.naturalHeight;
-        let col = Math.floor(e.animPhase * 1.15) & 3;
+        const walkCycle = [0, 1, 2, 1];
+        const beh = e.def && e.def.behavior;
+        const distPl = pl ? Math.hypot(e.x - pl.x, e.y - pl.y) : 999;
+        let col = walkCycle[Math.floor(e.animPhase * 1.15) & 3];
+
         if (e.isBoss) {
-          col = e.bossAttackFlash > 0 ? 3 : (e.phase >= 2 ? (Math.floor(e.animPhase * 1.6) & 3) : (Math.floor(e.animPhase * 1.1) & 3));
-        } else if (e.leapState && e.leapState.airborne) {
-          col = 2;
-        } else if (e.def.behavior === 'ranged' && e.shootCd !== undefined && e.shootCd < 0.24) {
-          col = 3;
+          if (e.patternTimer !== undefined) {
+            if (e._prevPatT !== undefined && e.patternTimer > e._prevPatT + 0.5) e._atkVisUntil = time + 0.48;
+            e._prevPatT = e.patternTimer;
+          }
+          const bossAtk = (e.bossAttackFlash > 0) || Boolean(e.leapState) || Boolean(e.dashState) ||
+                          (e._atkVisUntil > time) || (e.patternTimer !== undefined && e.patternTimer > 0 && e.patternTimer < 0.36);
+          col = bossAtk ? 3 : walkCycle[Math.floor(e.animPhase * (e.phase >= 2 ? 1.5 : 1.05)) & 3];
+        } else if (e.id === 'bat' || e.id === 'moth' || e.id === 'wasp' || e.id === 'scarab') {
+          // Pure 4-frame wing-beat / scuttle sheets (no projectile/beam in col=3)
+          col = Math.floor(e.animPhase * 1.35) & 3;
+        } else if (beh === 'hop') {
+          // Toad & Slime: col=1 is stretched airborne leap; col=3 when toad fires spore bubble; col=0/2 ground squat/sit
+          if (e.id === 'toad' && e.actionTimer !== undefined) {
+            if (e._prevActT !== undefined && e.actionTimer > e._prevActT + 0.5) e._atkVisUntil = time + 0.44;
+            e._prevActT = e.actionTimer;
+          }
+          if ((e.leapState && e.leapState.airborne) || Math.sin(e.animPhase) > 0.32) {
+            col = 1;
+          } else if (e.id === 'toad' && ((e._atkVisUntil > time) || (e.actionTimer !== undefined && e.actionTimer > 0 && e.actionTimer < 0.16 && distPl < 360))) {
+            col = 3;
+          } else {
+            col = Math.sin(e.animPhase) < -0.25 ? 2 : 0;
+          }
+        } else if (beh === 'charge') {
+          const charging = (e.chargeTimer > 0) || (e.actionTimer !== undefined && e.actionTimer > 0 && e.actionTimer < 0.18 && distPl < 340);
+          col = charging ? 3 : walkCycle[Math.floor(e.animPhase * 1.2) & 3];
+        } else if (beh === 'ranged_orb' || beh === 'waddle_spore' || beh === 'burst_thorn' || beh === 'tank_slam' || beh === 'skitter_frost') {
+          if (e.actionTimer !== undefined) {
+            if (e._prevActT !== undefined && e.actionTimer > e._prevActT + 0.5) e._atkVisUntil = time + 0.44;
+            e._prevActT = e.actionTimer;
+          }
+          const attacking = (e._atkVisUntil > time) || (e.actionTimer !== undefined && e.actionTimer > 0 && e.actionTimer < 0.16 && distPl < 420);
+          col = attacking ? 3 : walkCycle[Math.floor(e.animPhase * 1.15) & 3];
+        } else if (e.id === 'crow') {
+          const swooping = distPl < 155 && Math.sin(e.animPhase * 1.3) > 0.55;
+          col = swooping ? 3 : walkCycle[Math.floor(e.animPhase * 1.35) & 3];
+        } else if (e.id === 'sky_seraph') {
+          if (e.actionTimer !== undefined) {
+            if (e._prevActT !== undefined && e.actionTimer > e._prevActT + 0.5) e._atkVisUntil = time + 0.44;
+            e._prevActT = e.actionTimer;
+          }
+          const seraphAtk = (e._atkVisUntil > time) || (e.actionTimer !== undefined && e.actionTimer > 0 && e.actionTimer < 0.16 && distPl < 420);
+          col = seraphAtk ? 3 : walkCycle[Math.floor(e.animPhase * 1.25) & 3];
         }
+
         img = animImg;
         srcRect = { sx: col * fw, sy: 0, sw: fw, sh: fh };
         anchorY = 0.90;
@@ -4744,7 +5192,13 @@ void main() {
       } else if (hasBossWing) {
         const flapWave = Math.sin(e.animPhase * 1.45);
         const fKey = flapWave > 0.34 ? `${e.def.asset}_up` : flapWave < -0.34 ? `${e.def.asset}_down` : e.def.asset;
-        if (isImageReady(A[fKey])) img = A[fKey];
+        if (isImageReady(A[fKey])) {
+          img = A[fKey];
+          if (fKey === 'boss_moon_owl_down') {
+            // Compensate 24px higher bottom edge in boss_moon_owl_down.png (320px canvas)
+            anchorY = 0.78 - 24 / (img.naturalHeight || 320);
+          }
+        }
         sz = this._fitSize(img, e.spriteSize);
       } else {
         sz = this._fitSize(img, e.spriteSize);
@@ -4768,13 +5222,15 @@ void main() {
         this._drawCircleSDF(e.x, e.y + 4, e.radius * 1.26 * pulse, e.radius * 0.62 * pulse, 1.0, 0.81, 0.33, 0.92, 0.84, false);
       }
 
-      const hitFlashing = (e.hitFlash || 0) > 0.05;
+      const reducedFx = !!(global && global.__LISEK_REDUCED_FX__);
+      const effFlash = reducedFx ? (e.hitFlash || 0) * 0.32 : (e.hitFlash || 0);
+      const hitFlashing = effFlash > 0.05;
       const useElemShader = this.qLevel >= 1 && !hitFlashing && (e.freezeTimer > 0 || e.burnTimer > 0);
       this._drawSpriteEntityGL(img, e.x, e.y, sz.w, sz.h, {
         srcRect, anchorY, facing: e.facing, hopY, tilt,
-        flash: e.hitFlash,
+        flash: effFlash,
         shaderMode: useElemShader ? 4 : (this.qLevel >= 1 ? 1 : 0),
-        shaderParam: useElemShader ? (e.freezeTimer > 0 ? 1.0 : -1.0) : (e.hitFlash || 0),
+        shaderParam: useElemShader ? (e.freezeTimer > 0 ? 1.0 : -1.0) : effFlash,
         tintColor: e.freezeTimer > 0 ? '#a8eeff' : e.burnTimer > 0 ? '#ffc49c' : null,
         shadowRadius: e.isBoss ? 50 : Math.max(17, e.radius * 1.12),
         shadowAlpha: 0.42,
@@ -4862,14 +5318,18 @@ void main() {
         this._drawTexRect(this.stamps.glow, sx * sxScale, sy * syScale, br * 2 * sxScale, br * 2 * syScale, 0.5, 0, false, rgb[0], rgb[1], rgb[2], ba, 0, 0, 0, 1, 1);
       }
 
-      // 5C. Composite Lightmap (multiply) + Bloom (additive) onto active world FBO (sceneFbo on Ultra, screen on Low/Med)!
+      // 5C. Composite Lightmap (multiply) onto active world FBO; composite bloomTex ONLY on Low/Med!
+      // On Ultra (this._worldFbo === sceneFbo), bloomTex is fed ONCE into POST_BLOOM_FS Gaussian pass — no double bloom!
       this._bindTarget(this._worldFbo || null, W, H, 0, 0);
       this._setBlend('multiply');
       // Note: FBO textures are upside-down in GL UV -> flip v0=1, v1=0!
       this._drawTexRect(this.lightTex, W * 0.5, H * 0.5, W, H, 0.5, 0, false, 1, 1, 1, 0.92, 0, 0, 1, 1, 0);
 
       this._setBlend('additive');
-      this._drawTexRect(this.bloomTex, W * 0.5, H * 0.5, W, H, 0.5, 0, false, 1, 1, 1, 1.0, 0, 0, 1, 1, 0);
+      if (!this._worldFbo) {
+        const reducedFx = !!(global && global.__LISEK_REDUCED_FX__);
+        this._drawTexRect(this.bloomTex, W * 0.5, H * 0.5, W, H, 0.5, 0, false, 1, 1, 1, reducedFx ? 0.38 : 1.0, 0, 0, 1, 1, 0);
+      }
 
       // 5D. Volumetric God Rays (sun / moon / crystal shafts)
       if (day.rayAlpha > 0.006 && day.ray) {
@@ -4989,9 +5449,9 @@ void main() {
       this._pushQuadRaw(0, 0, W, 0, 0, H, W, H, -1, -1, 1, 1, z[0] / 255, z[1] / 255, z[2] / 255, z[3], 0, 0, 3);
     }
 
-    _renderEdgeIndicatorsGL(r, W, H, camX, camY) {
+    _renderEdgeIndicatorsGL(r, assets, W, H, camX, camY) {
       const margin = 46;
-      const drawInd = (tx, ty, stampKey, color) => {
+      const drawInd = (tx, ty, stampKey, assetKey, color) => {
         const sx = tx - camX + W * 0.5;
         const sy = ty - camY + H * 0.5;
         if (sx >= 24 && sx <= W - 24 && sy >= 24 && sy <= H - 24) return;
@@ -4999,16 +5459,26 @@ void main() {
         const ix = clamp(W * 0.5 + Math.cos(ang) * (W * 0.5 - margin), margin, W - margin);
         const iy = clamp(H * 0.5 + Math.sin(ang) * (H * 0.5 - margin), margin + 36, H - margin);
         this._setBlend('normal');
-        const st = this.stamps[stampKey];
-        if (st) this._drawTexRect(st, ix, iy, 40, 40, 0.5, 0, false, 1, 1, 1, 1, 0, 0, 0, 1, 1);
         const rgb = getColorRGB(color);
-        this._drawCircleSDF(ix + Math.cos(ang) * 23, iy + Math.sin(ang) * 23, 5, 5, rgb[0], rgb[1], rgb[2], 0.95, 0, false);
+        const img = (assets && assetKey) ? assets[assetKey] : null;
+        if (isImageReady(img)) {
+          this._drawCircleSDF(ix, iy, 21, 21, 0.06, 0.08, 0.14, 0.88, 0, false);
+          this._drawCircleSDF(ix, iy, 21, 21, rgb[0], rgb[1], rgb[2], 0.96, 0.84, false);
+          const sz = this._fitSize(img, 29);
+          this._drawTexRect(this._getImgTex(img, false), ix, iy, sz.w, sz.h, 0.5, 0, false, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+        } else {
+          const st = this.stamps[stampKey];
+          if (st) this._drawTexRect(st, ix, iy, 40, 40, 0.5, 0, false, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+        }
+        this._drawCircleSDF(ix + Math.cos(ang) * 24, iy + Math.sin(ang) * 24, 5, 5, rgb[0], rgb[1], rgb[2], 0.95, 0, false);
       };
-      if (r.shrine) drawInd(r.shrine.x, r.shrine.y, 'edge_shrine', '#7aeaff');
-      if (r.merchant) drawInd(r.merchant.x, r.merchant.y, 'edge_merchant', '#58f29c');
-      if (r.pactAltar) drawInd(r.pactAltar.x, r.pactAltar.y, 'edge_pact', '#c084fc');
-      for (let i = 0; i < r.chests.length; i++) drawInd(r.chests[i].x, r.chests[i].y, 'edge_chest', '#ffd966');
-      if (r.activeBoss && r.activeBoss.hp > 0) drawInd(r.activeBoss.x, r.activeBoss.y, 'edge_boss', '#ff6b7a');
+      if (r.shrine) drawInd(r.shrine.x, r.shrine.y, 'edge_shrine', 'prop_autumn_shrine', '#7aeaff');
+      if (r.merchant) drawInd(r.merchant.x, r.merchant.y, 'edge_merchant', 'npc_badger_merchant', '#58f29c');
+      if (r.pactAltar) drawInd(r.pactAltar.x, r.pactAltar.y, 'edge_pact', 'prop_pact_altar', '#c084fc');
+      for (let i = 0; i < r.chests.length; i++) drawInd(r.chests[i].x, r.chests[i].y, 'edge_chest', 'prop_chest', '#ffd966');
+      if (r.activeBoss && r.activeBoss.hp > 0) {
+        drawInd(r.activeBoss.x, r.activeBoss.y, 'edge_boss', r.activeBoss.def && r.activeBoss.def.asset, '#ff6b7a');
+      }
     }
 
     _renderJoystickGL(pointer) {

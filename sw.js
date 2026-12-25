@@ -1,6 +1,6 @@
 /* Lisek i Zaczarowana Polana — Kroniki | PWA Service Worker */
 /* Aby wysłać aktualizację graczom, podbij APP_VERSION poniżej (np. '1.2.1') i wgraj pliki na serwer! */
-const APP_VERSION = '5.1.1';
+const APP_VERSION = '5.2.0';
 const CACHE_NAME = 'lisek-kroniki-v' + APP_VERSION;
 
 const PRECACHE_URLS = [
@@ -43,9 +43,11 @@ const PRECACHE_URLS = [
   "./assets/boss_autumn_ent.webp",
   "./assets/boss_autumn_ent_anim.webp",
   "./assets/boss_crystal_dragon.webp",
+  "./assets/boss_crystal_dragon_anim.webp",
   "./assets/boss_crystal_dragon_down.webp",
   "./assets/boss_crystal_dragon_up.webp",
   "./assets/boss_moon_owl.webp",
+  "./assets/boss_moon_owl_anim.webp",
   "./assets/boss_moon_owl_down.webp",
   "./assets/boss_moon_owl_up.webp",
   "./assets/boss_mushroom_king.webp",
@@ -138,6 +140,7 @@ const PRECACHE_URLS = [
   "./assets/hero_star_turn.webp",
   "./assets/keyart.jpg",
   "./assets/npc_badger_merchant.webp",
+  "./assets/pickup_stardust.webp",
   "./assets/prop_autumn_mushrooms.webp",
   "./assets/prop_autumn_shrine.webp",
   "./assets/prop_autumn_stump.webp",

@@ -1359,7 +1359,7 @@
   function drawFallbackProp(ctx, type, w, h, anchorY) {
     const cy = -h * (anchorY - 0.5);
     ctx.save();
-    if (type === 'pond' || type === 'crystal_pool' || type === 'frost_pond') {
+    if (type === 'pond' || type === 'crystal_pool' || type === 'frost_pond' || type === 'sky_pool') {
       const g = ctx.createRadialGradient(-w * 0.1, -h * 0.05, 8, 0, 0, w * 0.48);
       if (type === 'frost_pond') {
         g.addColorStop(0, '#eefaff');
@@ -2109,28 +2109,38 @@
     drawSoftGlow(ctx, x, y, 26 * scale * pulse, '#5cf2ff', 0.32, 'lighter');
     drawSoftGlow(ctx, x, y, 18 * scale * pulse, '#ffdf78', 0.72, 'lighter');
 
-    // Delicate fluttering fairy wings
+    // Delicate fluttering veined gossamer fairy wings + warm honey-lantern body
     const wingBeat = Math.sin(t * 34 + x * 0.1) * 0.42;
     ctx.save();
     ctx.translate(x, y);
-    ctx.fillStyle = 'rgba(215, 252, 255, 0.55)';
     for (let side = -1; side <= 1; side += 2) {
       ctx.save();
       ctx.scale(side, 1);
       ctx.rotate(-0.45 + wingBeat);
+      const wg = ctx.createRadialGradient(5 * scale, -2 * scale, 1, 6.5 * scale, -2 * scale, 7 * scale);
+      wg.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+      wg.addColorStop(0.6, 'rgba(210, 250, 255, 0.52)');
+      wg.addColorStop(1, 'rgba(180, 235, 255, 0.14)');
+      ctx.fillStyle = wg;
       ctx.beginPath();
-      ctx.ellipse(6.5 * scale, -2 * scale, 6.2 * scale, 2.5 * scale, -0.25, 0, TAU);
+      ctx.ellipse(6.5 * scale, -2 * scale, 6.8 * scale, 2.8 * scale, -0.25, 0, TAU);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 240, 0.52)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
       ctx.restore();
     }
+    const bodyG = ctx.createRadialGradient(-0.8 * scale, -0.8 * scale, 0.6, 0, 1.2 * scale, 5.4 * scale);
+    bodyG.addColorStop(0, '#ffffff');
+    bodyG.addColorStop(0.5, '#fff4b8');
+    bodyG.addColorStop(1, 'rgba(255, 190, 72, 0.72)');
+    ctx.fillStyle = bodyG;
+    ctx.beginPath();
+    ctx.ellipse(0, 1.2 * scale, 3.6 * scale, 5.2 * scale, 0, 0, TAU);
+    ctx.fill();
     ctx.restore();
 
-    // Crisp luminous core + spinning 4-point mini-star
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(x, y, 3.8 * scale, 0, TAU);
-    ctx.fill();
-    drawSparkle4(ctx, x, y, 9.5 * scale * pulse, t * 4.5, '#fffbe0', 0.95);
+    drawSparkle4(ctx, x, y, 9.5 * scale * pulse, t * 4.5, '#fffbe0', 0.90);
 
     endSpellOpacity(ctx, _prevSA);
   }
@@ -2710,8 +2720,8 @@
 
     const spr = getWeaponSprite(isEvo ? 'wpn_acorn_evo' : 'wpn_acorn');
     if (spr) {
-      // Both wpn_acorn and wpn_acorn_evo have pointed tip oriented strictly along +X!
-      ctx.rotate(angle || 0);
+      // Both wpn_acorn and wpn_acorn_evo are painted pointing down-right (+45 deg) -> offset -PI/4!
+      ctx.rotate((angle || 0) - Math.PI * 0.25);
       const drawSz = isEvo ? 44 : 34;
       ctx.drawImage(spr, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
       ctx.globalCompositeOperation = 'lighter';
@@ -2966,7 +2976,7 @@
     ctx.restore();
   }
 
-  // 5.9 Faceted XP Crystals, Forest Berries & Golden Fairy Magnet
+  // 5.9 Painterly Dew-Crystals (XP), Forest Berries, Fairy Magnet & Celestial Stardust
   function drawPickup(ctx, type, x, y, tier, time) {
     ensureInit();
     const t = Number.isFinite(time) ? time : 0;
@@ -2977,7 +2987,7 @@
 
     // Soft ground shadow
     if (state.shadowStamp) {
-      const sr = type === 'xp' || type === 'gem' ? (7 + (tier || 0) * 2.2) : 13;
+      const sr = type === 'xp' || type === 'gem' ? (7.5 + (tier || 0) * 2.2) : 13;
       ctx.globalAlpha = 0.28;
       ctx.drawImage(state.shadowStamp, x - sr, y + 6 - sr * 0.42, sr * 2, sr * 0.84);
       ctx.globalAlpha = 1;
@@ -2985,147 +2995,254 @@
 
     if (type === 'xp' || type === 'gem') {
       const tr = tier || 0;
-      const size = tr >= 2 ? 11.5 : tr === 1 ? 8.8 : 6.8;
+      const size = tr >= 2 ? 12.2 : tr === 1 ? 9.4 : 7.4;
       const palette = tr >= 2
-        ? { glow: '#ffd659', dark: '#c97b1e', mid: '#ffcf48', light: '#fff6b8', rim: '#ffffff' }
+        ? { glow: '#ffd659', ink: 'rgba(110, 56, 12, 0.56)', deep: '#c8721a', mid: '#ffca44', light: '#fff8c4', spec: '#ffffff' }
         : tr === 1
-          ? { glow: '#48f2a2', dark: '#179460', mid: '#48e89e', light: '#d6ffeb', rim: '#f0fff8' }
-          : { glow: '#5ae4ff', dark: '#1b84b8', mid: '#59d6ff', light: '#d8f7ff', rim: '#f4fdff' };
+          ? { glow: '#48f2a2', ink: 'rgba(12, 74, 48, 0.54)', deep: '#178c5a', mid: '#44e098', light: '#d8ffec', spec: '#f6fffb' }
+          : { glow: '#5ae4ff', ink: 'rgba(14, 62, 96, 0.54)', deep: '#1978b0', mid: '#56d2ff', light: '#dcf8ff', spec: '#f6feff' };
 
-      drawSoftGlow(ctx, x, py, size * 2.35, palette.glow, 0.46, 'lighter');
+      drawSoftGlow(ctx, x, py, size * 2.45, palette.glow, 0.44, 'lighter');
 
       ctx.translate(x, py);
-      const w = size * 0.68;
+      const w = size * 0.72;
 
-      // Base faceted crystal diamond
-      ctx.fillStyle = palette.mid;
+      // Soft organic beveled crystal-dew silhouette (gentle curves instead of sharp geometric diamond!)
+      const traceGem = () => {
+        ctx.beginPath();
+        ctx.moveTo(0, -size * 1.02);
+        ctx.quadraticCurveTo(w * 0.88, -size * 0.46, w * 0.94, -size * 0.04);
+        ctx.quadraticCurveTo(w * 0.72, size * 0.62, 0, size * 0.98);
+        ctx.quadraticCurveTo(-w * 0.72, size * 0.62, -w * 0.94, -size * 0.04);
+        ctx.quadraticCurveTo(-w * 0.88, -size * 0.46, 0, -size * 1.02);
+        ctx.closePath();
+      };
+
+      // Rich painterly watercolor radial-linear fill
+      const gemGrad = ctx.createRadialGradient(-w * 0.28, -size * 0.34, size * 0.10, 0, size * 0.06, size * 1.12);
+      gemGrad.addColorStop(0.0, palette.light);
+      gemGrad.addColorStop(0.45, palette.mid);
+      gemGrad.addColorStop(1.0, palette.deep);
+      traceGem();
+      ctx.fillStyle = gemGrad;
+      ctx.fill();
+
+      // Soft translucent upper-left painterly bevel highlight
+      const hiGrad = ctx.createLinearGradient(-w, -size, w * 0.4, size * 0.3);
+      hiGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.76)');
+      hiGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.18)');
+      hiGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = hiGrad;
       ctx.beginPath();
-      ctx.moveTo(0, -size);
-      ctx.lineTo(w, -size * 0.06);
-      ctx.lineTo(0, size);
-      ctx.lineTo(-w, -size * 0.06);
+      ctx.moveTo(0, -size * 0.94);
+      ctx.quadraticCurveTo(-w * 0.78, -size * 0.42, -w * 0.84, -size * 0.04);
+      ctx.quadraticCurveTo(-w * 0.25, size * 0.18, w * 0.18, -size * 0.12);
       ctx.closePath();
       ctx.fill();
 
-      // Lower-right shaded facet
-      ctx.fillStyle = palette.dark;
+      // Soft warm bounce light along lower rim
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.moveTo(0, -size * 0.06);
-      ctx.lineTo(w, -size * 0.06);
-      ctx.lineTo(0, size);
-      ctx.closePath();
-      ctx.fill();
-
-      // Upper-left luminous facet
-      ctx.fillStyle = palette.light;
-      ctx.beginPath();
-      ctx.moveTo(0, -size);
-      ctx.lineTo(-w, -size * 0.06);
-      ctx.lineTo(0, size * 0.14);
-      ctx.closePath();
-      ctx.fill();
-
-      // Crisp specular highlight rim
-      ctx.strokeStyle = palette.rim;
-      ctx.lineWidth = 1.05;
-      ctx.beginPath();
-      ctx.moveTo(0, -size);
-      ctx.lineTo(w, -size * 0.06);
-      ctx.lineTo(0, size);
-      ctx.lineTo(-w, -size * 0.06);
-      ctx.closePath();
+      ctx.moveTo(-w * 0.45, size * 0.42);
+      ctx.quadraticCurveTo(0, size * 0.86, w * 0.48, size * 0.38);
       ctx.stroke();
 
-      // Twinkling top-left glint
+      // Gentle watercolor dark-ink contour (Ghibli style)
+      traceGem();
+      ctx.strokeStyle = palette.ink;
+      ctx.lineWidth = 1.35;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      // Glossy oval pinpoint specular + soft twinkling glint
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.beginPath();
+      ctx.ellipse(-w * 0.28, -size * 0.36, size * 0.16, size * 0.26, 0.36, 0, TAU);
+      ctx.fill();
       const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * 5.2 + x * 0.1));
       ctx.globalCompositeOperation = 'lighter';
-      drawSparkle4(ctx, -w * 0.32, -size * 0.48, (2.6 + tw * 2.6) * (tr >= 2 ? 1.25 : 1), t * 2, '#ffffff', tw);
-    } else if (type === 'berry' || type === 'heal') {
-      drawSoftGlow(ctx, x, py, 24, '#7af5b8', 0.45, 'lighter');
+      drawSparkle4(ctx, -w * 0.30, -size * 0.48, (2.4 + tw * 2.4) * (tr >= 2 ? 1.25 : 1), t * 2, '#ffffff', tw * 0.92);
+    } else if (type === 'stardust') {
+      // Dedicated Celestial Stardust (pearl-lavender-gold sparkling star with orbital dust ring — distinct from XP!)
+      const pulse = 0.90 + 0.10 * Math.sin(t * 5.4 + x * 0.07);
+      drawSoftGlow(ctx, x, py, 26 * pulse, '#d4a6ff', 0.46, 'lighter');
+      drawSoftGlow(ctx, x, py, 16 * pulse, '#fff2b8', 0.42, 'lighter');
 
       ctx.translate(x, py);
 
-      // Fresh emerald leaf & delicate stem
-      ctx.fillStyle = '#3ed47a';
+      // Tilted glowing golden-lavender orbital stardust ring
+      ctx.save();
+      ctx.rotate(-0.42 + Math.sin(t * 2.2) * 0.08);
+      ctx.strokeStyle = 'rgba(255, 224, 138, 0.62)';
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.ellipse(5.5, -8.5, 7.2, 3.6, -0.52, 0, TAU);
+      ctx.ellipse(0, 0, 12.5, 4.8, 0, 0, TAU);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(218, 182, 255, 0.48)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14.0, 5.8, 0, 0.3, Math.PI + 0.3);
+      ctx.stroke();
+      ctx.restore();
+
+      // Soft curved 4-point pearlescent fairytale star
+      const traceStar = (rad, inner) => {
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const a = -Math.PI * 0.5 + i * (Math.PI * 0.5);
+          const aNext = a + Math.PI * 0.25;
+          const x0 = Math.cos(a) * rad, y0 = Math.sin(a) * rad;
+          const xm = Math.cos(aNext) * inner, ym = Math.sin(aNext) * inner;
+          if (i === 0) ctx.moveTo(x0, y0);
+          else ctx.quadraticCurveTo(Math.cos(a - Math.PI * 0.25) * inner, Math.sin(a - Math.PI * 0.25) * inner, x0, y0);
+          ctx.quadraticCurveTo(xm, ym, Math.cos(a + Math.PI * 0.5) * rad, Math.sin(a + Math.PI * 0.5) * rad);
+        }
+        ctx.closePath();
+      };
+      const sg = ctx.createRadialGradient(-2, -2, 1, 0, 0, 12.5);
+      sg.addColorStop(0.0, '#ffffff');
+      sg.addColorStop(0.36, '#fff6cc');
+      sg.addColorStop(0.72, '#e2b8ff');
+      sg.addColorStop(1.0, '#8d7ae6');
+      traceStar(12.2 * pulse, 3.8 * pulse);
+      ctx.fillStyle = sg;
       ctx.fill();
-      ctx.strokeStyle = '#c8ffe0';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(0, -6);
-      ctx.lineTo(9.5, -10.5);
+      ctx.strokeStyle = 'rgba(72, 46, 114, 0.48)';
+      ctx.lineWidth = 1.25;
+      ctx.lineJoin = 'round';
       ctx.stroke();
 
-      // Shaded magical forest berry cluster (3 glossy berries)
+      // Tiny companion dust glints
+      ctx.globalCompositeOperation = 'lighter';
+      drawSparkle4(ctx, 8.5, -7.5, 3.8, t * 3.5, '#fff4b8', 0.90);
+      drawSparkle4(ctx, -8.0, 6.5, 3.0, -t * 4.0, '#d8e8ff', 0.85);
+    } else if (type === 'berry' || type === 'heal') {
+      drawSoftGlow(ctx, x, py, 24, '#7af5b8', 0.42, 'lighter');
+
+      ctx.translate(x, py);
+
+      // Painterly curved stem & shaded botanical leaf
+      ctx.strokeStyle = '#3b6b38';
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, -5);
+      ctx.quadraticCurveTo(1, -11, -3, -13);
+      ctx.stroke();
+
+      const leafG = ctx.createLinearGradient(0, -12, 12, -5);
+      leafG.addColorStop(0, '#8cf5a2');
+      leafG.addColorStop(0.55, '#3ec972');
+      leafG.addColorStop(1, '#227a48');
+      ctx.fillStyle = leafG;
+      ctx.beginPath();
+      ctx.moveTo(0, -6.5);
+      ctx.quadraticCurveTo(6.5, -13.5, 12.5, -9.5);
+      ctx.quadraticCurveTo(7.5, -3.5, 0, -6.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(22, 62, 34, 0.52)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      // Plump watercolor forest berry cluster (3 soft-contoured glossy berries)
       const berries = [
-        { bx: -4.8, by: 2.2, r: 5.5, c0: '#ff8ec8', c1: '#c42d78' },
-        { bx: 4.8,  by: 2.2, r: 5.5, c0: '#9da8ff', c1: '#4942b8' },
-        { bx: 0,    by: -1.8, r: 6.0, c0: '#ff9ad0', c1: '#d12c6a' }
+        { bx: -5.0, by: 2.4, r: 5.8, c0: '#ff96cc', c1: '#b8256a' },
+        { bx: 5.0,  by: 2.4, r: 5.8, c0: '#a6b0ff', c1: '#453db0' },
+        { bx: 0,    by: -1.8, r: 6.4, c0: '#ffa2d4', c1: '#c82664' }
       ];
       for (let i = 0; i < berries.length; i++) {
         const b = berries[i];
-        const bg = ctx.createRadialGradient(b.bx - 1.8, b.by - 2, 0.8, b.bx, b.by, b.r);
-        bg.addColorStop(0, '#ffe8f6');
-        bg.addColorStop(0.35, b.c0);
-        bg.addColorStop(1, b.c1);
+        const bg = ctx.createRadialGradient(b.bx - 2.0, b.by - 2.2, 0.8, b.bx, b.by, b.r);
+        bg.addColorStop(0, '#fff0f8');
+        bg.addColorStop(0.32, b.c0);
+        bg.addColorStop(0.85, b.c1);
+        bg.addColorStop(1, 'rgba(66, 16, 48, 0.92)');
         ctx.fillStyle = bg;
         ctx.beginPath();
         ctx.arc(b.bx, b.by, b.r, 0, TAU);
         ctx.fill();
+        ctx.strokeStyle = 'rgba(54, 16, 42, 0.45)';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+        ctx.beginPath();
+        ctx.ellipse(b.bx - 2.0, b.by - 2.2, 1.8, 1.1, -0.5, 0, TAU);
+        ctx.fill();
       }
 
-      // Glossy highlight dot & gentle heal sparkle
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(-1.8, -3.8, 1.8, 0, TAU);
-      ctx.fill();
       ctx.globalCompositeOperation = 'lighter';
-      drawSparkle4(ctx, 6, -4, 4.5, t * 3, '#c8ffe6', 0.85);
+      drawSparkle4(ctx, 6.5, -4.5, 4.4, t * 3, '#c8ffe6', 0.84);
     } else if (type === 'magnet') {
       const pulse = 0.85 + 0.15 * Math.sin(t * 5.6);
-      drawSoftGlow(ctx, x, py, 29 * pulse, '#ffd65c', 0.56, 'lighter');
+      drawSoftGlow(ctx, x, py, 28 * pulse, '#ffd65c', 0.50, 'lighter');
 
       ctx.translate(x, py);
 
-      // Pulsing golden attraction ring
+      // Soft pulsing golden attraction halo
       const waveP = (t * 1.1) % 1;
-      ctx.strokeStyle = `rgba(255, 232, 132, ${((1 - waveP) * 0.65).toFixed(3)})`;
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = `rgba(255, 232, 132, ${((1 - waveP) * 0.56).toFixed(3)})`;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(0, 0, 10 + waveP * 16, 0, TAU);
+      ctx.arc(0, 0, 10 + waveP * 15, 0, TAU);
       ctx.stroke();
 
-      // Golden horseshoe magnet
-      ctx.rotate(Math.sin(t * 3.5) * 0.18);
-      ctx.strokeStyle = '#ffcf48';
-      ctx.lineWidth = 5.4;
+      // Painterly antique-brass fairytale horseshoe magnet (warm contour + gradient + rounded gem tips)
+      ctx.rotate(Math.sin(t * 3.5) * 0.16);
       ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(0, -1, 8.6, Math.PI, 0, false);
-      ctx.lineTo(8.6, 7.5);
-      ctx.moveTo(-8.6, -1);
-      ctx.lineTo(-8.6, 7.5);
+      const traceU = () => {
+        ctx.beginPath();
+        ctx.moveTo(-8.8, 6.8);
+        ctx.lineTo(-8.8, -1.2);
+        ctx.arc(0, -1.2, 8.8, Math.PI, 0, false);
+        ctx.lineTo(8.8, 6.8);
+      };
+      // Warm dark-ink contour
+      traceU();
+      ctx.strokeStyle = 'rgba(66, 36, 12, 0.65)';
+      ctx.lineWidth = 8.0;
       ctx.stroke();
 
-      // Inner bright gold highlight
-      ctx.strokeStyle = '#fff5bd';
+      // Burnished gold gradient arc
+      const mg = ctx.createLinearGradient(-10, -10, 10, 8);
+      mg.addColorStop(0.0, '#fff2ad');
+      mg.addColorStop(0.45, '#ffca44');
+      mg.addColorStop(1.0, '#c87e1e');
+      traceU();
+      ctx.strokeStyle = mg;
+      ctx.lineWidth = 5.6;
+      ctx.stroke();
+
+      // Soft specular highlight along top arch
+      ctx.strokeStyle = 'rgba(255, 252, 224, 0.85)';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.arc(0, -1, 8.6, Math.PI + 0.25, -0.25, false);
+      ctx.arc(0, -1.2, 8.8, Math.PI + 0.3, -0.3, false);
       ctx.stroke();
 
-      // Ruby & sapphire tips
-      ctx.fillStyle = '#ff5a79';
-      ctx.fillRect(-11.4, 4.5, 5.6, 5);
-      ctx.fillStyle = '#62d0ff';
-      ctx.fillRect(5.8, 4.5, 5.6, 5);
+      // Rounded ruby & sapphire gem tips (no rigid fillRect!)
+      for (const tip of [
+        { tx: -8.8, c0: '#ffb2c2', c1: '#e0365a' },
+        { tx: 8.8,  c0: '#b8ecff', c1: '#288ce0' }
+      ]) {
+        const tg = ctx.createRadialGradient(tip.tx - 1, 5.2, 0.5, tip.tx, 6.2, 4.2);
+        tg.addColorStop(0, tip.c0);
+        tg.addColorStop(1, tip.c1);
+        ctx.fillStyle = tg;
+        ctx.beginPath();
+        ctx.arc(tip.tx, 6.5, 3.6, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(50, 26, 16, 0.55)';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+      }
 
       // Orbiting fairy sparks
       ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 3; i++) {
         const a = t * 3.6 + i * (TAU / 3);
-        drawSparkle4(ctx, Math.cos(a) * 16, Math.sin(a) * 13, 4.4, a, '#fff7c4', 0.92);
+        drawSparkle4(ctx, Math.cos(a) * 15, Math.sin(a) * 12, 4.2, a, '#fff7c4', 0.88);
       }
     } else if (type === 'chest') {
       drawSoftGlow(ctx, x, py, 32, '#ffd864', 0.52, 'lighter');
@@ -6494,6 +6611,7 @@
 
   // --- 5E. SKY CITADEL: Varied Floating Island Archipelago & Selective Golden Bridges ---
   const SKY_CELL = 880;
+  const SKY_BRIDGE_HALF = 94;
   const SKY_CELL_CACHE = new Map();
 
   function getSkyCell(cx, cy) {
@@ -6502,25 +6620,36 @@
     if (c) return c;
     if (SKY_CELL_CACHE.size > 420) SKY_CELL_CACHE.clear();
     if (cx === 0 && cy === 0) {
-      c = { cx, cy, ox: 0, oy: 0, rad: 336 };
+      c = { cx, cy, ox: 0, oy: 0, rad: 396 };
     } else {
-      const jx = (hash2(cx * 29 + 11, cy * 43 - 5) - 0.5) * 90;
-      const jy = (hash2(cx * 61 - 7, cy * 17 + 19) - 0.5) * 90;
-      const rad = 252 + hash2(cx * 83 + 3, cy * 31 + 13) * 108;
-      c = { cx, cy, ox: cx * SKY_CELL + jx, oy: cy * SKY_CELL + jy, rad };
+      // Naprzemienne wielkie tarasy (even) i ogrody/bastiony (odd) z delikatnym przesunięciem rzędów
+      // Zachowuje ścisłe rozłączenie okręgów (dist > r1 + r2 + 20) dla WebGL2 oraz Canvas 2D clip('evenodd')
+      const even = ((cx + cy) & 1) === 0;
+      const rowStag = (cy & 1) !== 0 ? 74 : 0;
+      const jx = (hash2(cx * 29 + 11, cy * 43 - 5) - 0.5) * 64;
+      const jy = (hash2(cx * 61 - 7, cy * 17 + 19) - 0.5) * 64;
+      const hSize = hash2(cx * 83 + 3, cy * 31 + 13);
+      const rad = even
+        ? (382 + hSize * 44)   // Wielkie Sanktuaria (382..426 px, średnica ~810 px — miejsce na kite bossa!)
+        : (312 + hSize * 56);  // Zróżnicowane Tarasy i Bastiony (312..368 px)
+      c = { cx, cy, ox: cx * SKY_CELL + rowStag + jx, oy: cy * SKY_CELL + jy, rad };
     }
     SKY_CELL_CACHE.set(key, c);
     return c;
   }
 
   function getSkyEdge(cx, cy, horiz) {
-    const treeH = hash2(cx * 41 + 3, cy * 59 - 7) < 0.5;
+    // Sanktuarium startowe (0,0) połączone we wszystkich 4 kierunkach (koniec ze ślepą wyspą (0,-1)!)
     if (cx === 0 && cy === 0) return 'bridge';
     if (cx === -1 && cy === 0 && !horiz) return 'bridge';
-    if (cx === 0 && cy === -1 && horiz) return 'none';
+    if (cx === 0 && cy === -1 && horiz) return 'bridge';
+    // Parzysta kratownica mostów: każda wyspa parzysta ma S+E (>=2), każda nieparzysta dostaje N+W (>=2) + drzewo rozpinające (>=3) -> ZERO ślepych wysp (deg>=2 wszędzie)!
+    const even = ((cx + cy) & 1) === 0;
+    if (even) return 'bridge';
+    const treeH = hash2(cx * 41 + 3, cy * 59 - 7) < 0.5;
     if (horiz === treeH) return 'bridge';
     const h = hash2(cx * (horiz ? 73 : 47) + 11, cy * (horiz ? 29 : 89) - 5);
-    return h < 0.58 ? 'bridge' : 'none';
+    return h < 0.48 ? 'bridge' : 'none';
   }
 
   // Oriented segment-box containment + push helper for angled Crystal/Sky bridges & merges
@@ -6616,48 +6745,97 @@
       const ox = cx * AUTUMN_CELL;
       const oy = cy * AUTUMN_CELL;
 
-      let hitWall = false;
-      let bestPushX = 0;
-      let bestPushY = 0;
-      let bestDist = 1e9;
+      const edgeTouchesEnd = (edgeType, side) => {
+        if (edgeType === 'solid' || edgeType === 'gate') return true;
+        return side < 0 ? edgeType === 'crumbled_a' : edgeType === 'crumbled_b';
+      };
 
-      const testBox = (xMin, xMax, yMin, yMax) => {
-        if (x > xMin && x < xMax && y > yMin && y < yMax) {
-          hitWall = true;
-          const dL = x - xMin;
-          const dR = xMax - x;
-          const dT = y - yMin;
-          const dB = yMax - y;
+      let hitH = false, hPushX = 0, hPushY = 0, hDist = 1e9;
+      let hitV = false, vPushX = 0, vPushY = 0, vDist = 1e9;
+
+      const testWallBox = (isHorizWall, xMin, xMax, yMin, yMax, seamL, seamR, seamT, seamB) => {
+        if (x >= xMin && x <= xMax && y >= yMin && y <= yMax) {
+          const dL = seamL ? 1e9 : (x - xMin);
+          const dR = seamR ? 1e9 : (xMax - x);
+          const dT = seamT ? 1e9 : (y - yMin);
+          const dB = seamB ? 1e9 : (yMax - y);
           const m = Math.min(dL, dR, dT, dB);
-          if (m < bestDist) {
-            bestDist = m;
-            if (m === dL) { bestPushX = -(dL + 2); bestPushY = 0; }
-            else if (m === dR) { bestPushX = dR + 2; bestPushY = 0; }
-            else if (m === dT) { bestPushX = 0; bestPushY = -(dT + 2); }
-            else { bestPushX = 0; bestPushY = dB + 2; }
+          let px = 0, py = 0;
+          if (m === dL) px = -(dL + 2);
+          else if (m === dR) px = dR + 2;
+          else if (m === dT) py = -(dT + 2);
+          else py = dB + 2;
+
+          if (isHorizWall) {
+            hitH = true;
+            if (m < hDist) { hDist = m; hPushX = px; hPushY = py; }
+          } else {
+            hitV = true;
+            if (m < vDist) { vDist = m; vPushX = px; vPushY = py; }
           }
         }
       };
 
-      // Check the 4 boundary walls around cell (cx, cy) — only where walls actually exist!
-      const hBottom = getAutumnEdgeSegments(getAutumnEdgeType(cx, cy, true));
-      for (let i = 0; i < hBottom.length; i++) {
-        testBox(ox + hBottom[i][0], ox + hBottom[i][1], oy + AUTUMN_HALF - AUTUMN_WALL_T, oy + AUTUMN_HALF + AUTUMN_WALL_T);
-      }
-      const hTop = getAutumnEdgeSegments(getAutumnEdgeType(cx, cy - 1, true));
-      for (let i = 0; i < hTop.length; i++) {
-        testBox(ox + hTop[i][0], ox + hTop[i][1], oy - AUTUMN_HALF - AUTUMN_WALL_T, oy - AUTUMN_HALF + AUTUMN_WALL_T);
-      }
-      const vRight = getAutumnEdgeSegments(getAutumnEdgeType(cx, cy, false));
-      for (let i = 0; i < vRight.length; i++) {
-        testBox(ox + AUTUMN_HALF - AUTUMN_WALL_T, ox + AUTUMN_HALF + AUTUMN_WALL_T, oy + vRight[i][0], oy + vRight[i][1]);
-      }
-      const vLeft = getAutumnEdgeSegments(getAutumnEdgeType(cx - 1, cy, false));
-      for (let i = 0; i < vLeft.length; i++) {
-        testBox(ox - AUTUMN_HALF - AUTUMN_WALL_T, ox - AUTUMN_HALF + AUTUMN_WALL_T, oy + vLeft[i][0], oy + vLeft[i][1]);
-      }
+      const checkHorizEdge = (edgeCy, wallY) => {
+        const segs = getAutumnEdgeSegments(getAutumnEdgeType(cx, edgeCy, true));
+        if (!segs.length) return;
+        const leftConnected =
+          edgeTouchesEnd(getAutumnEdgeType(cx - 1, edgeCy, true), 1) ||
+          edgeTouchesEnd(getAutumnEdgeType(cx - 1, edgeCy, false), 1) ||
+          edgeTouchesEnd(getAutumnEdgeType(cx - 1, edgeCy + 1, false), -1);
+        const rightConnected =
+          edgeTouchesEnd(getAutumnEdgeType(cx + 1, edgeCy, true), -1) ||
+          edgeTouchesEnd(getAutumnEdgeType(cx, edgeCy, false), 1) ||
+          edgeTouchesEnd(getAutumnEdgeType(cx, edgeCy + 1, false), -1);
+        for (let i = 0; i < segs.length; i++) {
+          const s0 = segs[i][0], s1 = segs[i][1];
+          testWallBox(
+            true, ox + s0, ox + s1, wallY - AUTUMN_WALL_T, wallY + AUTUMN_WALL_T,
+            s0 === -AUTUMN_HALF && leftConnected,
+            s1 === AUTUMN_HALF && rightConnected,
+            false, false
+          );
+        }
+      };
 
-      if (hitWall) {
+      const checkVertEdge = (edgeCx, wallX) => {
+        const segs = getAutumnEdgeSegments(getAutumnEdgeType(edgeCx, cy, false));
+        if (!segs.length) return;
+        const topConnected =
+          edgeTouchesEnd(getAutumnEdgeType(edgeCx, cy - 1, false), 1) ||
+          edgeTouchesEnd(getAutumnEdgeType(edgeCx, cy - 1, true), 1) ||
+          edgeTouchesEnd(getAutumnEdgeType(edgeCx + 1, cy - 1, true), -1);
+        const botConnected =
+          edgeTouchesEnd(getAutumnEdgeType(edgeCx, cy + 1, false), -1) ||
+          edgeTouchesEnd(getAutumnEdgeType(edgeCx, cy, true), 1) ||
+          edgeTouchesEnd(getAutumnEdgeType(edgeCx + 1, cy, true), -1);
+        for (let i = 0; i < segs.length; i++) {
+          const s0 = segs[i][0], s1 = segs[i][1];
+          testWallBox(
+            false, wallX - AUTUMN_WALL_T, wallX + AUTUMN_WALL_T, oy + s0, oy + s1,
+            false, false,
+            s0 === -AUTUMN_HALF && topConnected,
+            s1 === AUTUMN_HALF && botConnected
+          );
+        }
+      };
+
+      // Check the 4 boundary walls around cell (cx, cy) — seam-aware & corner-safe!
+      checkHorizEdge(cy, oy + AUTUMN_HALF);
+      checkHorizEdge(cy - 1, oy - AUTUMN_HALF);
+      checkVertEdge(cx, ox + AUTUMN_HALF);
+      checkVertEdge(cx - 1, ox - AUTUMN_HALF);
+
+      if (hitH || hitV) {
+        let bestPushX = 0, bestPushY = 0;
+        if (hitH && hitV) {
+          bestPushX = vPushX || hPushX;
+          bestPushY = hPushY || vPushY;
+        } else if (hitH) {
+          bestPushX = hPushX; bestPushY = hPushY;
+        } else {
+          bestPushX = vPushX; bestPushY = vPushY;
+        }
         return { kind: 'wall', walkable: false, isGap: false, isWater: false, isBridge: false, isRoad: false, pushX: bestPushX, pushY: bestPushY };
       }
 
@@ -6755,7 +6933,7 @@
         const ly = y - c.oy;
         const dist = Math.hypot(lx, ly);
         if (dist <= c.rad) {
-          const nearRim = dist >= c.rad - 75;
+          const nearRim = dist >= c.rad - 62;
           return { kind: nearRim ? 'road' : 'ground', walkable: true, isGap: false, isWater: false, isBridge: false, isRoad: nearRim, pushX: 0, pushY: 0 };
         }
         const pushR = dist - c.rad + 2;
@@ -6774,7 +6952,7 @@
         if (getSkyEdge(ccx, ccy, true) === 'bridge') {
           const c1 = getSkyCell(ccx, ccy);
           const c2 = getSkyCell(ccx, ccy + 1);
-          const res = evalSegmentCorridor(x, y, c1.ox, c1.oy, c2.ox, c2.oy, 86);
+          const res = evalSegmentCorridor(x, y, c1.ox, c1.oy, c2.ox, c2.oy, SKY_BRIDGE_HALF);
           if (res.inside) {
             return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, pushX: 0, pushY: 0 };
           }
@@ -6787,7 +6965,7 @@
         if (getSkyEdge(ccx, ccy, false) === 'bridge') {
           const c1 = getSkyCell(ccx, ccy);
           const c2 = getSkyCell(ccx + 1, ccy);
-          const res = evalSegmentCorridor(x, y, c1.ox, c1.oy, c2.ox, c2.oy, 86);
+          const res = evalSegmentCorridor(x, y, c1.ox, c1.oy, c2.ox, c2.oy, SKY_BRIDGE_HALF);
           if (res.inside) {
             return { kind: 'bridge', walkable: true, isGap: false, isWater: false, isBridge: true, isRoad: true, pushX: 0, pushY: 0 };
           }
@@ -6961,12 +7139,13 @@
             const span = Math.max(240, (dist - r1 - r2) + 135);
             const rot = Math.atan2(dy, dx) - Math.PI * 0.5;
             const pulse = 0.5 + 0.5 * Math.sin(t * 2.2 + bx * 0.007 + by * 0.009);
+            const cGlowY = Math.max(40, span * 0.5 - Math.min(span * 0.36, 214 * (300 / 175) * 0.35) * 0.36);
             outList.push({
-              kind: 'bridge', img: crystalBridgeImg,
+              kind: 'bridge', img: crystalBridgeImg, sliceV: [0.35, 0.65],
               x: bx, y: by, w: 214, h: span, rot, flipX: false, alpha: 1,
               shadowW: 178, shadowH: span * 0.72, shadowAlpha: 0.46,
               glowColor: '#6cf6ff', glowAlpha: 0.22 + pulse * 0.14, glowR: 32,
-              glowPts: [[-74, -span * 0.34], [74, -span * 0.34], [-74, span * 0.34], [74, span * 0.34]]
+              glowPts: [[-74, -cGlowY], [74, -cGlowY], [-74, cGlowY], [74, cGlowY]]
             });
           }
         }
@@ -6996,14 +7175,15 @@
             const tMid = (c1.rad + (dist - c2.rad)) * 0.5;
             const bx = c1.ox + ux * tMid;
             const by = c1.oy + uy * tMid;
-            const span = Math.max(270, (dist - c1.rad - c2.rad) + 146);
+            const span = Math.max(216, (dist - c1.rad - c2.rad) + 128);
             const rot = Math.atan2(dy, dx) - Math.PI * 0.5;
+            const sGlowY = Math.max(44, span * 0.5 - Math.min(span * 0.36, 222 * (320 / 188) * 0.35) * 0.30);
             outList.push({
-              kind: 'bridge', img: skyBridgeImg,
-              x: bx, y: by, w: 204, h: span, rot, flipX: false, alpha: 1,
-              shadowW: 170, shadowH: span * 0.72, shadowAlpha: 0.34,
-              glowColor: '#ffe494', glowAlpha: 0.42, glowR: 32,
-              glowPts: [[-70, -span * 0.42], [70, -span * 0.42], [-70, span * 0.42], [70, span * 0.42]]
+              kind: 'bridge', img: skyBridgeImg, sliceV: [0.35, 0.65],
+              x: bx, y: by, w: 222, h: span, rot, flipX: false, alpha: 1,
+              shadowW: 186, shadowH: span * 0.72, shadowAlpha: 0.34,
+              glowColor: '#ffe494', glowAlpha: 0.36, glowR: 30,
+              glowPts: [[-78, -sGlowY], [78, -sGlowY], [-78, sGlowY], [78, sGlowY]]
             });
           }
         }
@@ -7228,7 +7408,30 @@
     }
 
     if (isImageReady(it.img)) {
-      ctx.drawImage(it.img, -it.w * 0.5, -it.h * 0.5, it.w, it.h);
+      if (it.sliceV) {
+        const iw = it.img.naturalWidth || 1;
+        const ih = it.img.naturalHeight || 1;
+        const vTop = it.sliceV[0];
+        const vBot = it.sliceV[1];
+        const natH = it.w * (ih / iw);
+        const capTop = Math.min(it.h * 0.36, natH * vTop);
+        const capBot = Math.min(it.h * 0.36, natH * (1 - vBot));
+        const midTotal = Math.max(0, it.h - capTop - capBot);
+        const tileNatH = Math.max(16, natH * (vBot - vTop));
+        const nTiles = midTotal > 2 ? Math.max(1, Math.round(midTotal / tileNatH)) : 0;
+        const segH = nTiles > 0 ? (midTotal / nTiles) : 0;
+        const syTop = Math.round(ih * vTop);
+        const syBot = Math.round(ih * vBot);
+        const halfW = -it.w * 0.5;
+        const topY = -it.h * 0.5;
+        ctx.drawImage(it.img, 0, 0, iw, syTop, halfW, topY, it.w, capTop + 1);
+        for (let k = 0; k < nTiles; k++) {
+          ctx.drawImage(it.img, 0, syTop, iw, Math.max(1, syBot - syTop), halfW, topY + capTop + k * segH, it.w, segH + 1.2);
+        }
+        ctx.drawImage(it.img, 0, syBot, iw, Math.max(1, ih - syBot), halfW, it.h * 0.5 - capBot - 0.5, it.w, capBot + 1);
+      } else {
+        ctx.drawImage(it.img, -it.w * 0.5, -it.h * 0.5, it.w, it.h);
+      }
     } else if (it.kind === 'bridge') {
       ctx.fillStyle = '#8b5e38';
       drawRoundedRectPath(ctx, -74, -it.h * 0.42, 148, it.h * 0.84, 12);
@@ -7609,9 +7812,23 @@
     ctx.translate(x, y);
     ctx.rotate(Math.atan2(vy || 0, vx || 1));
     ctx.globalCompositeOperation = 'lighter';
-    const grad = ctx.createRadialGradient(0, 0, 1, 0, 0, r * 1.15);
+    // Soft layered watercolor flame plumes sweeping backward (-X)
+    const plumeG = ctx.createLinearGradient(r * 0.9, 0, -r * 1.9, 0);
+    plumeG.addColorStop(0.0, inner);
+    plumeG.addColorStop(0.55, outer);
+    plumeG.addColorStop(1.0, 'rgba(255, 96, 36, 0)');
+    ctx.fillStyle = plumeG;
+    ctx.beginPath();
+    ctx.moveTo(r * 1.05, 0);
+    ctx.bezierCurveTo(r * 0.65, -r * 0.95, -r * 0.45, -r * 1.05, -r * 1.85, -r * 0.45);
+    ctx.quadraticCurveTo(-r * 1.1, 0, -r * 1.85, r * 0.45);
+    ctx.bezierCurveTo(-r * 0.45, r * 1.05, r * 0.65, r * 0.95, r * 1.05, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    const grad = ctx.createRadialGradient(r * 0.15, 0, 1, 0, 0, r * 1.15);
     grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.38, inner);
+    grad.addColorStop(0.42, inner);
     grad.addColorStop(0.82, outer);
     grad.addColorStop(1, 'rgba(255, 110, 48, 0)');
     ctx.fillStyle = grad;
@@ -7686,28 +7903,41 @@
       ctx.stroke();
     }
 
-    // Faceted crystal glass prism triangle at origin (0, 0)
-    const prR = Math.max(13, w * 0.50);
+    // Painterly beveled pearlescent arcane crystal prism at origin (0, 0)
+    const prR = Math.max(14, w * 0.54);
     ctx.globalAlpha = clamp(a * 1.15, 0, 1) * state.activeSpellAlpha;
-    ctx.fillStyle = 'rgba(225, 248, 255, 0.88)';
-    ctx.strokeStyle = '#3b4a7a';
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    ctx.moveTo(prR * 1.15, 0);
-    ctx.lineTo(-prR * 0.78, -prR * 0.90);
-    ctx.lineTo(-prR * 0.78, prR * 0.90);
-    ctx.closePath();
+    const traceCrystal = () => {
+      ctx.beginPath();
+      ctx.moveTo(prR * 1.18, 0);
+      ctx.quadraticCurveTo(prR * 0.52, -prR * 0.68, -prR * 0.34, -prR * 0.94);
+      ctx.quadraticCurveTo(-prR * 0.88, -prR * 0.78, -prR * 0.92, 0);
+      ctx.quadraticCurveTo(-prR * 0.88, prR * 0.78, -prR * 0.34, prR * 0.94);
+      ctx.quadraticCurveTo(prR * 0.52, prR * 0.68, prR * 1.18, 0);
+      ctx.closePath();
+    };
+    const bodyG = ctx.createLinearGradient(-prR, -prR, prR, prR);
+    bodyG.addColorStop(0.0, '#f5feff');
+    bodyG.addColorStop(0.42, '#c4f0ff');
+    bodyG.addColorStop(1.0, '#8d98e8');
+    traceCrystal();
+    ctx.fillStyle = bodyG;
     ctx.fill();
-    ctx.stroke();
 
-    // Inner specular crystal facet
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    // Inner specular crystal facet & soft watercolor contour
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
     ctx.beginPath();
-    ctx.moveTo(prR * 0.85, 0);
-    ctx.lineTo(-prR * 0.48, -prR * 0.56);
-    ctx.lineTo(-prR * 0.22, 0);
+    ctx.moveTo(prR * 0.94, 0);
+    ctx.quadraticCurveTo(prR * 0.42, -prR * 0.55, -prR * 0.30, -prR * 0.78);
+    ctx.lineTo(-prR * 0.62, -prR * 0.20);
+    ctx.lineTo(prR * 0.12, 0);
     ctx.closePath();
     ctx.fill();
+
+    traceCrystal();
+    ctx.strokeStyle = 'rgba(54, 68, 122, 0.62)';
+    ctx.lineWidth = 1.8;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
 
     // Subtle spectral tip sparkle (tinted, not blown-out white)
     drawSparkle4(ctx, len, 0, w * 0.58, -t * 5, '#ffe438', a * 0.72);
@@ -7819,42 +8049,66 @@
       const radius = ms.radius || 88;
       const totalArc = clamp(ms.arcRad || ms.arcWidth || 1.05, 0.85, TAU);
       const halfA = totalArc * 0.5;
-      const tailSpr = getWeaponSprite(evo ? 'wpn_tail_sweep_evo' : 'wpn_tail_sweep');
+      const baseTailSpr = getWeaponSprite(evo ? 'wpn_tail_sweep_evo' : 'wpn_tail_sweep');
+      // Optional ethereal spirit tint for non-fox heroes (cached offscreen canvas!)
+      let tailSpr = baseTailSpr;
+      const tailTint = ms.tailTint || null;
+      const tailAlphaMult = tailTint ? 0.88 : 1.0;
+      if (baseTailSpr && tailTint && typeof document !== 'undefined') {
+        const cache = state._tailTintCache || (state._tailTintCache = new Map());
+        const cKey = (evo ? 'e:' : 'b:') + tailTint;
+        if (cache.has(cKey)) {
+          tailSpr = cache.get(cKey);
+        } else {
+          const tc = createOffscreen(baseTailSpr.naturalWidth || 256, baseTailSpr.naturalHeight || 256);
+          const tg = tc.getContext('2d');
+          tg.drawImage(baseTailSpr, 0, 0);
+          tg.globalCompositeOperation = 'color';
+          tg.globalAlpha = 0.78;
+          tg.fillStyle = tailTint;
+          tg.fillRect(0, 0, tc.width, tc.height);
+          tg.globalCompositeOperation = 'destination-in';
+          tg.globalAlpha = 1;
+          tg.drawImage(baseTailSpr, 0, 0);
+          cache.set(cKey, tc);
+          tailSpr = tc;
+        }
+      }
       if (tailSpr) {
         const ease = 1 - Math.pow(1 - p, 2.2);
         const alpha = p < 0.14 ? (0.55 + 0.45 * (p / 0.14)) : (p < 0.62 ? 1.0 : Math.pow(clamp((1 - p) / 0.38, 0, 1), 1.3));
         if (evo) {
-          drawSoftGlow(ctx, 0, 0, radius * 1.12, '#ffb84d', alpha * 0.34, 'lighter');
+          drawSoftGlow(ctx, 0, 0, radius * 1.12, tailTint || '#ffb84d', alpha * 0.34, 'lighter');
           ctx.globalCompositeOperation = 'source-over';
           const sz = radius * 2.15 * (0.76 + 0.28 * ease);
           const spinAng = p * 2.9;
           // Motion-echo layer
           ctx.save();
           ctx.rotate(spinAng - 0.36);
-          ctx.globalAlpha = clamp(alpha * 0.34, 0, 1);
+          ctx.globalAlpha = clamp(alpha * 0.34 * tailAlphaMult, 0, 1);
           ctx.drawImage(tailSpr, -sz * 0.5, -sz * 0.5, sz, sz);
           ctx.restore();
           // Main Nine-Tails vortex
           ctx.save();
           ctx.rotate(spinAng);
-          ctx.globalAlpha = clamp(alpha, 0, 1);
+          ctx.globalAlpha = clamp(alpha * tailAlphaMult, 0, 1);
           ctx.drawImage(tailSpr, -sz * 0.5, -sz * 0.5, sz, sz);
           ctx.restore();
         } else {
           const headAng = -halfA + ease * totalArc;
           const tailStart = Math.max(-halfA, headAng - Math.min(totalArc, 2.5));
           const rMid = radius * 0.72;
-          // Soft painterly cream wind ribbon showing exact sweep arc (60° Lv1 -> 330° Lv5)
+          // Soft painterly wind ribbon showing exact sweep arc (60° Lv1 -> 330° Lv5)
           const swSpan = headAng - tailStart;
           if (swSpan > 0.06) {
             ctx.save();
             ctx.globalAlpha = clamp(alpha * 0.42, 0, 1);
-            ctx.strokeStyle = 'rgba(255, 245, 224, 0.78)';
+            ctx.strokeStyle = tailTint || 'rgba(255, 245, 224, 0.78)';
             ctx.lineWidth = Math.max(8, radius * 0.14) * (1 - p * 0.35);
             ctx.beginPath();
             ctx.arc(0, 0, rMid, tailStart, headAng);
             ctx.stroke();
-            ctx.strokeStyle = 'rgba(246, 178, 96, 0.48)';
+            ctx.strokeStyle = tailTint || 'rgba(246, 178, 96, 0.48)';
             ctx.lineWidth = Math.max(4, radius * 0.06);
             ctx.beginPath();
             ctx.arc(0, 0, rMid + radius * 0.10, tailStart + swSpan * 0.15, headAng);
@@ -7867,7 +8121,7 @@
             ctx.rotate(ang - 0.35);
             ctx.translate(radius * 0.42, 0);
             ctx.scale(1, -1); // Fluffy cream tip leads clockwise sweep direction!
-            ctx.globalAlpha = clamp(alpha * aMult, 0, 1);
+            ctx.globalAlpha = clamp(alpha * aMult * tailAlphaMult, 0, 1);
             const sz = radius * 1.18;
             ctx.drawImage(tailSpr, -sz * 0.5, -sz * 0.5, sz, sz);
             ctx.restore();
@@ -7885,11 +8139,11 @@
         const tailAng = Math.max(-halfA + tailFrac[frame] * totalArc, headAng - Math.min(totalArc, 3.65));
         const rMid = radius * 0.72;
         const inkCol = evo ? '#3c160c' : '#2d1910';
-        const furOuter = evo ? '#ff7a28' : '#de6a24';
-        const furMid = evo ? '#ffbe48' : '#f4983a';
+        const furOuter = tailTint || (evo ? '#ff7a28' : '#de6a24');
+        const furMid = tailTint || (evo ? '#ffbe48' : '#f4983a');
         const tipCol = '#fff4de';
 
-        ctx.globalAlpha = alpha;
+        ctx.globalAlpha = alpha * tailAlphaMult;
         ctx.strokeStyle = 'rgba(46, 32, 22, 0.45)';
         ctx.lineWidth = 2.0;
         ctx.beginPath();
@@ -7966,13 +8220,19 @@
 
         const panSz = Math.max(evo ? 74 : 64, range * (evo ? 0.68 : 0.62));
         const cx = range * 0.60;
+        const drawPanUpright = (ang) => {
+          // Keep 3/4 concave pan bowl always upright regardless of swing flip or left-facing angle!
+          const worldAng = (ms.angle || 0) + flip * ang;
+          if (flip * Math.cos(worldAng) < 0) ctx.scale(1, -1);
+          ctx.drawImage(panSpr, cx - panSz * 0.5, -panSz * 0.5, panSz, panSz);
+        };
 
         // Subtle motion-blur ghost behind fast-swinging pan
         if (p > 0.08 && p < 0.58) {
           ctx.save();
           ctx.rotate(panAng - 0.18);
           ctx.globalAlpha = clamp(alpha * 0.28, 0, 1);
-          ctx.drawImage(panSpr, cx - panSz * 0.5, -panSz * 0.5, panSz, panSz);
+          drawPanUpright(panAng - 0.18);
           ctx.restore();
         }
 
@@ -7984,7 +8244,7 @@
         }
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = clamp(alpha, 0, 1);
-        ctx.drawImage(panSpr, cx - panSz * 0.5, -panSz * 0.5, panSz, panSz);
+        drawPanUpright(panAng);
 
         // Soft warm BONK gleam on peak impact frames
         if (p >= 0.22 && p <= 0.55) {
@@ -8841,16 +9101,18 @@
       if (spr) {
         const drawSz = evo ? 70 : 64;
         drawSoftGroundShadow(ctx, x, y + 3, evo ? 26 : 24, evo ? 10 : 9, 0.36 * alpha);
-        ctx.drawImage(spr, x - drawSz * 0.5, y - drawSz * 0.82, drawSz, drawSz);
+        ctx.drawImage(spr, x - drawSz * 0.5, y - drawSz * 0.78, drawSz, drawSz);
         ctx.restore();
         return;
       }
     } else if (kind === 'turret_head') {
       const spr = getWeaponSprite(evo ? 'wpn_turret_head_evo' : 'wpn_turret_head', o.assets);
       if (spr) {
-        const drawSz = evo ? 56 : 50;
+        const drawSz = evo ? 54 : 50;
+        const aim = o.aimAngle || 0;
         ctx.translate(x, y);
-        ctx.rotate(o.aimAngle || 0);
+        ctx.rotate(aim);
+        if (!evo && Math.cos(aim) < 0) ctx.scale(1, -1);
         ctx.drawImage(spr, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
         ctx.restore();
         return;
@@ -9131,7 +9393,7 @@
       const rx = -Math.cos(aim) * recoil * 5.5;
       const ry = -Math.sin(aim) * recoil * 5.5;
       const bob = Math.sin(t * 4.2 + x * 0.03) * 1.6;
-      const headOffY = hasSpr ? (evo ? 32 : 30) : 23;
+      const headOffY = hasSpr ? (evo ? 34 : 29) : 23;
       drawSummonObject(ctx, 'turret_head', x + rx, y - headOffY + bob + ry, { aimAngle: aim, evolved: evo, time: t, assets: o.assets });
 
       // Compact lifespan progress bar below base

@@ -3316,7 +3316,11 @@
     setPan: (pan = 0) => instance.setPan(pan),
     foliageRustle: () => instance.foliageRustle(),
     waterSplash: () => instance.waterSplash(),
-    comboMilestone: (tier = 1) => instance.comboMilestone(tier)
+    comboMilestone: (tier = 1) => instance.comboMilestone(tier),
+    weaponUnlock: () => instance.weaponUnlock(),
+    cometImpact: () => instance.cometImpact(),
+    prismBeam: () => instance.prismBeam(),
+    synergyBurst: () => instance.synergyBurst()
   };
 
   // v1.3.0 & v2.0.0 Audio 2.0 methods attached cleanly onto instance prototype
@@ -3361,21 +3365,22 @@
     footstep(biomeStyle = 'meadow') {
       const ctx = this._ensureSfx();
       if (!ctx) return;
-      if (!this._canPlay('footstep', 190)) return;
+      if (!this._canPlay('footstep', 230)) return;
       const t = ctx.currentTime;
       const jitter = 0.9 + Math.random() * 0.22;
+      const centerBus = this.sfxBus;
       if (biomeStyle === 'autumn') {
-        this._playNoise({ startTime: t, dur: 0.055, vol: 0.022, attack: 0.005, filterType: 'bandpass', freqStart: 2200 * jitter, freqEnd: 1400 * jitter, q: 1.6 });
+        this._playNoise({ startTime: t, dur: 0.055, vol: 0.015, attack: 0.006, filterType: 'bandpass', freqStart: 2200 * jitter, freqEnd: 1400 * jitter, q: 1.6, bus: centerBus });
       } else if (biomeStyle === 'crystal') {
-        this._playTone({ freq: 520 * jitter, freqEnd: 340 * jitter, dur: 0.04, type: 'triangle', vol: 0.015, attack: 0.003, time: t });
-        this._playNoise({ startTime: t, dur: 0.032, vol: 0.012, attack: 0.003, filterType: 'highpass', freqStart: 1800, freqEnd: 2400, q: 1.0 });
+        this._playTone({ freq: 520 * jitter, freqEnd: 340 * jitter, dur: 0.04, type: 'triangle', vol: 0.010, attack: 0.003, time: t, bus: centerBus });
+        this._playNoise({ startTime: t, dur: 0.032, vol: 0.008, attack: 0.003, filterType: 'highpass', freqStart: 1800, freqEnd: 2400, q: 1.0, bus: centerBus });
       } else if (biomeStyle === 'frost') {
-        this._playNoise({ startTime: t, dur: 0.068, vol: 0.024, attack: 0.008, filterType: 'bandpass', freqStart: 1650 * jitter, freqEnd: 950 * jitter, q: 1.1 });
+        this._playNoise({ startTime: t, dur: 0.068, vol: 0.016, attack: 0.008, filterType: 'bandpass', freqStart: 1650 * jitter, freqEnd: 950 * jitter, q: 1.1, bus: centerBus });
       } else if (biomeStyle === 'sky') {
-        this._playTone({ freq: 720 * jitter, freqEnd: 460 * jitter, dur: 0.036, type: 'sine', vol: 0.015, attack: 0.002, time: t });
-        this._playNoise({ startTime: t, dur: 0.028, vol: 0.010, attack: 0.003, filterType: 'highpass', freqStart: 2400, freqEnd: 3200, q: 1.0 });
+        this._playTone({ freq: 720 * jitter, freqEnd: 460 * jitter, dur: 0.036, type: 'sine', vol: 0.010, attack: 0.002, time: t, bus: centerBus });
+        this._playNoise({ startTime: t, dur: 0.028, vol: 0.007, attack: 0.003, filterType: 'highpass', freqStart: 2400, freqEnd: 3200, q: 1.0, bus: centerBus });
       } else {
-        this._playNoise({ startTime: t, dur: 0.045, vol: 0.016, attack: 0.006, filterType: 'bandpass', freqStart: 1400 * jitter, freqEnd: 900 * jitter, q: 1.2 });
+        this._playNoise({ startTime: t, dur: 0.045, vol: 0.011, attack: 0.006, filterType: 'bandpass', freqStart: 1400 * jitter, freqEnd: 900 * jitter, q: 1.2, bus: centerBus });
       }
     },
     foliageRustle() {
