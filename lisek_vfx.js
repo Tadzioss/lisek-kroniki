@@ -8205,7 +8205,7 @@
         const drawSz = r * 2.25 * pulse;
         ctx.translate(x, y);
         ctx.rotate(o.rot || 0);
-        ctx.globalAlpha = clamp(alpha * 0.92, 0, 1);
+        ctx.globalAlpha = clamp(alpha * (evo ? 0.58 : 0.52), 0, 1);
         ctx.drawImage(spr, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
         ctx.restore();
         return;

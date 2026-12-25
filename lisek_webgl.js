@@ -3272,7 +3272,7 @@ void main() {
           if (st) {
             const sz = (cl.radius || 68) * 2.28 * pulse;
             const rot = (cl.rot || 0) + time * (cl.evolved ? 0.34 : 0.22) * ((i & 1) ? -1 : 1);
-            this._drawTexRect(st, cl.x, cl.y, sz, sz, 0.5, rot, false, 1, 1, 1, a * (cl.evolved ? 0.80 : 0.76), 0, 0, 0, 1, 1, 0);
+            this._drawTexRect(st, cl.x, cl.y, sz, sz, 0.5, rot, false, 1, 1, 1, a * (cl.evolved ? 0.56 : 0.50), 0, 0, 0, 1, 1, 0);
             if (cl.evolved) {
               lights.push({ x: cl.x, y: cl.y, r: (cl.radius || 68) * 1.15, color: '#c8ff66', intensity: 0.34 * a });
             }

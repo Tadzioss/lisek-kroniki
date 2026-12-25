@@ -4250,15 +4250,22 @@
     _getViewportSpawnPoint(angle, padMin, padMax) {
       const r = this.run;
       const pl = r.player;
-      const halfW = Math.max(195, (this.viewW || 1280) * 0.5);
-      const halfH = Math.max(195, (this.viewH || 720) * 0.5);
+      const vw = this.viewW || 1280;
+      const vh = this.viewH || 720;
+      const isPortrait = vh > vw * 1.12;
+      const halfW = Math.max(180, vw * 0.5);
+      const halfH = Math.max(180, vh * 0.5);
       const ca = Math.cos(angle);
       const sa = Math.sin(angle);
       const tx = Math.abs(ca) > 0.001 ? halfW / Math.abs(ca) : 1e9;
       const ty = Math.abs(sa) > 0.001 ? halfH / Math.abs(sa) : 1e9;
       const edgeDist = Math.min(tx, ty);
-      const pad = randRange(padMin !== undefined ? padMin : 42, padMax !== undefined ? padMax : 104);
-      const minSafe = (r.elapsed < 35) ? 340 : 255;
+      const pMin = padMin !== undefined ? padMin : (isPortrait ? 20 : 36);
+      const pMax = padMax !== undefined ? padMax : (isPortrait ? 56 : 92);
+      const pad = randRange(pMin, pMax);
+      const minSafe = isPortrait
+        ? (r.elapsed < 22 ? 235 : 195)
+        : (r.elapsed < 35 ? 320 : 245);
       const dist = Math.max(minSafe, edgeDist + pad);
       return { x: pl.x + ca * dist, y: pl.y + sa * dist };
     }
@@ -4266,12 +4273,17 @@
     _isInCombatView(x, y, margin) {
       const r = this.run;
       if (!r || !r.player) return true;
-      const cx = (r.camera && Number.isFinite(r.camera.x)) ? r.camera.x : r.player.x;
-      const cy = (r.camera && Number.isFinite(r.camera.y)) ? r.camera.y : r.player.y;
-      const m = margin !== undefined ? margin : 20;
-      const halfW = Math.max(195, (this.viewW || 1280) * 0.5) + m;
-      const halfH = Math.max(195, (this.viewH || 720) * 0.5) + m;
-      return Math.abs(x - cx) <= halfW && Math.abs(y - cy) <= halfH;
+      const cx = Number.isFinite(r.camX) ? r.camX : r.player.x;
+      const cy = Number.isFinite(r.camY) ? r.camY : r.player.y;
+      const vw = this.viewW || 1280;
+      const vh = this.viewH || 720;
+      const isPortrait = vh > vw * 1.12;
+      const m = margin !== undefined ? margin : -10;
+      const halfW = Math.max(160, vw * 0.5 + m);
+      const halfH = Math.max(160, vh * 0.5 + m);
+      const topInset = isPortrait && m <= 0 ? 48 : 0;
+      const botInset = isPortrait && m <= 0 ? 40 : 0;
+      return Math.abs(x - cx) <= halfW && (y >= cy - halfH + topInset) && (y <= cy + halfH - botInset);
     }
 
     _triggerWaveEvent() {
@@ -4370,7 +4382,7 @@
             const sturdy = pool.slice(0, unlockedCount).filter((id) => data.ENEMIES[id] && data.ENEMIES[id].hp >= 48);
             if (sturdy.length > 0) eliteId = sturdy[randInt(0, sturdy.length - 1)];
           }
-          const pt = this._getViewportSpawnPoint(Math.random() * TAU, 38, 78);
+          const pt = this._getViewportSpawnPoint(Math.random() * TAU);
           const hasEvo = r.evolutionIds && r.evolutionIds.length > 0;
           this._spawnEnemy(eliteId, pt.x, pt.y, {
             isElite: true,
@@ -4386,7 +4398,7 @@
       r.rareScarabTimer -= dt;
       if (r.rareScarabTimer <= 0) {
         r.rareScarabTimer = randRange(65, 95) / scarabRate;
-        const pt = this._getViewportSpawnPoint(Math.random() * TAU, 28, 60);
+        const pt = this._getViewportSpawnPoint(Math.random() * TAU, 24, 52);
         this._spawnEnemy(stage.rareEnemyId || 'scarab', pt.x, pt.y);
         this._emit('onToast', '🪲 Pojawił się rzadki Złoty Żuczek! Złap go po Skrzynię!', 'gold');
       }
@@ -4399,7 +4411,7 @@
         const targetCap = Math.min(MAX_ENEMIES, Math.floor((26 + intensity * 62) * Math.min(1.35, dm.spawnRateMult || 1)));
         let interval = Math.max(0.22, (1.42 / (intensity * spawnMult)));
         // Gdy mocny build błyskawicznie czyści ekran, dynamicznie uzupełniaj fale, by ekran nie był pusty!
-        if (prog >= 0.25 && r.enemies.length < Math.max(7, Math.floor(targetCap * 0.22))) {
+        if (prog >= 0.15 && r.enemies.length < Math.max(8, Math.floor(targetCap * 0.24))) {
           interval = Math.max(0.20, interval * 0.72);
         }
         r.spawnTimer = interval;
@@ -4417,7 +4429,7 @@
 
           for (let i = 0; i < count; i++) {
             const ang = baseAngle + randRange(-0.42, 0.42);
-            const pt = this._getViewportSpawnPoint(ang, 42, 104);
+            const pt = this._getViewportSpawnPoint(ang);
             const typeId = (i === 0 || chosenType === 'bat') ? chosenType : pool[randInt(0, unlockedCount - 1)];
             this._spawnEnemy(typeId, pt.x, pt.y);
           }
@@ -4569,14 +4581,23 @@
       const powerAdapt = (!o.isSplitShard && prog >= 0.22 && curDmgMult > expectedDmg)
         ? (1 + Math.min(0.75, (curDmgMult - expectedDmg) * 0.42))
         : 1.0;
-      const hpScale = timeScale * (r.stage.difficultyMult || 1) * (o.hpMult || 1) * (dm.enemyHpMult || 1) * dmHpPressure * evoMobScale * powerAdapt;
+      // Etap I (Polana): przy bardzo mocno rozwiniętej Kapliczce Pyłu lekko podbij samo HP mobów (0 zmiany obrażeń!), żeby weszły na ekran
+      const m = r.meta || {};
+      const metaOffense = (m.dmgMult || 1) * (1 / Math.max(0.65, m.cdMult || 1)) * (1 + (m.critBonus || 0) * 1.2);
+      const shrineStage1Hp = (!o.isSplitShard && stgIdx === 0 && metaOffense > 1.35)
+        ? (1 + Math.min(0.45, (metaOffense - 1.35) * 0.45))
+        : 1.0;
+      const hpScale = timeScale * (r.stage.difficultyMult || 1) * (o.hpMult || 1) * (dm.enemyHpMult || 1) * dmHpPressure * evoMobScale * powerAdapt * shrineStage1Hp;
       const dmgScale = (1 + prog * 0.95 + prog * prog * 0.50) * Math.pow(r.stage.difficultyMult || 1, 0.72) * (dm.enemyDmgMult || 1) * dmDmgPressure * (rb.pactEnemyDmgMult || 1);
       const stageSpdRamp = 1 + Math.min(0.45, prog * 0.25) * (1 + (r.stage.index || 0) * 0.08);
       const spdScale = (o.speedMult || 1) * stageSpdRamp * (dm.enemySpeedMult || 1) * dmSpdPressure * (rb.pactEnemySpeedMult || 1);
 
-      // Bezpieczna strefa wokół Liska (min. 255 px; 340 px w pierwszych 35 s) — chyba że spawn jest celowo bliski
+      // Bezpieczna strefa wokół bohatera (dopasowana do pionowego telefonu, żeby wrogowie szybko wchodzili na ekran!)
       if (!o.allowNear && r.player) {
-        const minSafe = r.elapsed < 35 ? 340 : 255;
+        const isPortrait = (this.viewH || 720) > (this.viewW || 1280) * 1.12;
+        const minSafe = isPortrait
+          ? (r.elapsed < 22 ? 235 : 195)
+          : (r.elapsed < 35 ? 320 : 245);
         const ddx = x - r.player.x;
         const ddy = y - r.player.y;
         const dd = Math.hypot(ddx, ddy);
@@ -4811,7 +4832,7 @@
       for (let i = 0; i < r.enemies.length; i++) {
         const e = r.enemies[i];
         if (e.hp <= 0) continue;
-        if (checkView && !this._isInCombatView(e.x, e.y, 20)) continue;
+        if (checkView && !this._isInCombatView(e.x, e.y, -8)) continue;
         const d2 = distSq(x, y, e.x, e.y);
         if (d2 <= maxR2) list.push({ e, d2 });
       }

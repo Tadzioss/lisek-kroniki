@@ -5129,7 +5129,7 @@
     <div class="settings-section">
       <div class="settings-section-title">
         <span>📱 Aplikacja PWA i Aktualizacje</span>
-        <span id="pwaVersionBadge" class="vfx-pct-pill">v5.1.0</span>
+        <span id="pwaVersionBadge" class="vfx-pct-pill">v5.1.1</span>
       </div>
       <div class="pwa-version-row">
         <span id="pwaOfflineStatus" class="pwa-status-pill">✨ Tryb lokalny</span>
@@ -8313,7 +8313,7 @@
         const rInfo = window.LisekGame.getRendererInfo();
         const badge = document.getElementById('pwaVersionBadge');
         if (badge && rInfo && rInfo.backend === 'webgl2') {
-          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '5.1.0') + ' • ⚡ WebGL2';
+          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '5.1.1') + ' • ⚡ WebGL2';
         }
       }
       refreshResumeSessionBanner();
@@ -8344,7 +8344,7 @@
 <script>
 (function(){
   'use strict';
-  var APP_VERSION = '5.1.0';
+  var APP_VERSION = '5.1.1';
   window.__LISEK_APP_VERSION__ = APP_VERSION;
 
   var versionBadge = document.getElementById('pwaVersionBadge');
