@@ -5021,8 +5021,8 @@
         const sweeps = st.sweeps || 1;
         const radius = (st.radius || 88) * r.stats.areaMult;
         const arcRad = Math.min(TAU, st.arcRad || 1.05);
-        // Celowanie kierunkowe: Poz. 1 to zwarte 60° smagnięcie przed Liskiem, a Poz. 5/Ewolucja wymiata prawie/pełne 360°!
-        const baseAng = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
+        // Celowanie kierunkowe DO TYŁU (za plecy Liska): Poz. 1 to zwarte 60° smagnięcie ścigających wrogów, a Poz. 5/Ewo wymiata 330°–360°!
+        const baseAng = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1) + Math.PI;
         const hasSyn = Boolean(r.activeSynergyIds && r.activeSynergyIds.has('wild_instinct'));
         const kb = (st.knockback || 265) * (hasSyn ? 1.30 : 1.0);
         for (let k = 0; k < sweeps; k++) {

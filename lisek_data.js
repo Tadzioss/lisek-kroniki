@@ -1011,10 +1011,10 @@
       kind: 'weapon',
       pairPassiveId: 'windcloak',
       evolutionId: 'nine_tails',
-      shortDesc: 'Mocny fizyczny zamach puszystym ogonem w kierunku ruchu — zaczyna od wąskiego smagnięcia (60°), a na Poz. 5 wymiata prawie 360°!',
+      shortDesc: 'Mocny fizyczny zamach puszystym ogonem za plecami Liska — zaczyna od zwartego smagnięcia (60°) w ścigających wrogów, a na Poz. 5 wymiata prawie 360°!',
       levelDescs: [
-        'Mocne, zwarte smagnięcie ogonem przed Liskiem (kąt 60°, silny odrzut — wymaga wycelowania!).',
-        'Szerszy łuk zamachu (100°), większy zasięg i +17% obrażeń.',
+        'Mocne, zwarte smagnięcie ogonem za Liskiem (kąt 60°, silny odrzut — osłania plecy przy ucieczce!).',
+        'Szerszy łuk zamachu za Liskiem (100°), większy zasięg i +17% obrażeń.',
         'Zamach półkolisty (155°) wzbijający tuman kurzu i wirujące liście.',
         'Szeroki zamach 240° wymiatający całe grupy wrogów po bokach!',
         'Potężny piruet 330° puszystego ogona — niemal pełne 360° z ogromnym odrzutem!'
