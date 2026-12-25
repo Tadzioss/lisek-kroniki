@@ -2106,6 +2106,120 @@ void main() {
             });
           }
         }
+        // 6 Fairytale Joke Weapons: HD Hand-Painted Dark-Inked Physical Stamps (Normal Blend!)
+        if (typeof vfx.drawMeleeSlash === 'function') {
+          const bakeSkilletStrip = (evo) => this._bakeStamp(1536, 256, (g) => {
+            g.scale(2, 2);
+            for (let f = 0; f < 6; f++) {
+              g.save();
+              g.translate(f * 128, 0);
+              g.beginPath(); g.rect(0, 0, 128, 128); g.clip();
+              g.translate(64, 64);
+              g.scale(0.74, 0.74);
+              vfx.drawMeleeSlash(g, {
+                kind: 'skillet',
+                x: 0,
+                y: 0,
+                angle: 0,
+                range: 54,
+                arcWidth: evo ? 3.1 : 1.75,
+                evolved: evo,
+                t: (f + 0.5) / 6,
+                dur: 1.0
+              }, 0);
+              g.restore();
+            }
+          });
+          this.stamps.skillet_strip = bakeSkilletStrip(false);
+          this.stamps.wok_strip = bakeSkilletStrip(true);
+        }
+        if (typeof vfx.drawJokeObject === 'function') {
+          this.stamps.duck = this._bakeStamp(96, 96, (g) => {
+            g.save(); g.translate(48, 50); g.scale(1.9, 1.9);
+            vfx.drawJokeObject(g, 'duck', 0, 0, { radius: 17, vx: 1, wobble: 0, evolved: false, time: 0 });
+            g.restore();
+          });
+          this.stamps.duck_evo = this._bakeStamp(96, 96, (g) => {
+            g.save(); g.translate(48, 56); g.scale(1.75, 1.75);
+            vfx.drawJokeObject(g, 'duck', 0, 0, { radius: 17, vx: 1, wobble: 0, evolved: true, time: 0 });
+            g.restore();
+          });
+          this.stamps.banana_peel = this._bakeStamp(96, 96, (g) => {
+            g.save(); g.translate(48, 52); g.scale(1.9, 1.9);
+            vfx.drawJokeObject(g, 'banana', 0, 0, { radius: 22, rot: 0, evolved: false, time: 0 });
+            g.restore();
+          });
+          this.stamps.banana_peel_evo = this._bakeStamp(96, 96, (g) => {
+            g.save(); g.translate(48, 58); g.scale(1.75, 1.75);
+            vfx.drawJokeObject(g, 'banana', 0, 0, { radius: 22, rot: 0, evolved: true, time: 0 });
+            g.restore();
+          });
+          this.stamps.slipper = this._bakeStamp(96, 96, (g) => {
+            g.save(); g.translate(48, 48); g.scale(2.0, 2.0);
+            vfx.drawJokeObject(g, 'slipper', 0, 0, { radius: 16, spin: 0, evolved: false, time: 0 });
+            g.restore();
+          });
+          this.stamps.slipper_evo = this._bakeStamp(96, 96, (g) => {
+            g.save(); g.translate(48, 48); g.scale(2.0, 2.0);
+            vfx.drawJokeObject(g, 'slipper', 0, 0, { radius: 16, spin: 0, evolved: true, time: 0 });
+            g.restore();
+          });
+          this.stamps.puffball = this._bakeStamp(96, 96, (g) => {
+            g.save(); g.translate(48, 56); g.scale(1.9, 1.9);
+            vfx.drawJokeObject(g, 'puffball', 0, 0, { radius: 15, hopY: 0, evolved: false, time: 0 });
+            g.restore();
+          });
+          this.stamps.puffball_evo = this._bakeStamp(96, 96, (g) => {
+            g.save(); g.translate(48, 56); g.scale(1.9, 1.9);
+            vfx.drawJokeObject(g, 'puffball', 0, 0, { radius: 15, hopY: 0, evolved: true, time: 0 });
+            g.restore();
+          });
+          this.stamps.spore_cloud = this._bakeStamp(192, 192, (g) => {
+            vfx.drawJokeObject(g, 'spore_cloud', 96, 96, { radius: 82, rot: 0, evolved: false, time: 0 });
+          });
+          this.stamps.spore_cloud_evo = this._bakeStamp(192, 192, (g) => {
+            vfx.drawJokeObject(g, 'spore_cloud', 96, 96, { radius: 82, rot: 0, evolved: true, time: 0 });
+          });
+          this.stamps.broom = this._bakeStamp(128, 128, (g) => {
+            g.save(); g.translate(64, 64); g.scale(1.75, 1.75);
+            vfx.drawJokeObject(g, 'broom', 0, 0, { angle: 0, evolved: false, time: 0 });
+            g.restore();
+          });
+          this.stamps.broom_evo = this._bakeStamp(128, 128, (g) => {
+            g.save(); g.translate(64, 64); g.scale(1.55, 1.55);
+            vfx.drawJokeObject(g, 'broom', 0, 0, { angle: 0, evolved: true, time: 0 });
+            g.restore();
+          });
+          this.stamps.pancake = this._bakeStamp(96, 96, (g) => {
+            g.save(); g.translate(48, 50); g.scale(2.1, 2.1);
+            vfx.drawJokeObject(g, 'pancake', 0, 0, { seed: 0, time: 0 });
+            g.restore();
+          });
+          this.stamps.deflected = this._bakeStamp(72, 72, (g) => {
+            g.save(); g.translate(36, 36); g.scale(1.85, 1.85);
+            vfx.drawJokeObject(g, 'deflected', 0, 0, { radius: 13, angle: 0, time: 0 });
+            g.restore();
+          });
+          this.stamps.dizzy_star = this._bakeStamp(48, 48, (g) => {
+            g.save(); g.translate(24, 24);
+            g.fillStyle = '#ffffff';
+            g.strokeStyle = '#281810';
+            g.lineWidth = 3.2;
+            g.lineJoin = 'round';
+            g.beginPath();
+            for (let s = 0; s < 10; s++) {
+              const a = (s / 10) * Math.PI * 2 - Math.PI * 0.5;
+              const rr = (s & 1) ? 7.2 : 16.5;
+              const px = Math.cos(a) * rr;
+              const py = Math.sin(a) * rr;
+              if (s === 0) g.moveTo(px, py); else g.lineTo(px, py);
+            }
+            g.closePath();
+            g.fill();
+            g.stroke();
+            g.restore();
+          });
+        }
       }
 
       // Edge indicator icon stamps
@@ -3030,6 +3144,45 @@ void main() {
         lights.push({ x: fp.x, y: fp.y, r: fp.radius * 1.45, color: fp.evolved ? '#ff6452' : '#ff8c3b', intensity: 0.85 * a });
       }
 
+      // 2D-B. Joke Weapon Ground Objects (Spore Clouds, Banana Peels, Golden Wok Pancakes — normal blend!)
+      if (r.sporeClouds && r.sporeClouds.length > 0) {
+        this._setBlend('normal');
+        for (let i = 0; i < r.sporeClouds.length; i++) {
+          const cl = r.sporeClouds[i];
+          const a = clamp(cl.life / Math.min(0.85, cl.maxLife || 1), 0, 1) * spellAlpha;
+          const pulse = 0.94 + 0.06 * Math.sin(time * 4.5 + i);
+          const st = cl.evolved ? this.stamps.spore_cloud_evo : this.stamps.spore_cloud;
+          if (st) {
+            const sz = (cl.radius || 68) * 2.25 * pulse;
+            this._drawTexRect(st, cl.x, cl.y, sz, sz, 0.5, cl.rot || 0, false, 1, 1, 1, a * 0.92, 0, 0, 0, 1, 1);
+          }
+        }
+      }
+      if (r.bananaPeels && r.bananaPeels.length > 0) {
+        this._setBlend('normal');
+        for (let i = 0; i < r.bananaPeels.length; i++) {
+          const bp = r.bananaPeels[i];
+          const a = clamp(bp.life / 0.6, 0, 1);
+          const st = bp.evolved ? this.stamps.banana_peel_evo : this.stamps.banana_peel;
+          if (st) {
+            const sz = Math.max(46, (bp.radius || 24) * 2.35);
+            this._drawTexRect(st, bp.x, bp.y, sz, sz, 0.5, bp.rot || 0, false, 1, 1, 1, a, 0, 0, 0, 1, 1);
+          }
+        }
+      }
+      if (r.pancakes && r.pancakes.length > 0) {
+        this._setBlend('normal');
+        for (let i = 0; i < r.pancakes.length; i++) {
+          const pk = r.pancakes[i];
+          const a = clamp(pk.life / 0.8, 0, 1);
+          const bob = Math.sin(time * 4.8 + (pk.seed || 0)) * 3.0;
+          if (this.stamps.pancake) {
+            this._drawTexRect(this.stamps.pancake, pk.x, pk.y + bob, 46, 46, 0.5, 0, false, 1, 1, 1, a, 0, 0, 0, 1, 1);
+            lights.push({ x: pk.x, y: pk.y, r: 62, color: '#ffe07a', intensity: 0.48 * a });
+          }
+        }
+      }
+
       for (let i = 0; i < r.starfalls.length; i++) {
         const sf = r.starfalls[i];
         if (!sf.impacted) {
@@ -3349,6 +3502,18 @@ void main() {
         this._drawTexRect(this.stamps.bee, bee.x, bee.y, bSz, bSz, 0.5, bee.angle, false, 1, 1, 1, spellAlpha, 0, 0, 0, 1, 1);
       }
 
+      if (r.brooms && r.brooms.length > 0) {
+        this._setBlend('normal');
+        for (let i = 0; i < r.brooms.length; i++) {
+          const br = r.brooms[i];
+          const st = br.evolved ? this.stamps.broom_evo : this.stamps.broom;
+          if (!st) continue;
+          const sz = br.evolved ? 84 : 70;
+          const tilt = (br.angle || 0) + Math.sin(time * 14 + i * 1.7) * 0.16;
+          this._drawTexRect(st, br.x, br.y, sz, sz, 0.5, tilt, false, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+        }
+      }
+
       for (let i = 0; i < r.playerProjectiles.length; i++) {
         const pr = r.playerProjectiles[i];
         if (pr.kind === 'boomerang') {
@@ -3439,6 +3604,40 @@ void main() {
           this._drawGlow(pr.x, pr.y, 20, seasonIdx === 0 ? '#ff88b8' : seasonIdx === 1 ? '#68f080' : seasonIdx === 2 ? '#ffa040' : '#7ae8ff', 0.36 * spellAlpha);
           this._setBlend('normal');
           this._drawTexRect(this.stamps.leaf, pr.x, pr.y, 34, 26, 0.5, time * 9.5 + i * 1.4, false, sc[0], sc[1], sc[2], 0.98 * spellAlpha, 0, 0, 0, 1, 1);
+        } else if (pr.kind === 'duck') {
+          const st = pr.evolved ? this.stamps.duck_evo : this.stamps.duck;
+          const sz = Math.max(44, (pr.radius || 17) * (pr.evolved ? 3.0 : 2.75));
+          const flipX = (pr.vx || 1) < 0;
+          const wob = Math.sin(pr.wobble || time * 13) * 0.16;
+          if (pr.panBoosted) {
+            this._drawGlow(pr.x, pr.y, sz * 0.72, '#ff8e2b', 0.65);
+          }
+          this._setBlend('normal');
+          if (st) this._drawTexRect(st, pr.x, pr.y, sz, sz, 0.5, wob, flipX, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+        } else if (pr.kind === 'slipper') {
+          const st = pr.evolved ? this.stamps.slipper_evo : this.stamps.slipper;
+          const sz = Math.max(44, (pr.radius || 18) * 2.65);
+          if (pr.evolved) {
+            this._drawGlow(pr.x, pr.y, sz * 0.65, '#ffe266', 0.48);
+          }
+          this._setBlend('normal');
+          if (st) this._drawTexRect(st, pr.x, pr.y, sz, sz, 0.5, pr.spin || 0, false, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+        } else if (pr.kind === 'puffball') {
+          const st = pr.evolved ? this.stamps.puffball_evo : this.stamps.puffball;
+          const hopFrac = clamp(1 - (pr.hopTimer || 0) / Math.max(0.05, pr.hopDur || 0.42), 0, 1);
+          const hopY = Math.sin(hopFrac * Math.PI) * 28;
+          const sz = Math.max(42, (pr.radius || 15) * 2.85);
+          const shSc = clamp(1 - hopY / 58, 0.45, 1);
+          this._setBlend('normal');
+          this._drawShadow(pr.x, pr.y + 8, sz * 0.34 * shSc, sz * 0.15 * shSc, 0.34);
+          if (st) this._drawTexRect(st, pr.x, pr.y - hopY, sz, sz, 0.5, Math.sin(hopFrac * TAU) * 0.14, false, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+        } else if (pr.kind === 'deflected') {
+          const sz = Math.max(36, (pr.radius || 13) * 2.85);
+          this._drawGlow(pr.x, pr.y, sz * 0.75, '#ffe866', 0.65);
+          this._setBlend('normal');
+          if (this.stamps.deflected) {
+            this._drawTexRect(this.stamps.deflected, pr.x, pr.y, sz, sz, 0.5, pr.angle || 0, false, 1, 1, 1, 1, 0, 0, 0, 1, 1);
+          }
         } else {
           this._drawCircleSDF(pr.x, pr.y, pr.radius * 0.72, pr.radius * 0.72, 1.0, 0.91, 0.47, spellAlpha, 0, true);
           this._drawCircleSDF(pr.x, pr.y, pr.radius * 0.34, pr.radius * 0.34, 1, 1, 1, spellAlpha, 0, true);
@@ -3569,6 +3768,13 @@ void main() {
             const rad = ms.radius || 88;
             const sz = rad * 2.18;
             this._drawTexRect(tex, ms.x, ms.y, sz, sz, 0.5, ms.angle || 0, false, 1, 1, 1, 1.0, 0, u0, v0, u1, v1);
+          } else if (ms.kind === 'skillet') {
+            const tex = ms.evolved ? this.stamps.wok_strip : this.stamps.skillet_strip;
+            if (tex) {
+              const range = ms.range || 102;
+              const sz = range * 2.15;
+              this._drawTexRect(tex, ms.x, ms.y, sz, sz, 0.5, ms.angle || 0, false, 1, 1, 1, 1.0, 0, u0, v0, u1, v1);
+            }
           }
         }
       }
@@ -4021,14 +4227,17 @@ void main() {
       }
 
       let hopY = 0;
-      if (e.leapState) hopY = e.leapState.hopY;
+      if (e.slipTimer > 0) hopY = 8 + Math.abs(Math.sin(time * 18)) * 5;
+      else if (e.leapState) hopY = e.leapState.hopY;
       else if (e.def.behavior === 'hop') hopY = Math.abs(Math.sin(e.animPhase)) * (has4x1 ? 7 : 12);
       else if (isWinged) hopY = 12 + Math.sin(e.animPhase) * (has4x1 ? 4.5 : 6);
       else hopY = Math.abs(Math.sin(e.animPhase)) * (has4x1 ? 2.0 : 3.5);
 
-      const tilt = e.def.behavior === 'roll'
-        ? e.facing * Math.sin(e.animPhase * 1.4) * (has4x1 ? 0.14 : 0.25)
-        : Math.sin(e.animPhase) * (has4x1 ? 0.03 : 0.05);
+      const tilt = e.slipTimer > 0
+        ? (e.slipSpin || 0)
+        : e.def.behavior === 'roll'
+          ? e.facing * Math.sin(e.animPhase * 1.4) * (has4x1 ? 0.14 : 0.25)
+          : Math.sin(e.animPhase) * (has4x1 ? 0.03 : 0.05);
 
       if (e.isElite) {
         const pulse = 1 + 0.07 * Math.sin(time * 6.5);
@@ -4050,6 +4259,22 @@ void main() {
         wingFlap: (has4x1 || hasBossWing) ? (isWinged ? 0.22 : 0) : (isWinged ? (e.id === 'bat' ? 1.25 : 0.88) : 0),
         time: time + e.animPhase * 0.2
       });
+
+      // Cartoon orbiting dizzy stars when stunned (Skillet) or confused (Puffball Spores)
+      if ((e.stunTimer > 0 || e.confuseTimer > 0) && this.stamps.dizzy_star) {
+        const confused = e.confuseTimer > 0 && !(e.stunTimer > 0);
+        const rad = Math.max(15, e.radius * 0.72);
+        const syBase = e.y - sz.h * 0.78 - hopY;
+        const c = confused ? [0.76, 0.96, 0.35] : [1.0, 0.90, 0.30];
+        this._drawCircleSDF(e.x, syBase, rad, rad * 0.36, c[0], c[1], c[2], 0.55, 0.88, false);
+        this._setBlend('normal');
+        for (let k = 0; k < 3; k++) {
+          const a = time * 5.2 + (k / 3) * TAU;
+          const sx = e.x + Math.cos(a) * rad;
+          const sy = syBase + Math.sin(a) * rad * 0.36;
+          this._drawTexRect(this.stamps.dizzy_star, sx, sy, 15, 15, 0.5, time * 4 + k, false, c[0], c[1], c[2], 1.0, 0, 0, 0, 1, 1);
+        }
+      }
 
       // Mini HP bar for elites and tough damaged enemies
       if (!e.isBoss && (e.isElite || (e.hp < e.maxHp && e.maxHp >= 55))) {

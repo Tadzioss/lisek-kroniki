@@ -1786,6 +1786,61 @@
           break;
         }
 
+        // Iconic Cast-Iron Frying Pan metallic "BONK / DONG!"
+        case 'skillet':
+        case 'golden_wok': {
+          const evo = weaponId === 'golden_wok';
+          this._playTone({ freq: evo ? 520 : 415, freqEnd: evo ? 490 : 392, dur: 0.28, type: 'triangle', vol: 0.11, attack: 0.003, time: t });
+          this._playTone({ freq: evo ? 892 : 718, freqEnd: evo ? 860 : 690, dur: 0.22, type: 'sine', vol: 0.075, attack: 0.002, time: t });
+          this._playTone({ freq: evo ? 1480 : 1190, freqEnd: evo ? 1410 : 1130, dur: 0.14, type: 'sine', vol: 0.045, attack: 0.002, time: t });
+          this._playNoise({ startTime: t, dur: 0.06, vol: 0.075, attack: 0.002, filterType: 'bandpass', freqStart: 1600, freqEnd: 650, q: 1.8 });
+          break;
+        }
+
+        // Classic Rubber Duck "PISK / KWAK!" pitch-bent squeak
+        case 'duck':
+        case 'viking_ducks':
+        case 'duckQuack': {
+          const pShift = 0.92 + Math.random() * 0.18;
+          this._playTone({ freq: 760 * pShift, freqEnd: 1380 * pShift, dur: 0.065, type: 'sawtooth', vol: 0.052, attack: 0.004, time: t });
+          this._playTone({ freq: 1380 * pShift, freqEnd: 690 * pShift, dur: 0.085, type: 'triangle', vol: 0.065, attack: 0.004, time: t + 0.058 });
+          break;
+        }
+
+        // Classic Cartoon Banana Peel upward slide-whistle "WHOOP-SLIP!"
+        case 'banana':
+        case 'royal_slip':
+        case 'bananaSlip': {
+          this._playTone({ freq: 340, freqEnd: 1220, dur: 0.18, type: 'sine', vol: 0.075, attack: 0.006, time: t });
+          this._playTone({ freq: 1220, freqEnd: 580, dur: 0.11, type: 'triangle', vol: 0.050, attack: 0.004, time: t + 0.16 });
+          break;
+        }
+
+        // Grandma's Wool Slipper sharp cartoon slap "KLAP!"
+        case 'slipper':
+        case 'golden_slippers':
+        case 'slipperSlap': {
+          this._playNoise({ startTime: t, dur: 0.07, vol: 0.105, attack: 0.002, filterType: 'highpass', freqStart: 1200, freqEnd: 2600, q: 1.2 });
+          this._playTone({ freq: 240, freqEnd: 88, dur: 0.08, type: 'triangle', vol: 0.082, attack: 0.002, time: t });
+          break;
+        }
+
+        // Bouncy Woodland Puffball Mushroom "BOING-PUF!"
+        case 'puffball':
+        case 'mega_puffball':
+        case 'puffPop': {
+          this._playTone({ freq: 185, freqEnd: 410, dur: 0.10, type: 'sine', vol: 0.068, attack: 0.005, time: t });
+          this._playNoise({ startTime: t + 0.04, dur: 0.18, vol: 0.072, attack: 0.012, filterType: 'lowpass', freqStart: 1350, freqEnd: 320, q: 1.2 });
+          break;
+        }
+
+        // Rebellious Wooden Broom bristle "SZUR-SWISH!"
+        case 'broom':
+        case 'tidy_tornado': {
+          this._playNoise({ startTime: t, dur: 0.16, vol: 0.064, attack: 0.014, filterType: 'bandpass', freqStart: 780, freqEnd: 2100, q: 1.6 });
+          break;
+        }
+
         // Cute, soft fairy-bee buzz (warm modulated hum)
         case 'bees':
         case 'bee':

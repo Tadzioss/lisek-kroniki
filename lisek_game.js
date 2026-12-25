@@ -993,17 +993,22 @@
         fireflyTrails: [],
         sunFlareTimer: 0,
         bees: [],
+        broomAngle: 0,
+        brooms: [],
 
         // Obiekty na polu bitwy
         enemies: [],
         enemyProjectiles: [],
-        playerProjectiles: [], // boomerang, acorn, crescent, lantern, comet, starShard, solarFlare, cyclonePetal
+        playerProjectiles: [], // boomerang, acorn, crescent, lantern, comet, starShard, solarFlare, cyclonePetal, duck, slipper, puffball, deflected
         starfalls: [],
         firePools: [],
+        bananaPeels: [],
+        sporeClouds: [],
+        pancakes: [],
         shockwaves: [], // dewnova, harp, frost_pulse, oak_root, moon_burst, synergy_nova
         lightningBolts: [],
         prismBeams: [],
-        meleeSlashes: [], // physical animated melee frames: claw, tail
+        meleeSlashes: [], // physical animated melee frames: claw, tail, skillet
         moonClones: [],
         bossTelegraphs: [],
         pickups: [],
@@ -1845,12 +1850,17 @@
         fireflyTrails: [],
         sunFlareTimer: 0,
         bees: [],
+        broomAngle: 0,
+        brooms: [],
 
         enemies: restoredEnemies,
         enemyProjectiles: [],
         playerProjectiles: [],
         starfalls: [],
         firePools: Array.isArray(snap.firePools) ? snap.firePools.map((fp) => ({ ...fp })) : [],
+        bananaPeels: [],
+        sporeClouds: [],
+        pancakes: [],
         shockwaves: [],
         lightningBolts: [],
         prismBeams: [],
@@ -3287,6 +3297,7 @@
       this._updateShockwaves(safeDt);
       this._updateLightning(safeDt);
       this._updateMeleeSlashes(safeDt);
+      this._updateJokeHazards(safeDt);
       this._updateBossTelegraphs(safeDt);
       if (this.modeState !== 'playing') return;
       this._updateEnemies(safeDt);
@@ -4415,6 +4426,10 @@
           this._updateBees(dt, lvl, st);
           continue;
         }
+        if (wId === 'broom') {
+          this._updateBrooms(dt, lvl, st, evoId);
+          continue;
+        }
 
         const cd = (st.cooldown || 1.5) * r.stats.cdMult;
         r.weaponTimers[wId] = (r.weaponTimers[wId] || 0) - dt;
@@ -4593,6 +4608,93 @@
             });
             this._audio('spell', 'bees');
             this._spawnBurst(bee.x, bee.y, '#ffe066', 4, 85);
+          }
+        }
+      }
+    }
+
+    _updateBrooms(dt, lvl, st, evoId) {
+      const r = this.run;
+      const pl = r.player;
+      const isEvo = evoId === 'tidy_tornado';
+      const srcId = isEvo ? 'tidy_tornado' : 'broom';
+      const count = st.count || 1;
+      const orbitR = (st.orbitRadius || 96) * r.stats.areaMult;
+      const hitR = (st.hitRadius || 32) * r.stats.areaMult;
+      const pullR = (st.pullRadius || 140) * r.stats.areaMult;
+      const spd = (st.orbitSpeed || 2.8) * (r.stats.tomeSpeedBonus || 1);
+      const dmg = (st.damage || 22) * r.stats.dmgMult;
+      const hitCd = st.hitCd || 0.38;
+
+      r.broomAngle = (r.broomAngle || 0) + spd * dt;
+      while (r.brooms.length < count) {
+        r.brooms.push({ x: pl.x, y: pl.y, angle: 0, spin: 0, evolved: isEvo, hitCooldowns: new Map(), dustTimer: 0 });
+      }
+      if (r.brooms.length > count) r.brooms.length = count;
+
+      // Focus pile point slightly ahead of the fox so swept enemies clump cleanly for claws/starfall/acorns!
+      const pileX = pl.x + (pl.lastDirX || pl.facing || 1) * (orbitR * 0.72);
+      const pileY = pl.y + (pl.lastDirY || 0) * (orbitR * 0.72);
+
+      for (let i = 0; i < count; i++) {
+        const br = r.brooms[i];
+        br.evolved = isEvo;
+        const orbAng = r.broomAngle + (i / count) * TAU;
+        br.x = pl.x + Math.cos(orbAng) * orbitR;
+        br.y = pl.y + Math.sin(orbAng) * orbitR;
+        br.angle = orbAng + Math.PI * 0.5;
+        br.dustTimer = (br.dustTimer || 0) - dt;
+        if (br.dustTimer <= 0) {
+          br.dustTimer = isEvo ? 0.14 : 0.22;
+          this._spawnPhysicalBurst(br.x, br.y + 6, 'dust_puff', '#dfd2b8', 1, 45);
+        }
+
+        // Decay hit cooldowns
+        for (const [eid, cd] of br.hitCooldowns.entries()) {
+          if (cd - dt <= 0) br.hitCooldowns.delete(eid);
+          else br.hitCooldowns.set(eid, cd - dt);
+        }
+
+        // Sweep & group nearby enemies into a tidy clump + deal bristle damage!
+        const sweepPullR2 = (hitR * 2.15) * (hitR * 2.15);
+        for (const e of r.enemies) {
+          if (e.hp <= 0) continue;
+          const d2 = distSq(br.x, br.y, e.x, e.y);
+          if (d2 <= sweepPullR2 && !e.isBoss) {
+            // Pull enemy tangentially toward the clumping point!
+            const tx = pileX - e.x;
+            const ty = pileY - e.y;
+            const tl = Math.hypot(tx, ty) || 1;
+            const pullStrength = (isEvo ? 185 : 125) * dt;
+            e.x += (tx / tl) * pullStrength;
+            e.y += (ty / tl) * pullStrength;
+          }
+          const hSum = hitR + e.radius;
+          if (d2 <= hSum * hSum && !br.hitCooldowns.has(e)) {
+            br.hitCooldowns.set(e, hitCd);
+            this._hitEnemy(e, dmg, {
+              sourceId: srcId,
+              color: isEvo ? '#ffd98c' : '#e6b873',
+              knockback: isEvo ? 75 : 45,
+              fromX: br.x,
+              fromY: br.y
+            });
+            this._audio('spell', srcId);
+          }
+        }
+
+        // Vacuum nearby XP gems & berries straight toward the fox!
+        const pR2 = pullR * pullR;
+        for (let p = 0; p < r.pickups.length; p++) {
+          const pk = r.pickups[p];
+          if (distSq(br.x, br.y, pk.x, pk.y) <= pR2) {
+            pk.magnetized = true;
+            const dx = pl.x - pk.x;
+            const dy = pl.y - pk.y;
+            const dl = Math.hypot(dx, dy) || 1;
+            const pullV = (isEvo ? 420 : 280) * dt;
+            pk.x += (dx / dl) * pullV;
+            pk.y += (dy / dl) * pullV;
           }
         }
       }
@@ -5048,6 +5150,178 @@
         }
         this._triggerFoxAnim('tail_spin');
         this._audio('spell', srcId);
+      } else if (wId === 'skillet') {
+        const isEvo = evoId === 'golden_wok';
+        const srcId = isEvo ? 'golden_wok' : 'skillet';
+        const swings = st.swings || 1;
+        const range = (st.range || 102) * r.stats.areaMult;
+        const arcWidth = Math.min(TAU, st.arcWidth || 1.45);
+        const nearest = this._findNearestEnemies(pl.x, pl.y, range + 120, 1)[0];
+        const baseAng = nearest
+          ? Math.atan2(nearest.y - pl.y, nearest.x - pl.x)
+          : Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
+        for (let k = 0; k < swings; k++) {
+          const ang = isEvo ? baseAng + k * Math.PI : (swings === 2 ? baseAng + (k === 0 ? -0.35 : 0.72) : baseAng);
+          r.meleeSlashes.push({
+            kind: 'skillet',
+            sourceId: srcId,
+            level: isEvo ? 6 : lvl,
+            evolved: isEvo,
+            x: pl.x,
+            y: pl.y,
+            angle: ang,
+            flip: (k & 1) === 1,
+            range,
+            arcWidth,
+            damage: dmg,
+            stunDur: st.stunDur || 0.65,
+            knockback: st.knockback || 250,
+            deflectMult: st.deflectMult || 3.0,
+            pancakeHeal: st.pancakeHeal || 0,
+            t: -k * 0.14,
+            dur: isEvo ? 0.30 : 0.25,
+            hitDone: false
+          });
+        }
+        this._triggerFoxAnim('claw_lunge', Math.cos(baseAng), Math.sin(baseAng));
+        this._audio('spell', srcId);
+      } else if (wId === 'duck') {
+        const isEvo = evoId === 'viking_ducks';
+        const srcId = isEvo ? 'viking_ducks' : 'duck';
+        const count = st.count || 1;
+        const spd = st.speed || 380;
+        const nearest = this._findNearestEnemies(pl.x, pl.y, 460, 1)[0];
+        const baseAng = nearest
+          ? Math.atan2(nearest.y - pl.y, nearest.x - pl.x)
+          : Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
+        for (let i = 0; i < count; i++) {
+          const ang = baseAng + (i - (count - 1) * 0.5) * 0.48 + randRange(-0.12, 0.12);
+          r.playerProjectiles.push({
+            kind: 'duck',
+            sourceId: srcId,
+            evolved: isEvo,
+            x: pl.x,
+            y: pl.y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            speed: spd,
+            angle: ang,
+            radius: (st.radius || 17) * r.stats.areaMult,
+            damage: dmg,
+            bouncesLeft: st.bounces || 5,
+            bounceCount: 0,
+            bounceDmgPct: st.bounceDmgPct || 0.22,
+            panBoosted: false,
+            life: isEvo ? 7.5 : 5.5,
+            hitCooldowns: new Map(),
+            wobble: Math.random() * TAU
+          });
+        }
+        this._audio('spell', srcId);
+      } else if (wId === 'banana') {
+        const isEvo = evoId === 'royal_slip';
+        const srcId = isEvo ? 'royal_slip' : 'banana';
+        const count = st.count || 1;
+        const backAng = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1) + Math.PI;
+        for (let i = 0; i < count; i++) {
+          const spread = count > 1 ? ((i / (count - 1)) - 0.5) * (isEvo ? 2.4 : 1.35) : 0;
+          const a = backAng + spread + randRange(-0.18, 0.18);
+          const dist = randRange(34, isEvo ? 115 : 78);
+          const bx = pl.x + Math.cos(a) * dist;
+          const by = pl.y + Math.sin(a) * dist;
+          r.bananaPeels.push({
+            sourceId: srcId,
+            evolved: isEvo,
+            x: bx,
+            y: by,
+            radius: (st.radius || 24) * r.stats.areaMult,
+            damage: dmg,
+            slipDmg: (st.slipDmg || 46) * r.stats.dmgMult,
+            slipDur: st.slipDur || 0.80,
+            slipSpeed: st.slipSpeed || 420,
+            life: st.life || 9.0,
+            maxLife: st.life || 9.0,
+            rot: randRange(-0.4, 0.4)
+          });
+        }
+        if (r.bananaPeels.length > 24) r.bananaPeels.splice(0, r.bananaPeels.length - 24);
+        this._audio('spell', 'puffball');
+      } else if (wId === 'slipper') {
+        const isEvo = evoId === 'golden_slippers';
+        const srcId = isEvo ? 'golden_slippers' : 'slipper';
+        const count = st.count || 1;
+        // Snajper na bossy i elity: sortuj widocznych wrogów od najgroźniejszego (Boss > Elita > najwyższe HP)!
+        const candidates = [];
+        for (let i = 0; i < r.enemies.length; i++) {
+          const e = r.enemies[i];
+          if (e.hp <= 0) continue;
+          if (!this._isInCombatView(e.x, e.y, 80)) continue;
+          const prio = (e.isBoss ? 1e9 : (e.isElite ? 1e6 : 0)) + e.hp;
+          candidates.push({ e, prio });
+        }
+        candidates.sort((a, b) => b.prio - a.prio);
+        if (candidates.length === 0) {
+          r.weaponTimers[wId] = 0.25;
+          return;
+        }
+        const spd = st.speed || 590;
+        for (let i = 0; i < count; i++) {
+          const target = candidates[i % candidates.length].e;
+          const ang = Math.atan2(target.y - pl.y, target.x - pl.x);
+          r.playerProjectiles.push({
+            kind: 'slipper',
+            sourceId: srcId,
+            evolved: isEvo,
+            x: pl.x,
+            y: pl.y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            speed: spd,
+            spin: 0,
+            radius: (st.radius || 18) * r.stats.areaMult,
+            damage: dmg,
+            target,
+            chainsLeft: (st.chains || 1) - 1,
+            vulnDur: st.vulnDur || 0,
+            vulnPct: st.vulnPct || 0,
+            hitIds: new Set(),
+            life: 2.8
+          });
+        }
+        this._audio('spell', srcId);
+      } else if (wId === 'puffball') {
+        const isEvo = evoId === 'mega_puffball';
+        const srcId = isEvo ? 'mega_puffball' : 'puffball';
+        const count = st.count || 1;
+        const targets = this._findNearestEnemies(pl.x, pl.y, 440, count);
+        const baseAng = Math.atan2(pl.lastDirY || 0, pl.lastDirX || pl.facing || 1);
+        const spd = st.speed || 340;
+        for (let i = 0; i < count; i++) {
+          const ang = targets[i]
+            ? Math.atan2(targets[i].y - pl.y, targets[i].x - pl.x)
+            : baseAng + (i - (count - 1) * 0.5) * 0.52;
+          r.playerProjectiles.push({
+            kind: 'puffball',
+            sourceId: srcId,
+            evolved: isEvo,
+            x: pl.x,
+            y: pl.y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            speed: spd,
+            radius: (isEvo ? 22 : 15) * r.stats.areaMult,
+            damage: dmg,
+            hopsLeft: st.hops || 2,
+            hopTimer: 0.42,
+            hopDur: 0.42,
+            cloudRadius: (st.cloudRadius || 68) * r.stats.areaMult,
+            cloudDur: st.cloudDur || 3.2,
+            cloudDps: (st.cloudDps || 18) * r.stats.dmgMult,
+            hitCooldowns: new Map(),
+            life: 3.4
+          });
+        }
+        this._audio('spell', srcId);
       }
     }
 
@@ -5399,6 +5673,327 @@
             this._addShake(0.14, pr.evolved ? 5 : 3);
             r.playerProjectiles.splice(i, 1);
           }
+        } else if (pr.kind === 'duck') {
+          pr.life -= dt;
+          pr.wobble = (pr.wobble || 0) + dt * 13;
+          for (const [eid, cd] of pr.hitCooldowns.entries()) {
+            if (cd - dt <= 0) pr.hitCooldowns.delete(eid);
+            else pr.hitCooldowns.set(eid, cd - dt);
+          }
+
+          pr.x += pr.vx * dt;
+          pr.y += pr.vy * dt;
+          let bounced = false;
+
+          // 1) Pinball bounce off solid terrain walls/trees/boulders (ducks happily glide over water!)
+          const rawX = pr.x;
+          const rawY = pr.y;
+          const col = this._resolveTerrainCollisions(pr, pr.radius * 0.72, { allowWater: true });
+          if (col && col.hit) {
+            const pushX = pr.x - rawX;
+            const pushY = pr.y - rawY;
+            const pushLen = Math.hypot(pushX, pushY);
+            if (pushLen > 0.01) {
+              const nx = pushX / pushLen;
+              const ny = pushY / pushLen;
+              const dot = pr.vx * nx + pr.vy * ny;
+              if (dot < 0) {
+                pr.vx -= 2 * dot * nx;
+                pr.vy -= 2 * dot * ny;
+                bounced = true;
+              }
+            }
+          }
+
+          // 2) Pinball / DVD-screensaver bounce off camera viewport bounds!
+          const camX = r.camX !== undefined ? r.camX : pl.x;
+          const camY = r.camY !== undefined ? r.camY : pl.y;
+          const halfW = Math.max(320, (this.viewW || 1280) * 0.47);
+          const halfH = Math.max(220, (this.viewH || 720) * 0.46);
+          if (pr.x < camX - halfW && pr.vx < 0) {
+            pr.x = camX - halfW;
+            pr.vx = Math.abs(pr.vx);
+            bounced = true;
+          } else if (pr.x > camX + halfW && pr.vx > 0) {
+            pr.x = camX + halfW;
+            pr.vx = -Math.abs(pr.vx);
+            bounced = true;
+          }
+          if (pr.y < camY - halfH && pr.vy < 0) {
+            pr.y = camY - halfH;
+            pr.vy = Math.abs(pr.vy);
+            bounced = true;
+          } else if (pr.y > camY + halfH && pr.vy > 0) {
+            pr.y = camY + halfH;
+            pr.vy = -Math.abs(pr.vy);
+            bounced = true;
+          }
+
+          if (bounced) {
+            pr.bouncesLeft--;
+            pr.bounceCount = (pr.bounceCount || 0) + 1;
+            const maxSpd = pr.evolved ? 960 : 820;
+            const curSpd = Math.hypot(pr.vx, pr.vy) || pr.speed || 380;
+            const nextSpd = Math.min(maxSpd, curSpd * 1.10);
+            pr.vx = (pr.vx / curSpd) * nextSpd;
+            pr.vy = (pr.vy / curSpd) * nextSpd;
+            pr.speed = nextSpd;
+            pr.damage = Math.round(pr.damage * (1 + (pr.bounceDmgPct || 0.22)));
+            pr.hitCooldowns.clear();
+            this._audioPan(pr.x);
+            this._audio('spell', 'duckQuack');
+            this._spawnPhysicalBurst(pr.x, pr.y, 'dust_puff', pr.panBoosted ? '#ffbe55' : '#9cf4ff', 3, 105);
+            if (!this.headless && pr.bounceCount <= 6) {
+              this._addFloatText(pr.x, pr.y - 18, pr.evolved ? 'KWAK! ⚔️' : 'KWAK!', pr.panBoosted ? '#ff9b42' : '#ffe45c', 0.96);
+            }
+          }
+
+          pr.angle = Math.atan2(pr.vy, pr.vx);
+
+          const srcId = pr.sourceId || (pr.evolved ? 'viking_ducks' : 'duck');
+          for (const e of r.enemies) {
+            if (e.hp <= 0 || pr.hitCooldowns.has(e)) continue;
+            const radSum = pr.radius + e.radius;
+            if (distSq(pr.x, pr.y, e.x, e.y) <= radSum * radSum) {
+              pr.hitCooldowns.set(e, 0.26);
+              this._hitEnemy(e, pr.damage, {
+                sourceId: srcId,
+                color: pr.panBoosted ? '#ff9b42' : '#ffe252',
+                knockback: pr.evolved ? 175 : 120,
+                fromX: pr.x,
+                fromY: pr.y
+              });
+              // Slight playful ricochet off enemies so the duck bounces wildly through crowds!
+              if (pr.bouncesLeft > 0) {
+                const dx = pr.x - e.x;
+                const dy = pr.y - e.y;
+                const d = Math.hypot(dx, dy) || 1;
+                const nx = dx / d;
+                const ny = dy / d;
+                const dot = pr.vx * nx + pr.vy * ny;
+                if (dot < 0) {
+                  pr.vx -= 2 * dot * nx;
+                  pr.vy -= 2 * dot * ny;
+                  pr.bouncesLeft--;
+                  pr.bounceCount = (pr.bounceCount || 0) + 1;
+                  const maxSpd = pr.evolved ? 960 : 820;
+                  const curSpd = Math.hypot(pr.vx, pr.vy) || pr.speed || 380;
+                  const nextSpd = Math.min(maxSpd, curSpd * 1.07);
+                  pr.vx = (pr.vx / curSpd) * nextSpd;
+                  pr.vy = (pr.vy / curSpd) * nextSpd;
+                  pr.speed = nextSpd;
+                  pr.damage = Math.round(pr.damage * (1 + (pr.bounceDmgPct || 0.22) * 0.65));
+                  this._audio('spell', 'duckQuack');
+                }
+              }
+              this._spawnPhysicalBurst(e.x, e.y - 4, 'claw_chip', '#ffe45c', 3, 125);
+            }
+          }
+
+          if (pr.life <= 0 || pr.bouncesLeft < 0) {
+            this._spawnPhysicalBurst(pr.x, pr.y, 'dust_puff', '#fff0a6', 4, 85);
+            r.playerProjectiles.splice(i, 1);
+          }
+        } else if (pr.kind === 'slipper') {
+          pr.life -= dt;
+          pr.spin = (pr.spin || 0) + dt * (pr.evolved ? 24 : 18);
+
+          // Acquire or refresh highest-priority target (Boss > Elite > max HP) — ignores obstacles!
+          if (!pr.target || pr.target.hp <= 0 || pr.hitIds.has(pr.target)) {
+            let best = null;
+            let bestPrio = -1;
+            for (const e of r.enemies) {
+              if (e.hp <= 0 || pr.hitIds.has(e)) continue;
+              if (distSq(pr.x, pr.y, e.x, e.y) > 560 * 560) continue;
+              const prio = (e.isBoss ? 1e9 : (e.isElite ? 1e6 : 0)) + e.hp;
+              if (prio > bestPrio) {
+                bestPrio = prio;
+                best = e;
+              }
+            }
+            pr.target = best;
+          }
+
+          if (pr.target && pr.target.hp > 0) {
+            const dx = pr.target.x - pr.x;
+            const dy = pr.target.y - pr.y;
+            const d = Math.hypot(dx, dy) || 1;
+            const spd = pr.speed || 590;
+            pr.vx = lerp(pr.vx, (dx / d) * spd, Math.min(1, dt * 16));
+            pr.vy = lerp(pr.vy, (dy / d) * spd, Math.min(1, dt * 16));
+          }
+          pr.x += pr.vx * dt;
+          pr.y += pr.vy * dt;
+
+          const srcId = pr.sourceId || (pr.evolved ? 'golden_slippers' : 'slipper');
+          let hitTarget = null;
+          if (pr.target && pr.target.hp > 0 && !pr.hitIds.has(pr.target)) {
+            const radSum = pr.radius + pr.target.radius + 6;
+            if (distSq(pr.x, pr.y, pr.target.x, pr.target.y) <= radSum * radSum) {
+              hitTarget = pr.target;
+            }
+          }
+          if (!hitTarget) {
+            for (const e of r.enemies) {
+              if (e.hp <= 0 || pr.hitIds.has(e)) continue;
+              const radSum = pr.radius + e.radius;
+              if (distSq(pr.x, pr.y, e.x, e.y) <= radSum * radSum) {
+                hitTarget = e;
+                break;
+              }
+            }
+          }
+
+          if (hitTarget) {
+            pr.hitIds.add(hitTarget);
+            this._hitEnemy(hitTarget, pr.damage, {
+              sourceId: srcId,
+              color: pr.evolved ? '#ffe46b' : '#ffb8d2',
+              forceCrit: true,
+              knockback: pr.evolved ? 230 : 165,
+              fromX: pr.x,
+              fromY: pr.y,
+              vulnDur: pr.vulnDur || 0,
+              vulnPct: pr.vulnPct || 0
+            });
+            this._audioPan(hitTarget.x);
+            this._audio('spell', 'slipperSlap');
+            this._spawnPhysicalBurst(hitTarget.x, hitTarget.y - 8, 'claw_chip', pr.evolved ? '#ffe46b' : '#f7d5e8', 5, 165);
+            if (!this.headless) {
+              this._addFloatText(hitTarget.x, hitTarget.y - hitTarget.radius - 20, pr.evolved ? 'ZŁOTY KLAP!' : 'KLAP!', pr.evolved ? '#ffe46b' : '#ffd2e4', 1.15);
+            }
+
+            if ((pr.chainsLeft || 0) > 0) {
+              pr.chainsLeft--;
+              let nextBest = null;
+              let nextPrio = -1;
+              for (const e of r.enemies) {
+                if (e.hp <= 0 || pr.hitIds.has(e)) continue;
+                if (distSq(pr.x, pr.y, e.x, e.y) > 460 * 460) continue;
+                const prio = (e.isBoss ? 1e9 : (e.isElite ? 1e6 : 0)) + e.hp;
+                if (prio > nextPrio) {
+                  nextPrio = prio;
+                  nextBest = e;
+                }
+              }
+              if (nextBest) {
+                pr.target = nextBest;
+                pr.life = Math.max(pr.life, 1.35);
+                const dx = nextBest.x - pr.x;
+                const dy = nextBest.y - pr.y;
+                const d = Math.hypot(dx, dy) || 1;
+                pr.vx = (dx / d) * pr.speed;
+                pr.vy = (dy / d) * pr.speed;
+              } else {
+                r.playerProjectiles.splice(i, 1);
+                continue;
+              }
+            } else {
+              r.playerProjectiles.splice(i, 1);
+              continue;
+            }
+          }
+
+          if (pr.life <= 0) r.playerProjectiles.splice(i, 1);
+        } else if (pr.kind === 'puffball') {
+          pr.life -= dt;
+          pr.hopTimer -= dt;
+          for (const [eid, cd] of pr.hitCooldowns.entries()) {
+            if (cd - dt <= 0) pr.hitCooldowns.delete(eid);
+            else pr.hitCooldowns.set(eid, cd - dt);
+          }
+
+          pr.x += pr.vx * dt;
+          pr.y += pr.vy * dt;
+
+          const srcId = pr.sourceId || (pr.evolved ? 'mega_puffball' : 'puffball');
+          let landed = pr.hopTimer <= 0;
+          for (const e of r.enemies) {
+            if (e.hp <= 0 || pr.hitCooldowns.has(e)) continue;
+            const radSum = pr.radius + e.radius;
+            if (distSq(pr.x, pr.y, e.x, e.y) <= radSum * radSum) {
+              pr.hitCooldowns.set(e, 0.28);
+              this._hitEnemy(e, pr.damage, {
+                sourceId: srcId,
+                color: '#b8e858',
+                slowDur: 1.1,
+                knockback: 95,
+                fromX: pr.x,
+                fromY: pr.y
+              });
+              landed = true;
+              break;
+            }
+          }
+
+          if (landed) {
+            r.sporeClouds.push({
+              sourceId: srcId,
+              evolved: Boolean(pr.evolved),
+              x: pr.x,
+              y: pr.y,
+              radius: pr.cloudRadius || 68,
+              dps: pr.cloudDps || 18,
+              life: pr.cloudDur || 3.2,
+              maxLife: pr.cloudDur || 3.2,
+              tickTimer: 0.05,
+              rot: Math.random() * TAU
+            });
+            if (r.sporeClouds.length > 14) r.sporeClouds.shift();
+            this._audioPan(pr.x);
+            this._audio('spell', 'puffPop');
+            this._spawnPhysicalBurst(pr.x, pr.y, 'dust_puff', pr.evolved ? '#c2f060' : '#a9d65a', pr.evolved ? 4 : 2, 78);
+
+            if ((pr.hopsLeft || 0) > 0) {
+              pr.hopsLeft--;
+              pr.hopTimer = pr.hopDur || 0.42;
+              let nextT = null;
+              let bestD2 = 340 * 340;
+              for (const e of r.enemies) {
+                if (e.hp <= 0 || pr.hitCooldowns.has(e)) continue;
+                const d2 = distSq(pr.x, pr.y, e.x, e.y);
+                if (d2 < bestD2) {
+                  bestD2 = d2;
+                  nextT = e;
+                }
+              }
+              const ang = nextT
+                ? Math.atan2(nextT.y - pr.y, nextT.x - pr.x)
+                : Math.atan2(pr.vy, pr.vx) + randRange(-0.85, 0.85);
+              pr.vx = Math.cos(ang) * (pr.speed || 340);
+              pr.vy = Math.sin(ang) * (pr.speed || 340);
+            } else {
+              r.playerProjectiles.splice(i, 1);
+              continue;
+            }
+          }
+
+          if (pr.life <= 0) r.playerProjectiles.splice(i, 1);
+        } else if (pr.kind === 'deflected') {
+          pr.life -= dt;
+          pr.x += pr.vx * dt;
+          pr.y += pr.vy * dt;
+          const srcId = pr.sourceId || 'skillet';
+          let hit = false;
+          for (const e of r.enemies) {
+            if (e.hp <= 0 || (pr.hitIds && pr.hitIds.has(e))) continue;
+            const radSum = pr.radius + e.radius + 4;
+            if (distSq(pr.x, pr.y, e.x, e.y) <= radSum * radSum) {
+              if (pr.hitIds) pr.hitIds.add(e);
+              this._hitEnemy(e, pr.damage, {
+                sourceId: srcId,
+                color: '#ffe266',
+                forceCrit: true,
+                knockback: 185,
+                fromX: pr.x,
+                fromY: pr.y
+              });
+              this._spawnBurst(e.x, e.y, '#ffe47a', 10, 165);
+              hit = true;
+              break;
+            }
+          }
+          if (hit || pr.life <= 0) r.playerProjectiles.splice(i, 1);
         }
       }
     }
@@ -5708,10 +6303,259 @@
               }
             }
           }
+        } else if (ms.kind === 'skillet') {
+          const arcVal = ms.arcWidth || 1.45;
+          const halfArc = arcVal * 0.5;
+          const reach = ms.range || 102;
+          const srcId = ms.sourceId || (ms.evolved ? 'golden_wok' : 'skillet');
+
+          // 1) Heavy BONK! impact + stun + knockback
+          if (!ms.hitDone && p >= 0.20) {
+            ms.hitDone = true;
+            let hitAny = false;
+            for (const e of r.enemies) {
+              if (e.hp <= 0) continue;
+              const dx = e.x - ms.x;
+              const dy = e.y - ms.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist > reach + e.radius) continue;
+              const eAng = Math.atan2(dy, dx);
+              if (arcVal >= 6.1 || dist < e.radius + 10 || angleDiff(eAng, ms.angle) <= halfArc) {
+                hitAny = true;
+                this._hitEnemy(e, ms.damage, {
+                  sourceId: srcId,
+                  color: ms.evolved ? '#ffe46b' : '#f2c272',
+                  knockback: ms.knockback || 250,
+                  stunDur: ms.stunDur || 0.65,
+                  fromX: ms.x,
+                  fromY: ms.y
+                });
+                this._spawnPhysicalBurst(e.x, e.y - 8, 'claw_chip', ms.evolved ? '#ffe46b' : '#e6ebf2', 4, 175);
+                if (!this.headless) {
+                  this._addFloatText(e.x, e.y - e.radius - 18, ms.evolved ? 'WOK BONK!' : 'BONK!', ms.evolved ? '#ffe46b' : '#f5d48c', 1.08);
+                }
+              }
+            }
+            if (hitAny) this._addShake(0.08, ms.evolved ? 3.5 : 2.2);
+
+            // Ewolucja Złoty Wok Mistrza: przy celnym uderzeniu (lub co zamach, maks 6 na ziemi) zrzuca leczniczy naleśnik!
+            if (ms.evolved && ms.pancakeHeal > 0 && hitAny && r.pancakes.length < 6) {
+              const dropDist = Math.min(reach * 0.7, 74);
+              const px = ms.x + Math.cos(ms.angle) * dropDist + randRange(-14, 14);
+              const py = ms.y + Math.sin(ms.angle) * dropDist + randRange(-14, 14);
+              r.pancakes.push({
+                x: px,
+                y: py,
+                heal: ms.pancakeHeal || 5,
+                life: 14.0,
+                maxLife: 14.0,
+                seed: Math.random() * 100
+              });
+            }
+          }
+
+          // 2) Active parry window: deflect incoming enemy projectiles back at enemies for 3-5× dmg!
+          if (p >= 0.10 && p <= 0.88) {
+            for (let j = r.enemyProjectiles.length - 1; j >= 0; j--) {
+              const ep = r.enemyProjectiles[j];
+              const dx = ep.x - ms.x;
+              const dy = ep.y - ms.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist > reach + (ep.r || 9) + 24) continue;
+              const pAng = Math.atan2(dy, dx);
+              if (arcVal >= 6.1 || dist < 24 || angleDiff(pAng, ms.angle) <= halfArc + 0.35) {
+                r.enemyProjectiles.splice(j, 1);
+                const spd = Math.max(460, Math.hypot(ep.vx || 0, ep.vy || 0) * 1.75);
+                // Aim deflected orb back toward nearest enemy, or reverse direction
+                const tgt = this._findNearestEnemies(ep.x, ep.y, 460, 1)[0];
+                const retAng = tgt
+                  ? Math.atan2(tgt.y - ep.y, tgt.x - ep.x)
+                  : Math.atan2(-(ep.vy || 0), -(ep.vx || 1));
+                const defDmg = Math.max(ms.damage, Math.round((ep.dmg || 14) * (ms.deflectMult || 3.0) * r.stats.dmgMult));
+                r.playerProjectiles.push({
+                  kind: 'deflected',
+                  sourceId: srcId,
+                  evolved: Boolean(ms.evolved),
+                  x: ep.x,
+                  y: ep.y,
+                  vx: Math.cos(retAng) * spd,
+                  vy: Math.sin(retAng) * spd,
+                  angle: retAng,
+                  radius: Math.max(13, (ep.r || 9) * 1.35),
+                  damage: defDmg,
+                  life: 1.8,
+                  hitIds: new Set()
+                });
+                this._audio('spell', 'skillet');
+                this._spawnBurst(ep.x, ep.y, '#ffe878', 10, 170);
+                if (!this.headless) {
+                  this._addFloatText(ep.x, ep.y - 16, 'ODBITE! 🍳', '#ffe878', 1.18);
+                }
+              }
+            }
+
+            // 3) Synergia Kaczy Kocioł (Patelnia + Kaczuszka): podbita kaczka przyspiesza ×1.6, zadaje ×2 obrażeń i ma +3 odbicia!
+            if (r.activeSynergyIds && r.activeSynergyIds.has('kitchen_chaos')) {
+              for (let j = 0; j < r.playerProjectiles.length; j++) {
+                const pr = r.playerProjectiles[j];
+                if (pr.kind !== 'duck' || pr.panBoosted) continue;
+                const dx = pr.x - ms.x;
+                const dy = pr.y - ms.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist <= reach + 38) {
+                  pr.panBoosted = true;
+                  pr.vx *= 1.6;
+                  pr.vy *= 1.6;
+                  pr.speed = Math.min(1080, (pr.speed || 380) * 1.6);
+                  pr.damage = Math.round(pr.damage * 2.0);
+                  pr.bouncesLeft = (pr.bouncesLeft || 2) + 3;
+                  pr.sourceId = 'kitchen_chaos';
+                  this._audio('synergyBurst');
+                  this._spawnBurst(pr.x, pr.y, '#ffae42', 12, 165);
+                  if (!this.headless) {
+                    this._addFloatText(pr.x, pr.y - 22, 'KLAPS PATELNIĄ! 🍳🦆', '#ffbe55', 1.22);
+                  }
+                }
+              }
+            }
+          }
         }
 
         if (ms.t >= ms.dur) {
           r.meleeSlashes.splice(i, 1);
+        }
+      }
+    }
+
+    _updateJokeHazards(dt) {
+      const r = this.run;
+      if (!r) return;
+      const pl = r.player;
+
+      // 1) Skórki od Banana — śliska pułapka zamieniająca wroga w kulę do kręgli!
+      if (r.bananaPeels && r.bananaPeels.length > 0) {
+        const hasCleanSweep = Boolean(r.activeSynergyIds && r.activeSynergyIds.has('clean_sweep'));
+        for (let i = r.bananaPeels.length - 1; i >= 0; i--) {
+          const peel = r.bananaPeels[i];
+          peel.life -= dt;
+          if (peel.life <= 0) {
+            r.bananaPeels.splice(i, 1);
+            continue;
+          }
+          let tripped = false;
+          for (const e of r.enemies) {
+            if (e.hp <= 0 || e.slipTimer > 0) continue;
+            const radSum = peel.radius + e.radius;
+            if (distSq(peel.x, peel.y, e.x, e.y) <= radSum * radSum) {
+              tripped = true;
+              const srcId = peel.sourceId || (peel.evolved ? 'royal_slip' : 'banana');
+              this._hitEnemy(e, peel.damage, {
+                sourceId: srcId,
+                color: '#ffe852',
+                knockback: 40,
+                fromX: peel.x,
+                fromY: peel.y
+              });
+
+              if (e.hp > 0) {
+                // Kierunek ślizgu: odrzut od Liska (albo na bok, prosto w grupę innych wrogów!)
+                let dx = e.x - pl.x;
+                let dy = e.y - pl.y;
+                let d = Math.hypot(dx, dy);
+                if (d < 4) {
+                  dx = pl.lastDirX || 1;
+                  dy = pl.lastDirY || 0;
+                  d = Math.hypot(dx, dy) || 1;
+                }
+                const slipSpd = e.isBoss ? (peel.slipSpeed * 0.45) : peel.slipSpeed;
+                let bonusMult = 1.0;
+                let cleanSweep = false;
+                if (hasCleanSweep && r.brooms && r.brooms.length > 0) {
+                  for (let b = 0; b < r.brooms.length; b++) {
+                    if (distSq(e.x, e.y, r.brooms[b].x, r.brooms[b].y) <= 240 * 240) {
+                      bonusMult = 1.5;
+                      cleanSweep = true;
+                      break;
+                    }
+                  }
+                }
+                e.slipTimer = e.isBoss ? peel.slipDur * 0.4 : peel.slipDur;
+                e.slipVx = (dx / d) * slipSpd;
+                e.slipVy = (dy / d) * slipSpd;
+                e.slipDmg = Math.round(peel.slipDmg * bonusMult);
+                e.slipHitSet = new Set([e]);
+                e.slipSourceId = cleanSweep ? 'clean_sweep' : srcId;
+                e.cleanSweepBonus = cleanSweep;
+              }
+              this._audioPan(e.x);
+              this._audio('spell', 'bananaSlip');
+              this._spawnPhysicalBurst(peel.x, peel.y, 'leaf_chip', '#ffe852', 4, 130);
+              if (!this.headless) {
+                this._addFloatText(e.x, e.y - e.radius - 16, peel.evolved ? 'KRÓLEWSKI POŚLIZG!' : 'POŚLIZG!', '#ffe852', 1.08);
+              }
+              break;
+            }
+          }
+          if (tripped) r.bananaPeels.splice(i, 1);
+        }
+      }
+
+      // 2) Chmury zarodników Skaczącej Purchawki — DoT + spowolnienie + zakręcona dezorientacja!
+      if (r.sporeClouds && r.sporeClouds.length > 0) {
+        for (let i = r.sporeClouds.length - 1; i >= 0; i--) {
+          const cl = r.sporeClouds[i];
+          cl.life -= dt;
+          cl.rot = (cl.rot || 0) + dt * 0.45;
+          cl.tickTimer -= dt;
+          if (cl.tickTimer <= 0) {
+            cl.tickTimer = 0.42;
+            const tickDmg = Math.max(2, cl.dps * 0.42);
+            const srcId = cl.sourceId || (cl.evolved ? 'mega_puffball' : 'puffball');
+            for (const e of r.enemies) {
+              if (e.hp <= 0) continue;
+              const radSum = cl.radius + e.radius;
+              if (distSq(cl.x, cl.y, e.x, e.y) <= radSum * radSum) {
+                this._hitEnemy(e, tickDmg, {
+                  sourceId: srcId,
+                  color: cl.evolved ? '#c8f560' : '#a9d65a',
+                  slowDur: 0.85
+                });
+                if (!e.isBoss && e.hp > 0) {
+                  e.confuseTimer = Math.max(e.confuseTimer || 0, 1.05);
+                }
+              }
+            }
+          }
+          if (cl.life <= 0) r.sporeClouds.splice(i, 1);
+        }
+      }
+
+      // 3) Lecznicze naleśniki Złotego Woka Mistrza!
+      if (r.pancakes && r.pancakes.length > 0) {
+        for (let i = r.pancakes.length - 1; i >= 0; i--) {
+          const pk = r.pancakes[i];
+          pk.life -= dt;
+          if (pk.life <= 0) {
+            r.pancakes.splice(i, 1);
+            continue;
+          }
+          const d2 = distSq(pl.x, pl.y, pk.x, pk.y);
+          if (pl.hp < pl.maxHp && d2 <= 95 * 95) {
+            const d = Math.sqrt(d2) || 1;
+            pk.x += ((pl.x - pk.x) / d) * 240 * dt;
+            pk.y += ((pl.y - pk.y) / d) * 240 * dt;
+          }
+          const touchR = pl.radius + 26;
+          if (pl.hp < pl.maxHp && d2 <= touchR * touchR) {
+            const healAmt = Math.max(1, Math.round((pk.heal || 5) * (r.darkMoon.healMult || 1)));
+            pl.hp = Math.min(pl.maxHp, pl.hp + healAmt);
+            this._audio('pickup');
+            this._spawnBurst(pl.x, pl.y - 10, '#ffe484', 8, 120);
+            if (!this.headless) {
+              this._addFloatText(pl.x, pl.y - 36, `+${healAmt} HP 🥞`, '#8ef5a8', 1.15);
+            }
+            r.pancakes.splice(i, 1);
+          }
         }
       }
     }
@@ -5773,6 +6617,14 @@
       }
       if (o.freezeDur && !e.isBoss) {
         e.freezeTimer = Math.max(e.freezeTimer, o.freezeDur);
+      }
+      if (o.stunDur && o.stunDur > 0) {
+        const sd = e.isBoss ? o.stunDur * 0.35 : o.stunDur;
+        e.stunTimer = Math.max(e.stunTimer || 0, sd);
+      }
+      if (o.vulnDur && o.vulnDur > 0 && o.vulnPct && o.vulnPct > 0) {
+        e.vulnTimer = Math.max(e.vulnTimer || 0, o.vulnDur);
+        e.vulnPct = Math.max(e.vulnPct || 0, o.vulnPct);
       }
 
       // Krwawienie (Lisie Pazurki / Furia Pazurów)
@@ -6067,10 +6919,74 @@
           continue;
         }
 
+        // Poślizg na Skórce od Banana — stwór leci jak kula do kręgli, zderzając się z kolegami!
+        if (e.slipTimer > 0) {
+          e.slipTimer -= dt;
+          e.slipSpin = (e.slipSpin || 0) + dt * 18;
+          e.x += (e.slipVx || 0) * dt;
+          e.y += (e.slipVy || 0) * dt;
+          e.slipVx = (e.slipVx || 0) * Math.pow(0.45, dt);
+          e.slipVy = (e.slipVy || 0) * Math.pow(0.45, dt);
+          if (!FLYING_ENEMY_IDS.has(e.id)) {
+            this._resolveTerrainCollisions(e, e.radius * 0.8, { allowWater: false });
+          }
+          for (let j = 0; j < r.enemies.length; j++) {
+            const other = r.enemies[j];
+            if (!other || other === e || other.hp <= 0) continue;
+            if (e.slipHitSet && e.slipHitSet.has(other)) continue;
+            const hitR = e.radius + other.radius + 6;
+            if (distSq(e.x, e.y, other.x, other.y) <= hitR * hitR) {
+              if (!e.slipHitSet) e.slipHitSet = new Set([e]);
+              e.slipHitSet.add(other);
+              this._hitEnemy(other, e.slipDmg || 46, {
+                sourceId: e.slipSourceId || 'banana',
+                color: '#ffe852',
+                knockback: 260,
+                fromX: e.x,
+                fromY: e.y
+              });
+              this._spawnPhysicalBurst(other.x, other.y, 'dust_puff', '#ffe852', 3, 125);
+              if (!this.headless) {
+                this._addFloatText(other.x, other.y - other.radius - 16, 'KRĘGLE! 🎳', '#ffe45c', 1.12);
+              }
+              if (e.cleanSweepBonus) {
+                this._spawnPickup('xp', other.x + randRange(-10, 10), other.y + randRange(-10, 10), 2, 0);
+              }
+            }
+          }
+          if (e.slipTimer <= 0) {
+            e.slipTimer = 0;
+            e.slipSpin = 0;
+            e.slipHitSet = null;
+            e.cleanSweepBonus = false;
+          }
+          continue;
+        }
+
+        // Ogłuszenie Patelnią Borsuka — gwiazdki nad głową!
+        if (e.stunTimer > 0) {
+          e.stunTimer -= dt;
+          e.x += e.knockVx * dt;
+          e.y += e.knockVy * dt;
+          e.knockVx *= Math.pow(0.05, dt);
+          e.knockVy *= Math.pow(0.05, dt);
+          continue;
+        }
+
         e.animPhase += dt * (e.isBoss ? 4.2 : 6.0);
 
         if (e.isBoss) {
           this._updateBossAI(e, dt);
+        } else if (e.confuseTimer > 0) {
+          // Dezorientacja od zarodników Purchawki: stwór biega w zabawnych kółkach!
+          e.confuseTimer -= dt;
+          const dizzyAng = e.animPhase * 1.45 + ((e.seed || 0) % 6.28);
+          const dizzySpd = (e.speed || 70) * 0.58 * (e.slowFactor || 1);
+          const vx = Math.cos(dizzyAng) * dizzySpd;
+          const vy = Math.sin(dizzyAng) * dizzySpd;
+          e.x += vx * dt;
+          e.y += vy * dt;
+          e.facing = vx < 0 ? -1 : 1;
         } else {
           this._updateRegularEnemyAI(e, dt);
         }
@@ -8077,6 +8993,31 @@
         lights.push({ x: fp.x, y: fp.y, r: fp.radius * 1.45, color: fp.evolved ? '#ff6452' : '#ff8c3b', intensity: 0.85 * a });
       }
 
+      // 4B. Żartobliwe obiekty naziemne (Chmury zarodników, Skórki od Banana, Naleśniki Woka)
+      if (typeof vfx.drawJokeObject === 'function') {
+        if (r.sporeClouds) {
+          for (let i = 0; i < r.sporeClouds.length; i++) {
+            const cl = r.sporeClouds[i];
+            const a = clamp(cl.life / Math.min(0.8, cl.maxLife || 1), 0, 1);
+            vfx.drawJokeObject(ctx, 'spore_cloud', cl.x, cl.y, { radius: cl.radius, alpha: a, rot: cl.rot || 0, evolved: cl.evolved, time: this.time });
+          }
+        }
+        if (r.bananaPeels) {
+          for (let i = 0; i < r.bananaPeels.length; i++) {
+            const bp = r.bananaPeels[i];
+            const a = clamp(bp.life / 0.6, 0, 1);
+            vfx.drawJokeObject(ctx, 'banana', bp.x, bp.y, { radius: bp.radius, alpha: a, rot: bp.rot || 0, evolved: bp.evolved, time: this.time });
+          }
+        }
+        if (r.pancakes) {
+          for (let i = 0; i < r.pancakes.length; i++) {
+            const pk = r.pancakes[i];
+            const a = clamp(pk.life / 0.8, 0, 1);
+            vfx.drawJokeObject(ctx, 'pancake', pk.x, pk.y, { alpha: a, seed: pk.seed || 0, time: this.time });
+          }
+        }
+      }
+
       // 5. Telegrafy Deszczu Gwiazdek i Bossów
       for (let i = 0; i < r.starfalls.length; i++) {
         const sf = r.starfalls[i];
@@ -8205,6 +9146,13 @@
         vfx.drawSpellBee(ctx, bee.x, bee.y, bee.angle, bee.trail, this.time);
       }
 
+      if (r.brooms && typeof vfx.drawJokeObject === 'function') {
+        for (let i = 0; i < r.brooms.length; i++) {
+          const br = r.brooms[i];
+          vfx.drawJokeObject(ctx, 'broom', br.x, br.y, { angle: br.angle, evolved: br.evolved, time: this.time });
+        }
+      }
+
       for (let i = 0; i < r.playerProjectiles.length; i++) {
         const pr = r.playerProjectiles[i];
         if (pr.kind === 'boomerang') {
@@ -8219,6 +9167,20 @@
         } else if (pr.kind === 'comet' && typeof vfx.drawSpellComet === 'function') {
           vfx.drawSpellComet(ctx, pr.x, pr.y, pr.vx, pr.vy, pr.radius, pr.trail, pr.evolved, this.time);
           lights.push({ x: pr.x, y: pr.y, r: pr.evolved ? 130 : 100, color: '#ff9648', intensity: 0.95 });
+        } else if ((pr.kind === 'duck' || pr.kind === 'slipper' || pr.kind === 'puffball' || pr.kind === 'deflected') && typeof vfx.drawJokeObject === 'function') {
+          const hopFrac = pr.kind === 'puffball' ? clamp(1 - (pr.hopTimer || 0) / Math.max(0.05, pr.hopDur || 0.42), 0, 1) : 0;
+          vfx.drawJokeObject(ctx, pr.kind, pr.x, pr.y, {
+            vx: pr.vx,
+            vy: pr.vy,
+            angle: pr.angle || 0,
+            spin: pr.spin || 0,
+            radius: pr.radius || 16,
+            evolved: pr.evolved,
+            panBoosted: pr.panBoosted,
+            wobble: pr.wobble || 0,
+            hopY: pr.kind === 'puffball' ? Math.sin(hopFrac * Math.PI) * 28 : 0,
+            time: this.time
+          });
         } else {
           // solarFlare / starShard / cyclonePetal
           const so = typeof vfx.getSpellOpacity === 'function' ? vfx.getSpellOpacity() : 1;
@@ -8631,14 +9593,17 @@
       }
 
       let hopY = 0;
-      if (e.leapState) hopY = e.leapState.hopY;
+      if (e.slipTimer > 0) hopY = 8 + Math.abs(Math.sin(this.time * 18)) * 5;
+      else if (e.leapState) hopY = e.leapState.hopY;
       else if (e.def.behavior === 'hop') hopY = Math.abs(Math.sin(e.animPhase)) * (has4x1Atlas ? 7 : 12);
       else if (wingIds) hopY = 12 + Math.sin(e.animPhase) * (has4x1Atlas ? 4.5 : 6);
       else hopY = Math.abs(Math.sin(e.animPhase)) * (has4x1Atlas ? 2.0 : 3.5);
 
-      const tilt = e.def.behavior === 'roll'
-        ? e.facing * Math.sin(e.animPhase * 1.4) * (has4x1Atlas ? 0.14 : 0.25)
-        : Math.sin(e.animPhase) * (has4x1Atlas ? 0.03 : 0.05);
+      const tilt = e.slipTimer > 0
+        ? (e.slipSpin || 0)
+        : e.def.behavior === 'roll'
+          ? e.facing * Math.sin(e.animPhase * 1.4) * (has4x1Atlas ? 0.14 : 0.25)
+          : Math.sin(e.animPhase) * (has4x1Atlas ? 0.03 : 0.05);
 
       if (e.isElite) {
         const pulse = 1 + 0.07 * Math.sin(this.time * 6.5);
@@ -8676,6 +9641,15 @@
         wingFlap: (has4x1Atlas || hasBossWingFrames) ? (wingIds ? 0.22 : 0) : (wingIds ? (e.id === 'bat' ? 1.25 : 0.88) : 0),
         time: this.time + e.animPhase * 0.2
       });
+
+      // Gwiazdki oszołomienia (Patelnia / Zarodniki Purchawki) nad głową stwora
+      if ((e.stunTimer > 0 || e.confuseTimer > 0) && typeof vfx.drawJokeObject === 'function') {
+        vfx.drawJokeObject(ctx, 'dizzy_stars', e.x, e.y - sz.h * 0.78 - hopY, {
+          radius: Math.max(14, e.radius * 0.72),
+          confused: e.confuseTimer > 0 && !(e.stunTimer > 0),
+          time: this.time
+        });
+      }
 
       // Mini pasek HP dla Elit oraz rannych twardzieli (golem, scarab, mushroom)
       if (!e.isBoss && (e.isElite || (e.hp < e.maxHp && e.maxHp >= 55))) {

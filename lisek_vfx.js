@@ -7737,6 +7737,729 @@
       ctx.beginPath();
       ctx.arc(0, 0, rMid, Math.max(tailAng, headAng - Math.min(0.45, (headAng - tailAng) * 0.36)), headAng + 0.03);
       ctx.stroke();
+    } else if (ms.kind === 'skillet') {
+      const range = ms.range || 102;
+      const arcVal = clamp(ms.arcWidth || 1.45, 0.9, 6.0);
+      const halfArc = arcVal * 0.5;
+      const headFrac = [0.22, 0.62, 0.94, 1.00, 1.02, 1.03];
+      const tailFrac = [0.00, 0.00, 0.14, 0.40, 0.66, 0.82];
+      const alpha = frame <= 1 ? 0.95 : (frame <= 3 ? 1.0 : (frame === 4 ? 0.74 : 0.36));
+      const panAng = -halfArc + headFrac[frame] * arcVal;
+      const trailStart = Math.max(-halfArc + tailFrac[frame] * arcVal, panAng - Math.min(arcVal, 2.35));
+      const rMid = range * 0.72;
+
+      ctx.globalAlpha = alpha;
+      // Sleek tapered comic motion swoosh (razor-thin tail -> bold behind the swinging pan!)
+      const swSteps = 16;
+      const swSpan = panAng - trailStart;
+      if (swSpan > 0.08) {
+        const outP = [];
+        const inP = [];
+        const maxSw = evo ? 15 : 11.5;
+        for (let s = 0; s <= swSteps; s++) {
+          const f = s / swSteps;
+          const a = trailStart + swSpan * f;
+          const halfW = maxSw * 0.5 * Math.pow(f, 0.85) * (1 - 0.15 * f);
+          outP.push([Math.cos(a) * (rMid + halfW), Math.sin(a) * (rMid + halfW)]);
+          inP.push([Math.cos(a) * (rMid - halfW), Math.sin(a) * (rMid - halfW)]);
+        }
+        ctx.fillStyle = evo ? 'rgba(255, 232, 128, 0.72)' : 'rgba(246, 240, 228, 0.66)';
+        ctx.beginPath();
+        ctx.moveTo(outP[0][0], outP[0][1]);
+        for (let s = 1; s < outP.length; s++) ctx.lineTo(outP[s][0], outP[s][1]);
+        for (let s = inP.length - 1; s >= 0; s--) ctx.lineTo(inP[s][0], inP[s][1]);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp comic ink speed-lines framing the swoosh
+        ctx.strokeStyle = evo ? 'rgba(130, 68, 12, 0.56)' : 'rgba(34, 30, 36, 0.48)';
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.arc(0, 0, rMid + maxSw * 0.68, trailStart + swSpan * 0.15, panAng - 0.04);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, rMid - maxSw * 0.68, trailStart + swSpan * 0.25, panAng - 0.08);
+        ctx.stroke();
+      }
+
+      // Physical Cast-Iron Frying Pan / Golden Master Wok at leading angle!
+      ctx.save();
+      ctx.rotate(panAng);
+      const panR = evo ? 19.5 : 17.5;
+      const panX = rMid + 3;
+      const ink = '#1e1614';
+
+      // Wooden handle extending from fox grip toward pan with hanging eyelet
+      ctx.fillStyle = evo ? '#a85220' : '#7a4522';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(panX - panR - 25, -4.4, 28, 8.8, 3.5) : ctx.rect(panX - panR - 25, -4.4, 28, 8.8);
+      ctx.fill();
+      ctx.stroke();
+      // Hanging hole + rivets
+      ctx.fillStyle = '#241812';
+      ctx.beginPath();
+      ctx.arc(panX - panR - 20.5, 0, 1.9, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = evo ? '#ffe278' : '#a8b2be';
+      ctx.beginPath();
+      ctx.arc(panX - panR - 4.5, -1.6, 1.4, 0, TAU);
+      ctx.arc(panX - panR - 4.5, 1.6, 1.4, 0, TAU);
+      ctx.fill();
+
+      // Opposite helper loop handle on Golden Wok!
+      if (evo) {
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 4.2;
+        ctx.beginPath();
+        ctx.arc(panX + panR + 2, 0, 5.2, -Math.PI * 0.45, Math.PI * 0.45);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffd95a';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(panX + panR + 2, 0, 5.2, -Math.PI * 0.45, Math.PI * 0.45);
+        ctx.stroke();
+      }
+
+      // Heavy outer pan rim
+      ctx.fillStyle = evo ? '#c47b16' : '#2a2e36';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(panX, 0, panR, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+
+      // Recessed inner cooking bowl with metallic sheen gradient
+      const pg = ctx.createRadialGradient(panX - 4.5, -4.5, 2, panX, 0, panR * 0.82);
+      if (evo) {
+        pg.addColorStop(0, '#fff5b0');
+        pg.addColorStop(0.55, '#eab032');
+        pg.addColorStop(1, '#995810');
+      } else {
+        pg.addColorStop(0, '#788290');
+        pg.addColorStop(0.52, '#3c424d');
+        pg.addColorStop(1, '#1d2026');
+      }
+      ctx.fillStyle = pg;
+      ctx.strokeStyle = evo ? '#754108' : '#15181e';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(panX, 0, panR * 0.82, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+
+      // Crisp specular highlight crescent
+      ctx.strokeStyle = evo ? 'rgba(255, 252, 218, 0.80)' : 'rgba(224, 236, 248, 0.56)';
+      ctx.lineWidth = 2.3;
+      ctx.beginPath();
+      ctx.arc(panX, 0, panR * 0.62, -Math.PI * 0.80, -Math.PI * 0.16);
+      ctx.stroke();
+
+      // Comic BONK impact star burst on peak swing frames
+      if (frame === 2 || frame === 3) {
+        ctx.fillStyle = evo ? '#fff3a0' : '#ffe878';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.9;
+        drawStarPath(ctx, panX + panR + 6, 4, 11.5, 4.5, 6, frame * 0.5);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function drawJokeObject(ctx, kind, x, y, opts) {
+    const o = opts || {};
+    const t = Number.isFinite(o.time) ? o.time : 0;
+    const alpha = o.alpha !== undefined ? clamp(o.alpha, 0, 1) : 1;
+    if (alpha <= 0.01) return;
+    const evo = Boolean(o.evolved);
+    const ink = '#281810';
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = alpha;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (kind === 'duck') {
+      const sz = Math.max(16, o.radius || 17);
+      const faceX = (o.vx || 1) < 0 ? -1 : 1;
+      const wob = Math.sin(o.wobble || t * 12) * 0.14;
+      ctx.translate(x, y);
+      // Soft ground shadow
+      ctx.fillStyle = 'rgba(20, 16, 12, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(0, sz * 0.78, sz * 0.85, sz * 0.34, 0, 0, TAU);
+      ctx.fill();
+
+      // Pan-boosted fiery ring (Kitchen Chaos synergy!)
+      if (o.panBoosted) {
+        ctx.strokeStyle = '#ff7b24';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, sz * 1.15, 0, TAU);
+        ctx.stroke();
+      }
+
+      ctx.rotate(wob);
+      ctx.scale(faceX, 1);
+      const s = sz / 17;
+      ctx.scale(s, s);
+
+      // Viking red cape fluttering behind if evolved
+      if (evo) {
+        ctx.fillStyle = '#c92a2a';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-4, -1);
+        ctx.quadraticCurveTo(-18, -5, -22, 6);
+        ctx.quadraticCurveTo(-13, 9, -6, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Plump yellow duck body + cute upturned tail
+      const bg = ctx.createRadialGradient(-2, -4, 2, 0, 4, 17);
+      bg.addColorStop(0, '#fff478');
+      bg.addColorStop(0.55, '#ffd92e');
+      bg.addColorStop(1, '#e69b10');
+      ctx.fillStyle = bg;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-14, 1);
+      ctx.quadraticCurveTo(-16, -6, -10, -4);
+      ctx.quadraticCurveTo(-5, -2, 0, -2);
+      ctx.bezierCurveTo(12, -2, 14, 11, 2, 12);
+      ctx.bezierCurveTo(-10, 13, -16, 8, -14, 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Cozy curved wing
+      ctx.fillStyle = '#f5be18';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(-7, 2);
+      ctx.quadraticCurveTo(2, 0, 4, 6);
+      ctx.quadraticCurveTo(-3, 9, -8, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Round yellow duck head
+      ctx.fillStyle = bg;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(5, -7, 8.2, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+
+      // Orange rubber duck beak
+      ctx.fillStyle = '#ff6e14';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.moveTo(11, -8);
+      ctx.quadraticCurveTo(19, -7, 18, -3.5);
+      ctx.quadraticCurveTo(14, -1.5, 10.5, -4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Glossy eye with sparkle
+      ctx.fillStyle = '#1b1410';
+      ctx.beginPath();
+      ctx.arc(8.2, -9.0, 2.0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(8.9, -9.7, 0.75, 0, TAU);
+      ctx.fill();
+
+      // Glossy rubber highlight on head
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.beginPath();
+      ctx.ellipse(3.0, -11.5, 3.0, 1.4, -0.35, 0, TAU);
+      ctx.fill();
+
+      // Viking horned steel helmet on evolution!
+      if (evo) {
+        // Curved ivory horns
+        ctx.fillStyle = '#fff5dc';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-1, -13);
+        ctx.quadraticCurveTo(-8, -18, -5, -24);
+        ctx.quadraticCurveTo(-2, -19, 2, -15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(10, -13);
+        ctx.quadraticCurveTo(16, -18, 13, -24);
+        ctx.quadraticCurveTo(10, -19, 7, -15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Steel helmet dome + gold band
+        ctx.fillStyle = '#9aa5b4';
+        ctx.beginPath();
+        ctx.arc(5, -11, 8.6, Math.PI, TAU);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#f2c144';
+        ctx.fillRect(-3.6, -13.2, 17.2, 2.8);
+        ctx.strokeRect(-3.6, -13.2, 17.2, 2.8);
+        // Fierce Viking brow
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.moveTo(5.6, -11.6);
+        ctx.lineTo(10.6, -10.2);
+        ctx.stroke();
+      }
+    } else if (kind === 'banana') {
+      const s = Math.max(0.85, (o.radius || 24) / 22);
+      ctx.translate(x, y);
+      ctx.rotate(o.rot || 0);
+      // Soft ground shadow beneath splayed peel
+      ctx.fillStyle = 'rgba(20, 16, 10, 0.30)';
+      ctx.beginPath();
+      ctx.ellipse(0, 8 * s, 19 * s, 7.5 * s, 0, 0, TAU);
+      ctx.fill();
+      ctx.scale(s, s);
+
+      // Chunky classic cartoon 3-petal splayed banana peel!
+      // 1) Back-left curved yellow peel flap (curls outward & slightly up at tip)
+      ctx.fillStyle = '#f5cb22';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-2, -9);
+      ctx.bezierCurveTo(-11, -8, -19, 0, -20, 7);
+      ctx.quadraticCurveTo(-15, 11, -11, 7);
+      ctx.bezierCurveTo(-9, 3, -5, -1, 0, -3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 2) Back-right curved yellow peel flap
+      ctx.fillStyle = '#ffd92e';
+      ctx.beginPath();
+      ctx.moveTo(2, -9);
+      ctx.bezierCurveTo(11, -8, 19, 0, 20, 7);
+      ctx.quadraticCurveTo(15, 11, 11, 7);
+      ctx.bezierCurveTo(9, 3, 5, -1, 0, -3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 3) Creamy inner lining peeking under the front arch
+      ctx.fillStyle = '#fff6cf';
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 7.5, 5.2, 0, 0, TAU);
+      ctx.fill();
+
+      // 4) Plump front-center curled yellow peel tongue
+      ctx.fillStyle = '#ffe844';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-4, -8);
+      ctx.bezierCurveTo(-7, 2, -6, 12, 1, 13);
+      ctx.bezierCurveTo(8, 13, 10, 6, 4, -8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Glossy sunny highlight curve on front petal
+      ctx.strokeStyle = '#fffbe0';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(-1, -4);
+      ctx.quadraticCurveTo(-2, 4, 2, 9);
+      ctx.stroke();
+
+      // Chunky dark brown banana stem tip at apex
+      ctx.fillStyle = '#5c3a1d';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-3.8, -8);
+      ctx.lineTo(-2.5, -15);
+      ctx.lineTo(2.8, -15);
+      ctx.lineTo(3.8, -8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Tiny royal ruby-gold crown perched on stem for evolution!
+      if (evo) {
+        ctx.fillStyle = '#ffd54a';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.moveTo(-7, -14);
+        ctx.lineTo(-8, -22);
+        ctx.lineTo(-3, -18);
+        ctx.lineTo(0, -24);
+        ctx.lineTo(3, -18);
+        ctx.lineTo(8, -22);
+        ctx.lineTo(7, -14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#e62e4d';
+        ctx.beginPath();
+        ctx.arc(0, -17.5, 2.0, 0, TAU);
+        ctx.fill();
+      }
+    } else if (kind === 'slipper') {
+      const s = Math.max(0.85, (o.radius || 18) / 16);
+      ctx.translate(x, y);
+      ctx.rotate(o.spin || 0);
+      ctx.scale(s, s);
+
+      // Motion swoosh ring around spinning slipper
+      ctx.strokeStyle = evo ? 'rgba(255, 224, 92, 0.65)' : 'rgba(255, 232, 240, 0.58)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, 17, 0.4, 2.5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 17, 3.5, 5.6);
+      ctx.stroke();
+
+      // Sturdy outer sole rim
+      ctx.fillStyle = evo ? '#8c5310' : '#4a3128';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 15.5, 8.8, 0, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cozy knitted slipper vamp (red-berry plaid for Grandma, royal gold for Golden Discipline!)
+      const sg = ctx.createLinearGradient(-14, -7, 14, 7);
+      if (evo) {
+        sg.addColorStop(0, '#fff199');
+        sg.addColorStop(0.5, '#f2b82e');
+        sg.addColorStop(1, '#c47914');
+      } else {
+        sg.addColorStop(0, '#e85d7c');
+        sg.addColorStop(0.5, '#c73c5c');
+        sg.addColorStop(1, '#8c223c');
+      }
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.ellipse(1, -0.5, 13.8, 7.2, 0, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cozy stitch / plaid stripes across toe cap
+      ctx.strokeStyle = evo ? 'rgba(255, 250, 212, 0.75)' : 'rgba(255, 226, 234, 0.65)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(4, -6); ctx.lineTo(4, 5);
+      ctx.moveTo(9, -5); ctx.lineTo(9, 4);
+      ctx.stroke();
+
+      // Fluffy cream wool heel cuff & opening
+      ctx.fillStyle = '#3d1e26';
+      ctx.beginPath();
+      ctx.ellipse(-5.5, -0.5, 5.2, 4.0, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = evo ? '#fff6cc' : '#fff3e0';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.ellipse(-2.5, -0.5, 4.2, 7.2, 0, -Math.PI * 0.55, Math.PI * 0.55);
+      ctx.fill();
+      ctx.stroke();
+
+      // Ruby pom-pom / gem on toe
+      ctx.fillStyle = evo ? '#e62445' : '#ffecd2';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(9.5, -0.5, 2.8, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+    } else if (kind === 'puffball') {
+      const hopY = o.hopY || 0;
+      const s = Math.max(0.85, (o.radius || 15) / 15);
+      ctx.translate(x, y);
+      // Ground shadow shrinks nicely as puffball bounces high!
+      const shSc = clamp(1 - hopY / 56, 0.45, 1);
+      ctx.fillStyle = 'rgba(20, 16, 10, 0.30)';
+      ctx.beginPath();
+      ctx.ellipse(0, 6 * s, 14 * s * shSc, 5.5 * s * shSc, 0, 0, TAU);
+      ctx.fill();
+
+      ctx.translate(0, -hopY);
+      ctx.scale(s, s);
+      // Plump woodland puffball pear silhouette
+      const mg = ctx.createRadialGradient(-4, -6, 2, 0, 0, 17);
+      if (evo) {
+        mg.addColorStop(0, '#ebff9e');
+        mg.addColorStop(0.55, '#a8dc4a');
+        mg.addColorStop(1, '#588224');
+      } else {
+        mg.addColorStop(0, '#fff4dc');
+        mg.addColorStop(0.58, '#dec69b');
+        mg.addColorStop(1, '#9c7d52');
+      }
+      ctx.fillStyle = mg;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-7, 10);
+      ctx.bezierCurveTo(-15, 6, -15, -10, 0, -13);
+      ctx.bezierCurveTo(15, -10, 15, 6, 7, 10);
+      ctx.quadraticCurveTo(0, 13, -7, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Cute darker mushroom freckles/warts
+      ctx.fillStyle = evo ? '#5e8f26' : '#96764c';
+      const spots = [[-6, -3, 2.5], [5, -5, 2.2], [7, 2, 2.0], [-4, 4, 2.3], [1, -1, 1.8]];
+      for (let i = 0; i < spots.length; i++) {
+        ctx.beginPath();
+        ctx.arc(spots[i][0], spots[i][1], spots[i][2], 0, TAU);
+        ctx.fill();
+      }
+
+      // Top spore vent puffing lime-olive spores!
+      ctx.fillStyle = '#6c9c24';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(0, -12, 4.5, 2.2, 0, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#c4f25a';
+      ctx.beginPath();
+      ctx.arc(-4, -17, 2.4, 0, TAU);
+      ctx.arc(3.5, -19, 2.0, 0, TAU);
+      ctx.arc(0, -15.5, 2.6, 0, TAU);
+      ctx.fill();
+    } else if (kind === 'spore_cloud') {
+      const r = Math.max(24, o.radius || 68);
+      ctx.translate(x, y);
+      ctx.rotate(o.rot || 0);
+
+      // Painterly multi-lobe olive-lime Ghibli spore mist (normal blend!)
+      const cg = ctx.createRadialGradient(0, 0, r * 0.12, 0, 0, r);
+      if (evo) {
+        cg.addColorStop(0, 'rgba(182, 238, 72, 0.56)');
+        cg.addColorStop(0.65, 'rgba(128, 196, 52, 0.42)');
+        cg.addColorStop(1, 'rgba(84, 140, 38, 0.0)');
+      } else {
+        cg.addColorStop(0, 'rgba(168, 214, 78, 0.50)');
+        cg.addColorStop(0.65, 'rgba(116, 166, 56, 0.36)');
+        cg.addColorStop(1, 'rgba(80, 120, 42, 0.0)');
+      }
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, TAU);
+      ctx.fill();
+
+      // Fluffy scalloped cloud puffs around ring
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * TAU;
+        const lx = Math.cos(a) * r * 0.52;
+        const ly = Math.sin(a) * r * 0.52;
+        const lr = r * (0.32 + (i % 2) * 0.08);
+        ctx.fillStyle = evo ? 'rgba(186, 238, 86, 0.34)' : 'rgba(164, 206, 82, 0.30)';
+        ctx.strokeStyle = 'rgba(66, 94, 34, 0.36)';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(lx, ly, lr, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      }
+      // Floating spore dots inside
+      ctx.fillStyle = evo ? '#e8ff8c' : '#d6f27e';
+      for (let i = 0; i < 9; i++) {
+        const a = i * 2.399 + t * 0.8;
+        const d = r * (0.18 + ((i * 0.17) % 0.58));
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * d, Math.sin(a) * d, 2.4 + (i % 2), 0, TAU);
+        ctx.fill();
+      }
+    } else if (kind === 'broom') {
+      ctx.translate(x, y);
+      // Soft ground shadow
+      ctx.fillStyle = 'rgba(20, 16, 10, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(0, 16, 18, 7, 0, 0, TAU);
+      ctx.fill();
+
+      ctx.rotate((o.angle || 0) + Math.sin(t * 14) * 0.14);
+      const s = evo ? 1.22 : 1.05;
+      ctx.scale(s, s);
+
+      // Wind-swirl motion arcs behind sweeping bristles!
+      ctx.strokeStyle = evo ? 'rgba(255, 236, 148, 0.72)' : 'rgba(246, 238, 220, 0.62)';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(-6, 10, 20, 1.9, 3.3);
+      ctx.stroke();
+
+      // Long oak wooden broomstick handle
+      ctx.fillStyle = '#9c5f2c';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-3, -28);
+      ctx.lineTo(3, -28);
+      ctx.lineTo(3.5, 4);
+      ctx.lineTo(-3.5, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Handle highlight
+      ctx.strokeStyle = '#cf9254';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-1, -25);
+      ctx.lineTo(-1, 1);
+      ctx.stroke();
+
+      // Flared golden straw bristles fan
+      const sg = ctx.createLinearGradient(0, 2, 0, 26);
+      sg.addColorStop(0, evo ? '#ffe57a' : '#e8be4e');
+      sg.addColorStop(1, evo ? '#f2a424' : '#b88224');
+      ctx.fillStyle = sg;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-6, 2);
+      ctx.lineTo(6, 2);
+      ctx.lineTo(15, 25);
+      ctx.lineTo(7, 23);
+      ctx.lineTo(2, 27);
+      ctx.lineTo(-4, 24);
+      ctx.lineTo(-10, 27);
+      ctx.lineTo(-15, 23);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Hand-inked straw bristle texture lines
+      ctx.strokeStyle = 'rgba(66, 40, 14, 0.65)';
+      ctx.lineWidth = 1.4;
+      for (const sx of [-7, -2, 3, 8]) {
+        ctx.beginPath();
+        ctx.moveTo(sx * 0.45, 6);
+        ctx.lineTo(sx, 23);
+        ctx.stroke();
+      }
+
+      // Crimson (or royal gold for Evo) binding ribbon bow!
+      ctx.fillStyle = evo ? '#ffd54a' : '#d9323c';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.rect(-7.5, 1, 15, 5.5);
+      ctx.fill();
+      ctx.stroke();
+      // Cute fluttering ribbon tails
+      ctx.beginPath();
+      ctx.moveTo(6, 3.5);
+      ctx.lineTo(14, 0);
+      ctx.lineTo(12, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (kind === 'pancake') {
+      const bob = Math.sin(t * 4.5 + (o.seed || 0)) * 2.5;
+      ctx.translate(x, y + bob);
+      // Shadow
+      ctx.fillStyle = 'rgba(20, 14, 8, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(0, 7 - bob * 0.4, 15, 7, 0, 0, TAU);
+      ctx.fill();
+      // Fluffy stacked golden pancakes
+      ctx.fillStyle = '#c97e24';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(0, 3, 14, 8.2, 0, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f2b84b';
+      ctx.beginPath();
+      ctx.ellipse(0, -1, 13.5, 7.8, 0, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      // Melting butter pat + forest berry on top
+      ctx.fillStyle = '#fff3a0';
+      ctx.lineWidth = 1.7;
+      ctx.fillRect(-4.5, -5.5, 9, 5.5);
+      ctx.strokeRect(-4.5, -5.5, 9, 5.5);
+      ctx.fillStyle = '#e0314b';
+      ctx.beginPath();
+      ctx.arc(5, -4, 3.2, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+    } else if (kind === 'deflected') {
+      const rad = Math.max(10, o.radius || 13);
+      ctx.translate(x, y);
+      ctx.rotate(o.angle || 0);
+      ctx.fillStyle = '#ffe866';
+      ctx.strokeStyle = '#3b200a';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, rad * 0.78, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(rad * 0.16, -rad * 0.12, rad * 0.34, 0, TAU);
+      ctx.fill();
+      // Parry chevron shock arcs behind reflected shot
+      ctx.strokeStyle = '#fff5b0';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(-rad * 0.25, 0, rad * 1.05, Math.PI * 0.65, Math.PI * 1.35);
+      ctx.stroke();
+    } else if (kind === 'dizzy_stars') {
+      const rad = Math.max(12, o.radius || 16);
+      const confused = Boolean(o.confused);
+      ctx.translate(x, y);
+      // Faint dotted orbit halo
+      ctx.strokeStyle = confused ? 'rgba(184, 240, 82, 0.55)' : 'rgba(255, 232, 92, 0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rad, rad * 0.36, 0, 0, TAU);
+      ctx.stroke();
+      for (let k = 0; k < 3; k++) {
+        const a = t * 5.2 + (k / 3) * TAU;
+        const sx = Math.cos(a) * rad;
+        const sy = Math.sin(a) * rad * 0.36;
+        ctx.fillStyle = confused ? (k % 2 ? '#c4f558' : '#ffe870') : '#ffe44c';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.6;
+        drawStarPath(ctx, sx, sy, 5.2, 2.3, 5, t * 4 + k);
+        ctx.fill();
+        ctx.stroke();
+      }
     }
 
     ctx.restore();
@@ -7769,7 +8492,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Public API Export (36 methods)
+  // Public API Export (37 methods)
   // ---------------------------------------------------------------------------
   global.LisekVFX = {
     init,
@@ -7804,6 +8527,7 @@
     drawSpellComet,
     drawSpellPrism,
     drawMeleeSlash,
+    drawJokeObject,
     drawSynergyNova,
     drawEvolutionAura,
     drawShrineCircle,

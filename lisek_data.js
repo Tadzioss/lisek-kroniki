@@ -1026,18 +1026,238 @@
         { sweeps: 1, damage: 74, cooldown: 1.02, radius: 144, arcRad: 4.15, knockback: 360 },
         { sweeps: 1, damage: 86, cooldown: 0.94, radius: 164, arcRad: 5.75, knockback: 400 }
       ]
+    },
+
+    skillet: {
+      id: 'skillet',
+      name: 'Patelnia Borsuka',
+      icon: '🍳',
+      color: '#cfd6e2',
+      glowColor: 'rgba(207, 214, 226, 0.50)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: 'honeyheart',
+      evolutionId: 'golden_wok',
+      shortDesc: 'Pożyczona z kuchni Borsuka! Ciężki cios „BONK!” ogłusza wrogów i odbija ich pociski jak paletka!',
+      levelDescs: [
+        'Twarde „BONK!” żeliwną patelnią przed Liskiem — ogłusza wrogów (0.65s) i odbija wrogie pociski!',
+        'Większa patelnia, dłuższe ogłuszenie (0.8s) i +24% obrażeń.',
+        'Szybszy zamach, szerszy łuk (130°) i 3.5× obrażenia odbitych pocisków!',
+        'Podwójny oburęczny zamach patelnią (przód + bok) z mocnym odrzutem!',
+        'Mistrzowski grzmot patelnią: 1.0s ogłuszenia, ogromne obrażenia i pełna obrona przed pociskami!'
+      ],
+      stats: [
+        { swings: 1, damage: 48, cooldown: 1.38, range: 102, arcWidth: 1.45, stunDur: 0.65, knockback: 250, deflectMult: 3.0 },
+        { swings: 1, damage: 60, cooldown: 1.28, range: 118, arcWidth: 1.75, stunDur: 0.80, knockback: 285, deflectMult: 3.2 },
+        { swings: 1, damage: 74, cooldown: 1.18, range: 132, arcWidth: 2.25, stunDur: 0.88, knockback: 320, deflectMult: 3.5 },
+        { swings: 2, damage: 84, cooldown: 1.10, range: 146, arcWidth: 2.55, stunDur: 0.95, knockback: 350, deflectMult: 3.8 },
+        { swings: 2, damage: 102, cooldown: 1.00, range: 162, arcWidth: 2.95, stunDur: 1.05, knockback: 390, deflectMult: 4.2 }
+      ]
+    },
+
+    duck: {
+      id: 'duck',
+      name: 'Gumowa Kaczuszka',
+      icon: '🦆',
+      color: '#ffe042',
+      glowColor: 'rgba(255, 224, 66, 0.56)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: 'windcloak',
+      evolutionId: 'viking_ducks',
+      shortDesc: 'Znaleziona w strumyku! Odbija się rykoszetem od krawędzi ekranu, ścian i drzew z piskiem „KWAK!” — każde odbicie ją wzmacnia!',
+      levelDescs: [
+        'Wypuszcza gumową kaczuszkę odbijającą się 5× po planszy (+22% dmg za każde odbicie!).',
+        'Więcej odbić (7×), wyższa prędkość i +25% obrażeń bazowych.',
+        '2 piszczące kaczuszki naraz rozbijające się między przeszkodami!',
+        'Kaczuszki są większe, odbijają się 9× i mocniej odrzucają wrogów!',
+        '3 turbo-kaczuszki (11 odbić każda) zamieniające ekran w szalony pinball!'
+      ],
+      stats: [
+        { count: 1, damage: 28, cooldown: 1.95, speed: 375, bounces: 5, radius: 17, bounceDmgPct: 0.22 },
+        { count: 1, damage: 35, cooldown: 1.80, speed: 410, bounces: 7, radius: 19, bounceDmgPct: 0.24 },
+        { count: 2, damage: 40, cooldown: 1.68, speed: 435, bounces: 7, radius: 20, bounceDmgPct: 0.25 },
+        { count: 2, damage: 48, cooldown: 1.54, speed: 465, bounces: 9, radius: 22, bounceDmgPct: 0.28 },
+        { count: 3, damage: 56, cooldown: 1.40, speed: 495, bounces: 11, radius: 24, bounceDmgPct: 0.30 }
+      ]
+    },
+
+    banana: {
+      id: 'banana',
+      name: 'Skórka od Banana',
+      icon: '🍌',
+      color: '#ffe458',
+      glowColor: 'rgba(255, 228, 88, 0.54)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: 'dustpouch',
+      evolutionId: 'royal_slip',
+      shortDesc: 'Wypadła wędrownemu kupcowi! Wróg, który na nią wejdzie, wywraca się i ślizga jak kula do kręgli, taranując innych!',
+      levelDescs: [
+        'Lisek rzuca za siebie skórkę banana — poślizgnięty wróg sunie i taranuje kolegów na swojej drodze!',
+        '2 skórki naraz, dłuższy poślizg i +28% obrażeń zderzeniowych w kręgle.',
+        'Szybsze rzucanie, większa strefa poślizgu i dłuższy czas leżenia na ziemi.',
+        '3 skórki tworzące śliską pułapkę z potężnym impetem zderzeń!',
+        '4 złote skórki banana zamieniające pogoń hordy w totalną kręgielnię!'
+      ],
+      stats: [
+        { count: 1, damage: 34, slipDmg: 46, cooldown: 1.75, radius: 24, life: 9.0, slipDur: 0.80, slipSpeed: 420 },
+        { count: 2, damage: 42, slipDmg: 58, cooldown: 1.62, radius: 27, life: 10.5, slipDur: 0.90, slipSpeed: 455 },
+        { count: 2, damage: 50, slipDmg: 72, cooldown: 1.48, radius: 30, life: 11.5, slipDur: 1.00, slipSpeed: 490 },
+        { count: 3, damage: 58, slipDmg: 86, cooldown: 1.36, radius: 32, life: 12.5, slipDur: 1.08, slipSpeed: 525 },
+        { count: 4, damage: 70, slipDmg: 104, cooldown: 1.24, radius: 35, life: 14.0, slipDur: 1.18, slipSpeed: 560 }
+      ]
+    },
+
+    slipper: {
+      id: 'slipper',
+      name: 'Kapeć Babci',
+      icon: '👟',
+      color: '#f27988',
+      glowColor: 'rgba(242, 121, 136, 0.56)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: 'powercrystal',
+      evolutionId: 'golden_slippers',
+      shortDesc: 'Przed kapciem nie uciekniesz! Zawsze namierza bossa lub najsilniejszego wroga (ignoruje ściany) z gwarantowanym krytem „KLAP!”',
+      levelDescs: [
+        'Obracający się kapeć bezbłędnie trafia najgroźniejszego wroga na ekranie ze 100% krytem!',
+        'Szybszy lot, +32% obrażeń i odbija się jeszcze w drugiego wroga!',
+        'Krótszy czas odnowienia i potężniejsze klapnięcie przeciwko bossom i elitom!',
+        'Rzut 2 kapciami naraz (lewy + prawy!) przeskakującymi między elitami.',
+        'Salwa 2 ekspresowych kapci (3 trafienia każdy) — koszmar każdego bossa!'
+      ],
+      stats: [
+        { count: 1, damage: 46, cooldown: 1.95, speed: 590, chains: 1, radius: 18, vulnDur: 0, vulnPct: 0 },
+        { count: 1, damage: 60, cooldown: 1.80, speed: 635, chains: 2, radius: 19, vulnDur: 0, vulnPct: 0 },
+        { count: 1, damage: 76, cooldown: 1.62, speed: 680, chains: 2, radius: 21, vulnDur: 2.0, vulnPct: 0.12 },
+        { count: 2, damage: 84, cooldown: 1.52, speed: 710, chains: 2, radius: 22, vulnDur: 2.5, vulnPct: 0.16 },
+        { count: 2, damage: 104, cooldown: 1.38, speed: 750, chains: 3, radius: 24, vulnDur: 3.0, vulnPct: 0.20 }
+      ]
+    },
+
+    puffball: {
+      id: 'puffball',
+      name: 'Skacząca Purchawka',
+      icon: '🍄',
+      color: '#a8de68',
+      glowColor: 'rgba(168, 222, 104, 0.54)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: 'moonamulet',
+      evolutionId: 'mega_puffball',
+      shortDesc: 'Prawdziwa leśna purchawka! Podskakuje po wrogach z dźwiękiem „PUF!” i zostawia chmury zarodników, które spowalniają i dezorientują!',
+      levelDescs: [
+        'Lisek kopie grzyba-purchawkę (2 podskoki), który zostawia chmury zarodników spowalniające i mącące w głowach.',
+        '3 podskoki, szersze chmury i +28% obrażeń w czasie.',
+        '2 purchawki naraz zasnuwające okolicę zieloną mgiełką zarodników!',
+        'Większe chmury (4 podskoki) utrzymujące się dłużej i mocniej dezorientujące wrogów.',
+        '3 skaczące purchawki zamieniające polanę w gęsty, obezwładniający obłok zarodników!'
+      ],
+      stats: [
+        { count: 1, damage: 24, cloudDps: 18, cooldown: 2.05, hops: 2, cloudRadius: 68, cloudDur: 3.2, speed: 340 },
+        { count: 1, damage: 30, cloudDps: 24, cooldown: 1.90, hops: 3, cloudRadius: 80, cloudDur: 3.6, speed: 360 },
+        { count: 2, damage: 35, cloudDps: 30, cooldown: 1.78, hops: 3, cloudRadius: 88, cloudDur: 4.0, speed: 380 },
+        { count: 2, damage: 42, cloudDps: 38, cooldown: 1.64, hops: 4, cloudRadius: 98, cloudDur: 4.4, speed: 400 },
+        { count: 3, damage: 50, cloudDps: 46, cooldown: 1.50, hops: 4, cloudRadius: 110, cloudDur: 4.8, speed: 420 }
+      ]
+    },
+
+    broom: {
+      id: 'broom',
+      name: 'Zbuntowana Miotła',
+      icon: '🧹',
+      color: '#e6b873',
+      glowColor: 'rgba(230, 184, 115, 0.52)',
+      maxLevel: 5,
+      kind: 'weapon',
+      pairPassiveId: 'magnet',
+      evolutionId: 'tidy_tornado',
+      shortDesc: 'Ożywiona miotła sama lata wokół Liska, zamiata wrogów na jedną ciasną kupkę i podmiata kryształki XP prosto pod łapki!',
+      levelDescs: [
+        'Miotła krąży wokół Liska, zadaje obrażenia, zgarnia pobliskie XP i zamiata wrogów do kupy.',
+        'Szybsze obroty, szerszy zasięg zamiatania (+25%) i +26% obrażeń.',
+        '2 zbuntowane miotły sprzątające wrogów i kryształki po obu stronach!',
+        'Jeszcze mocniejsze grupowanie wrogów + wciąganie jagód i XP z daleka.',
+        '3 wściekłe miotły robiące błyskawiczny porządek na całej polanie!'
+      ],
+      stats: [
+        { count: 1, damage: 22, orbitRadius: 96, orbitSpeed: 2.75, hitRadius: 30, pullRadius: 135, hitCd: 0.42 },
+        { count: 1, damage: 28, orbitRadius: 108, orbitSpeed: 3.15, hitRadius: 34, pullRadius: 165, hitCd: 0.38 },
+        { count: 2, damage: 34, orbitRadius: 118, orbitSpeed: 3.45, hitRadius: 36, pullRadius: 195, hitCd: 0.35 },
+        { count: 2, damage: 42, orbitRadius: 128, orbitSpeed: 3.85, hitRadius: 40, pullRadius: 230, hitCd: 0.31 },
+        { count: 3, damage: 50, orbitRadius: 138, orbitSpeed: 4.25, hitRadius: 44, pullRadius: 270, hitCd: 0.27 }
+      ]
     }
   };
 
   const WEAPONS_LIST = Object.values(WEAPONS);
 
   /* ==========================================================================
-     5B. SYSTEM ODBLOKOWYWANIA BRONI ZA OSIĄGNIĘCIA (7 STARTOWYCH + 7 DO ODKRYCIA)
+     5B. SYSTEM ODBLOKOWYWANIA BRONI ZA OSIĄGNIĘCIA (9 STARTOWYCH + 11 DO ODKRYCIA)
   ========================================================================== */
 
-  const DEFAULT_UNLOCKED_WEAPONS = ['starfall', 'fireflies', 'boomerang', 'dewnova', 'acorns', 'claws', 'tailwhip'];
+  const DEFAULT_UNLOCKED_WEAPONS = ['starfall', 'fireflies', 'boomerang', 'dewnova', 'acorns', 'claws', 'tailwhip', 'skillet', 'duck'];
 
   const WEAPON_UNLOCK_RULES = {
+    banana: {
+      weaponId: 'banana',
+      requirementText: 'Przetrwaj 2 minuty w wyprawie lub pokonaj łącznie 60 wrogów',
+      shortReq: '2 min lub 60 zabójstw',
+      progress: (s, live) => {
+        const bestSec = Math.max(Number(s?.stats?.bestSurvivalSec) || 0, Number(live?.timeSec) || 0);
+        const kills = (Number(s?.stats?.totalKills) || 0) + (Number(live?.kills) || 0);
+        if (bestSec >= 120 || kills >= 60) return { current: 60, target: 60, label: 'Odblokowano!' };
+        return (bestSec / 120) >= (kills / 60)
+          ? { current: Math.floor(bestSec), target: 120, label: `${Math.floor(bestSec / 60)}m ${Math.floor(bestSec % 60)}s / 2m` }
+          : { current: kills, target: 60, label: `${kills}/60 wrogów` };
+      },
+      check: (s, live) =>
+        Math.max(Number(s?.stats?.bestSurvivalSec) || 0, Number(live?.timeSec) || 0) >= 120 ||
+        (Number(s?.stats?.totalKills) || 0) + (Number(live?.kills) || 0) >= 60
+    },
+    slipper: {
+      weaponId: 'slipper',
+      requirementText: 'Osiągnij Poz. 5 w wyprawie lub pokonaj 1 Bossa (Kapeć Babci nie wybacza!)',
+      shortReq: 'Poz. 5 lub 1 Boss',
+      progress: (s, live) => {
+        const lvl = Math.max(Number(s?.stats?.bestLevel) || 0, Number(live?.level) || 0);
+        const bosses = (Number(s?.stats?.totalBossKills) || 0) + (Number(live?.bossKills) || 0);
+        if (lvl >= 5 || bosses >= 1) return { current: 5, target: 5, label: 'Odblokowano!' };
+        return { current: Math.min(5, lvl), target: 5, label: `Poz. ${lvl}/5` };
+      },
+      check: (s, live) =>
+        Math.max(Number(s?.stats?.bestLevel) || 0, Number(live?.level) || 0) >= 5 ||
+        (Number(s?.stats?.totalBossKills) || 0) + (Number(live?.bossKills) || 0) >= 1
+    },
+    puffball: {
+      weaponId: 'puffball',
+      requirementText: 'Otwórz 1 Skrzynię Skarbów lub oczyść 1 Kapliczkę Runiczną',
+      shortReq: '1 Skrzynia lub Kapliczka',
+      progress: (s, live) => {
+        const n =
+          (Number(s?.stats?.chestsOpened) || 0) + (Number(live?.chestsOpened) || 0) +
+          (Number(s?.stats?.shrinesCleared) || 0) + (Number(live?.shrinesCleared) || 0);
+        return { current: Math.min(1, n), target: 1, label: `${Math.min(1, n)}/1 odkrycie` };
+      },
+      check: (s, live) =>
+        (Number(s?.stats?.chestsOpened) || 0) + (Number(live?.chestsOpened) || 0) +
+        (Number(s?.stats?.shrinesCleared) || 0) + (Number(live?.shrinesCleared) || 0) >= 1
+    },
+    broom: {
+      weaponId: 'broom',
+      requirementText: 'Osiągnij Poz. 6 w wyprawie lub kup 1 towar u Borsuka-Alchemika',
+      shortReq: 'Poz. 6 lub zakup u Borsuka',
+      progress: (s, live) => {
+        const lvl = Math.max(Number(s?.stats?.bestLevel) || 0, Number(live?.level) || 0);
+        const buy = (Number(s?.stats?.merchantPurchases) || 0) + (Number(live?.merchantPurchases) || 0);
+        if (lvl >= 6 || buy >= 1) return { current: 6, target: 6, label: 'Odblokowano!' };
+        return { current: Math.min(6, lvl), target: 6, label: `Poz. ${lvl}/6` };
+      },
+      check: (s, live) =>
+        Math.max(Number(s?.stats?.bestLevel) || 0, Number(live?.level) || 0) >= 6 ||
+        (Number(s?.stats?.merchantPurchases) || 0) + (Number(live?.merchantPurchases) || 0) >= 1
+    },
     lightning: {
       weaponId: 'lightning',
       requirementText: 'Osiągnij serię COMBO ×25 podczas wyprawy',
@@ -1457,13 +1677,91 @@
       kind: 'evolution',
       description: 'Podwójny 360° wir dziewięciu puszystych ogonów rozrzuca wrogów na boki w tumanie liści i wyzwala wtórne uderzenia wichru!',
       stats: { sweeps: 3, damage: 112, cooldown: 0.82, radius: 230, arcRad: 6.28, knockback: 450 }
+    },
+
+    golden_wok: {
+      id: 'golden_wok',
+      name: 'Złoty Wok Mistrza',
+      icon: '👨‍🍳',
+      color: '#ffd966',
+      glowColor: 'rgba(255, 217, 102, 0.78)',
+      weaponId: 'skillet',
+      passiveId: 'honeyheart',
+      kind: 'evolution',
+      description: 'Potężny obrót złotym wokiem 360° ogłusza wrogów, odbija wszystkie wrogie pociski z 5× obrażeniami i rozrzuca gorące leśne placki leczące HP!',
+      stats: { swings: 2, damage: 138, cooldown: 0.88, range: 195, arcWidth: 6.28, stunDur: 1.25, knockback: 430, deflectMult: 5.0, pancakeHeal: 5 }
+    },
+
+    viking_ducks: {
+      id: 'viking_ducks',
+      name: 'Flota Kaczek Wikingów',
+      icon: '🛁',
+      color: '#ffeb5c',
+      glowColor: 'rgba(255, 235, 92, 0.78)',
+      weaponId: 'duck',
+      passiveId: 'windcloak',
+      kind: 'evolution',
+      description: '5 bojowych kaczek w rogatych hełmach wikingów rykoszetuje bez opamiętania po całej arenie (16 odbić każda), przyspieszając i miażdżąc wszystko po drodze!',
+      stats: { count: 5, damage: 78, cooldown: 1.22, speed: 560, bounces: 16, radius: 27, bounceDmgPct: 0.34 }
+    },
+
+    royal_slip: {
+      id: 'royal_slip',
+      name: 'Królewski Tor Poślizgu',
+      icon: '🍌',
+      color: '#fff06b',
+      glowColor: 'rgba(255, 240, 107, 0.78)',
+      weaponId: 'banana',
+      passiveId: 'dustpouch',
+      kind: 'evolution',
+      description: 'Królewska salwa 6 śliskich skórek zmienia polanę w komiczną kręgielnię — poślizgnięci wrogowie lecą jak rakiety i rozbijają całe zastępy łańcuchowo!',
+      stats: { count: 6, damage: 92, slipDmg: 150, cooldown: 1.05, radius: 42, life: 16.0, slipDur: 1.45, slipSpeed: 640 }
+    },
+
+    golden_slippers: {
+      id: 'golden_slippers',
+      name: 'Złote Klapki Dyscypliny',
+      icon: '🩴',
+      color: '#ffbe66',
+      glowColor: 'rgba(255, 190, 102, 0.80)',
+      weaponId: 'slipper',
+      passiveId: 'powercrystal',
+      kind: 'evolution',
+      description: 'Podwójna salwa złotych klapków z bezlitosnym „KLAP!”: 100% kryty, 4 przeskoki między bossami/elitami i rozbicie pancerza (+35% dmg ze wszystkich źródeł)!',
+      stats: { count: 3, damage: 138, cooldown: 1.12, speed: 840, chains: 4, radius: 26, vulnDur: 4.5, vulnPct: 0.35 }
+    },
+
+    mega_puffball: {
+      id: 'mega_puffball',
+      name: 'Megapurchawka Gigant',
+      icon: '💨',
+      color: '#9cf268',
+      glowColor: 'rgba(156, 242, 104, 0.76)',
+      weaponId: 'puffball',
+      passiveId: 'moonamulet',
+      kind: 'evolution',
+      description: 'Gigantyczne grzyby-purchawki taranują hordę (6 podskoków!) i zalewają arenę gęstą chmurą oszałamiających zarodników!',
+      stats: { count: 3, damage: 78, cloudDps: 74, cooldown: 1.25, hops: 6, cloudRadius: 145, cloudDur: 6.0, speed: 450 }
+    },
+
+    tidy_tornado: {
+      id: 'tidy_tornado',
+      name: 'Trąba Porządkowa',
+      icon: '🌀',
+      color: '#ffd98c',
+      glowColor: 'rgba(255, 217, 140, 0.76)',
+      weaponId: 'broom',
+      passiveId: 'magnet',
+      kind: 'evolution',
+      description: '4 zaczarowane miotły wirują z huraganową prędkością, wsysają cały XP i jagody z ekranu i zamiatają hordę w jedną kupkę!',
+      stats: { count: 4, damage: 78, orbitRadius: 162, orbitSpeed: 5.4, hitRadius: 52, pullRadius: 360, hitCd: 0.20 }
     }
   };
 
   const EVOLUTIONS_LIST = Object.values(EVOLUTIONS);
 
   /* ==========================================================================
-     7B. 5 SYNERGII ŻYWIOŁÓW I STYLÓW (AKTYWNE AUTOMATYCZNIE PO ZDOBYCIU PARY BRONI!)
+     7B. 7 SYNERGII ŻYWIOŁÓW I STYLÓW (AKTYWNE AUTOMATYCZNIE PO ZDOBYCIU PARY BRONI!)
   ========================================================================== */
 
   const SYNERGIES = [
@@ -1511,6 +1809,24 @@
       color: '#ff9c66',
       shortDesc: 'Zamach Ogonem rozrywa trafionych dodatkowym cięciem Pazurków (+30% odrzutu)!',
       description: 'Drapieżna kombinacja walki wręcz: każdy Zamach Ogonem wzmacnia odrzut o +30% i nakłada głębokie rozcięcie Lisich Pazurków na wszystkich odepchniętych wrogów!'
+    },
+    {
+      id: 'kitchen_chaos',
+      name: 'Kaczy Kocioł',
+      icon: '🍳🦆',
+      weapons: ['skillet', 'duck'],
+      color: '#ffe470',
+      shortDesc: 'Patelnia podbija Kaczuszki z +60% prędkością i podwójnymi obrażeniami!',
+      description: 'Gdy zamach Patelni Borsuka minie Gumową Kaczuszkę, dostaje ona turbodoładowanie „KLAPS PATELNIĄ!” — +60% prędkości i ×2 obrażenia!'
+    },
+    {
+      id: 'clean_sweep',
+      name: 'Wielkie Sprzątanie',
+      icon: '🍌🧹',
+      weapons: ['banana', 'broom'],
+      color: '#e8eb78',
+      shortDesc: 'Poślizg na Bananach w zasięgu Miotły zadaje +50% obrażeń kręgielnianych i sypie XP!',
+      description: 'Zbuntowana Miotła podkręca każdy poślizg na Skórce Banana o +50% obrażeń zderzeniowych i wytrząsa z wrogów dodatkowe kryształki XP!'
     }
   ];
 
