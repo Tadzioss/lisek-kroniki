@@ -860,7 +860,7 @@
       miniBossId: 'crystal_dragon',
       secondMiniBossId: 'autumn_ent',
       finalBossId: 'aurora_queen',
-      difficultyMult: 2.78,
+      difficultyMult: 2.45,
       stardustMult: 2.25,
       xpMult: 1.18,
       enemyPool: ['spider', 'bat', 'yeti_cub', 'ice_spirit', 'golem', 'crystal_wisp', 'crow', 'beetle_tank'],
@@ -891,7 +891,7 @@
       miniBossId: 'crystal_dragon',
       secondMiniBossId: 'aurora_queen',
       finalBossId: 'astral_phoenix',
-      difficultyMult: 4.15,
+      difficultyMult: 3.10,
       stardustMult: 2.75,
       xpMult: 1.25,
       // Kolejność = tempo odblokowania w trakcie wyprawy: lekkie stwory na start, ciężkie konstrukty pod koniec
