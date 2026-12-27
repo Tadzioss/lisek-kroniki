@@ -23,6 +23,12 @@
   const MOB_HP_BOOST = 0.9;        // dodatkowe HP zwykłych wrogów w drugiej części wyprawy (+90%)
   const MOB_HP_BOOST_FROM = 0.25;  // początek narastania (ułamek czasu wyprawy)
   const MOB_HP_BOOST_TO = 0.65;    // od tego momentu pełna wartość
+  // Krainy I i II: mocniej i wcześniej (ok. 2.–5. minuty)
+  const EARLY_HP_BOOST = 1.6;      // +160% HP zwykłych wrogów
+  const EARLY_FROM = 0.15;
+  const EARLY_TO = 0.40;
+  const EARLY_ELITE_HP = 2.0;      // elity dodatkowo x2
+  const EARLY_DMG_BOOST = 0.35;    // +35% obrażeń wrogów
 
   /* ==========================================================================
      NARZĘDZIA MATEMATYCZNE I DETERMINISTYCZNY HASH ŚWIATA
@@ -606,7 +612,7 @@
       const w = (typeof window !== 'undefined' && window.innerWidth) || this.canvas.width || 1280;
       const h = (typeof window !== 'undefined' && window.innerHeight) || this.canvas.height || 720;
       const rawDpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-      this.dpr = clamp(rawDpr, 1, 2);
+      this.dpr = clamp(rawDpr, 1, this.dprCap || 2);
       this.viewW = Math.max(320, Math.round(w));
       this.viewH = Math.max(240, Math.round(h));
 
@@ -835,6 +841,28 @@
       this.rafId = requestAnimationFrame(this._boundLoop);
     }
 
+    // Gdy gra przez ok. 3 s trzyma mniej niż ~45 FPS, obniż rozdzielczość, a potem efekty.
+    // Działa tylko na czas tego uruchomienia i nie nadpisuje ustawień gracza.
+    _autoPerf(dt) {
+      if (this.modeState !== 'playing') return;
+      this._perfTime = (this._perfTime || 0) + dt;
+      this._perfFrames = (this._perfFrames || 0) + 1;
+      if (this._perfTime < 3) return;
+      const avg = this._perfTime / this._perfFrames;
+      this._perfTime = 0;
+      this._perfFrames = 0;
+      if (avg < 0.022) return;
+      const cap = this.dprCap || 2;
+      if (this.dpr > 1.5 && cap > 1.5) this.dprCap = 1.5;
+      else if (this.dpr > 1.15 && cap > 1.15) this.dprCap = 1.15;
+      else {
+        const gl = this.glRenderer;
+        if (gl && gl.getQuality && gl.getQuality() === 'ultra') gl.setQuality('medium');
+        return;
+      }
+      this._handleResize();
+    }
+
     _loop(ts) {
       const now = Number.isFinite(ts) ? ts / 1000 : nowSec();
       let dt = now - this.lastFrameTime;
@@ -843,6 +871,7 @@
       dt = Math.min(dt, 0.05);
 
       this._pollGamepad();
+      this._autoPerf(dt);
       this.step(dt);
       this.render();
 
@@ -5795,9 +5824,13 @@
         ? (1 + Math.min(0.45, (metaOffense - 1.35) * 0.45))
         : 1.0;
       const boostT = clamp((prog - MOB_HP_BOOST_FROM) / (MOB_HP_BOOST_TO - MOB_HP_BOOST_FROM), 0, 1);
-      const lateHpBoost = 1 + MOB_HP_BOOST * boostT;
+      const early = stgIdx <= 1;
+      const earlyT = early ? clamp((prog - EARLY_FROM) / (EARLY_TO - EARLY_FROM), 0, 1) : 0;
+      const lateHpBoost = early
+        ? (1 + EARLY_HP_BOOST * earlyT) * (o.isElite ? 1 + (EARLY_ELITE_HP - 1) * earlyT : 1)
+        : 1 + MOB_HP_BOOST * boostT;
       const hpScale = lateHpBoost * timeScale * (r.stage.difficultyMult || 1) * (o.hpMult || 1) * (dm.enemyHpMult || 1) * dmHpPressure * evoMobScale * powerAdapt * shrineStage1Hp;
-      const dmgScale = (1 + prog * 0.95 + prog * prog * 0.50) * Math.pow(r.stage.difficultyMult || 1, 0.72) * (dm.enemyDmgMult || 1) * dmDmgPressure * (rb.pactEnemyDmgMult || 1);
+      const dmgScale = (1 + EARLY_DMG_BOOST * earlyT) * (1 + prog * 0.95 + prog * prog * 0.50) * Math.pow(r.stage.difficultyMult || 1, 0.72) * (dm.enemyDmgMult || 1) * dmDmgPressure * (rb.pactEnemyDmgMult || 1);
       const stageSpdRamp = 1 + Math.min(0.45, prog * 0.25) * (1 + (r.stage.index || 0) * 0.08);
       const spdScale = (o.speedMult || 1) * stageSpdRamp * (dm.enemySpeedMult || 1) * dmSpdPressure * (rb.pactEnemySpeedMult || 1);
 
@@ -10947,9 +10980,7 @@
         pk.life -= dt;
         const d2 = distSq(pk.x, pk.y, pl.x, pl.y);
 
-        if (pk.type === 'berry' && pl.hp >= pl.maxHp) {
-          pk.magnetized = false;
-        } else if (d2 <= pullR2) {
+        if (d2 <= pullR2) {
           pk.magnetized = true;
         }
         if (pk.magnetized) {
@@ -10960,15 +10991,12 @@
         }
 
         if (d2 <= 26 * 26) {
-          if (pk.type === 'berry' && pl.hp >= pl.maxHp) {
-            if (pk.life <= 0) {
-              pickups[i] = pickups[pickups.length - 1];
-              pickups.pop();
-            }
-            continue;
-          }
           if (pk.type === 'xp') {
             this._gainXp(pk.value);
+            this._audio('xp');
+          } else if (pk.type === 'berry' && pl.hp >= pl.maxHp) {
+            r.stardustInRun += 1;
+            this._addFloatText(pl.x, pl.y - 30, '+1 ✨', '#ffe066', 1.0);
             this._audio('xp');
           } else if (pk.type === 'berry') {
             const heal = this._healPlayer(pl.maxHp * 0.25);
