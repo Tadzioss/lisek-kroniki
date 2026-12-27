@@ -915,21 +915,8 @@
 
   const SESSION_MODES = [
     {
-      id: 'quick',
-      name: 'Szybka Wyprawa',
-      badge: '6 min',
-      icon: '⚡',
-      durationSec: 360,
-      xpRateMult: 1.20,
-      spawnRateMult: 1.25,
-      stardustMult: 0.88,
-      miniBossFrac: 0.5,
-      secondMiniBossFrac: null,
-      description: 'Dynamiczna 6-minutowa przygoda z przyspieszonym rozwojem i jednym mini-bossem w połowie.'
-    },
-    {
       id: 'classic',
-      name: 'Klasyczna Wyprawa',
+      name: 'Wyprawa',
       badge: '12 min',
       icon: '🌙',
       durationSec: 720,
@@ -939,19 +926,6 @@
       miniBossFrac: 0.45,
       secondMiniBossFrac: null,
       description: 'Zbalansowana 12-minutowa wyprawa z czasem na legendarne ewolucje i solidną nagrodę Gwiezdnego Pyłu.'
-    },
-    {
-      id: 'epic',
-      name: 'Epicka Kronika',
-      badge: '18 min',
-      icon: '👑',
-      durationSec: 1080,
-      xpRateMult: 0.90,
-      spawnRateMult: 1.15,
-      stardustMult: 1.75,
-      miniBossFrac: 0.35,
-      secondMiniBossFrac: 0.68,
-      description: 'Wielka 18-minutowa próba z dwoma mini-bossami, gęstymi falami i ogromną premią Gwiezdnego Pyłu.'
     },
     {
       id: 'boss_rush',
@@ -2176,6 +2150,18 @@
       stats: { maxTurrets: 4, damage: 66, cooldown: 2.8, turretLife: 22.0, fireRate: 0.40, range: 520, burst: 3, pierce: 2, auraFireBoost: 0.20 }
     }
   };
+
+  // --- ROZMIAR EWOLUCJI (stroić tutaj; 1 = jak dawniej) ---
+  // Zmniejsza i obrazek, i realny obszar trafienia.
+  const EVO_SIZE = 0.65;   // promienie, zasięg cięć, szerokość wiązek
+  const EVO_REACH = 0.8;   // jak daleko lecą pociski
+  for (const evo of Object.values(EVOLUTIONS)) {
+    const st = evo.stats;
+    for (const k of ['radius', 'orbitRadius', 'hitRadius', 'explosionRadius', 'poolRadius', 'cloudRadius', 'pullRadius', 'width']) {
+      if (typeof st[k] === 'number') st[k] = Math.round(st[k] * EVO_SIZE);
+    }
+    if (typeof st.range === 'number') st.range = Math.round(st.range * (evo.id === 'feral_claws' || evo.id === 'golden_wok' ? EVO_SIZE : EVO_REACH));
+  }
 
   const EVOLUTIONS_LIST = Object.values(EVOLUTIONS);
 
@@ -3613,7 +3599,7 @@
       subtitle,
       stageId: stage.id,
       foxId: fox.id,
-      modeId: 'quick',
+      modeId: 'classic',
       darkMoonIds,
       specialRuleId: rule.id,
       specialRuleName: rule.name,
@@ -3996,7 +3982,7 @@
   }
 
   function getSessionMode(id) {
-    return SESSION_MODES_BY_ID[id] || SESSION_MODES[1];
+    return SESSION_MODES_BY_ID[id] || SESSION_MODES_BY_ID.classic;
   }
 
   function getWeapon(id) {

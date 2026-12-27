@@ -14,7 +14,15 @@
   const MAX_ENEMIES = 165;
   const MAX_PICKUPS = 320;
   const MAX_PARTICLES = 260;
-  const MAX_FLOAT_TEXTS = 90;
+  const MAX_FLOAT_TEXTS = 40;
+
+  // --- BALANS SIŁY BOHATERA (stroić tutaj) ---
+  const AREA_SOFT_CAP = 1.2;       // do tej wartości zasięg rośnie normalnie
+  const AREA_OVERFLOW = 0.25;      // powyżej liczy się tylko 25% przyrostu
+  const COOLDOWN_FLOOR = 0.45;     // było 0.32
+  const MOB_HP_BOOST = 0.9;        // dodatkowe HP zwykłych wrogów w drugiej części wyprawy (+90%)
+  const MOB_HP_BOOST_FROM = 0.25;  // początek narastania (ułamek czasu wyprawy)
+  const MOB_HP_BOOST_TO = 0.65;    // od tego momentu pełna wartość
 
   /* ==========================================================================
      NARZĘDZIA MATEMATYCZNE I DETERMINISTYCZNY HASH ŚWIATA
@@ -1421,10 +1429,11 @@
       const tomeCdPct = plv('tome', 'cooldownReductionPct', 0.10);
       const rbCdRed = clamp(rb.cdReductionPct || 0, 0, 0.45);
       const rawCdMult = (foxB.cdMult || 1) * (meta.cooldownMult || 1) * (1 - tomeLvl * tomeCdPct) * (1 - rbCdRed) * (dm.cooldownMult || 1);
-      const cdFloor = dm.cooldownMult && dm.cooldownMult < 0.7 ? 0.18 : 0.32;
+      const cdFloor = dm.cooldownMult && dm.cooldownMult < 0.7 ? 0.18 : COOLDOWN_FLOOR;
       const cdMult = Math.max(cdFloor, rawCdMult);
 
-      const areaMult = (foxB.areaMult || 1) * (meta.areaMult || 1) * (1 + moonLvl * plv('moonamulet', 'areaPct', 0.12) + (rb.areaPct || 0));
+      const rawAreaMult = (foxB.areaMult || 1) * (meta.areaMult || 1) * (1 + moonLvl * plv('moonamulet', 'areaPct', 0.12) + (rb.areaPct || 0));
+      const areaMult = rawAreaMult <= AREA_SOFT_CAP ? rawAreaMult : AREA_SOFT_CAP + (rawAreaMult - AREA_SOFT_CAP) * AREA_OVERFLOW;
       const dmgTakenMult = clamp(foxB.dmgTakenMult || 1.0, 0.45, 1.5);
       const healBonusMult = Math.max(0.5, foxB.healBonusMult || 1.0);
       const synCritBonus = nextSynSet.has('lunar_ballad') ? 0.15 : 0;
@@ -5785,7 +5794,9 @@
       const shrineStage1Hp = (!o.isSplitShard && stgIdx === 0 && metaOffense > 1.35)
         ? (1 + Math.min(0.45, (metaOffense - 1.35) * 0.45))
         : 1.0;
-      const hpScale = timeScale * (r.stage.difficultyMult || 1) * (o.hpMult || 1) * (dm.enemyHpMult || 1) * dmHpPressure * evoMobScale * powerAdapt * shrineStage1Hp;
+      const boostT = clamp((prog - MOB_HP_BOOST_FROM) / (MOB_HP_BOOST_TO - MOB_HP_BOOST_FROM), 0, 1);
+      const lateHpBoost = 1 + MOB_HP_BOOST * boostT;
+      const hpScale = lateHpBoost * timeScale * (r.stage.difficultyMult || 1) * (o.hpMult || 1) * (dm.enemyHpMult || 1) * dmHpPressure * evoMobScale * powerAdapt * shrineStage1Hp;
       const dmgScale = (1 + prog * 0.95 + prog * prog * 0.50) * Math.pow(r.stage.difficultyMult || 1, 0.72) * (dm.enemyDmgMult || 1) * dmDmgPressure * (rb.pactEnemyDmgMult || 1);
       const stageSpdRamp = 1 + Math.min(0.45, prog * 0.25) * (1 + (r.stage.index || 0) * 0.08);
       const spdScale = (o.speedMult || 1) * stageSpdRamp * (dm.enemySpeedMult || 1) * dmSpdPressure * (rb.pactEnemySpeedMult || 1);
@@ -8935,7 +8946,7 @@
       if (!this.headless) {
         const ms = this._getMetaStore();
         const showNums = !ms || ms.getState().settings.damageNumbers !== false;
-        if (showNums) {
+        if (showNums && (isCrit || e.isBoss || e.isElite)) {
           this._addFloatText(
             e.x + randRange(-10, 10),
             e.y - e.radius - 8,
@@ -8978,7 +8989,7 @@
       if (!this.headless) {
         const ms = this._getMetaStore();
         const showNums = !ms || ms.getState().settings.damageNumbers !== false;
-        if (showNums) {
+        if (showNums && (e.isBoss || e.isElite)) {
           this._addFloatText(
             e.x + randRange(-8, 8),
             e.y - e.radius - 6,

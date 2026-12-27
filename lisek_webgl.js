@@ -2681,12 +2681,21 @@ void main() {
       this.blendMode = mode;
       const gl = this.gl;
       if (mode === 'additive') {
-        gl.blendFunc(gl.ONE, gl.ONE);
+        const k = this.glowDim || 1;
+        gl.blendColor(k, k, k, k);
+        gl.blendFunc(gl.CONSTANT_COLOR, gl.ONE);
       } else if (mode === 'multiply') {
         gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA);
       } else {
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       }
+    }
+
+    _setGlowDim(k) {
+      this._flush();
+      this.glowDim = k;
+      this.blendMode = null;
+      this._setBlend('normal');
     }
 
     _bindTarget(fbo, w, h, offX, offY) {
@@ -3281,6 +3290,10 @@ void main() {
       const layout = vfx.getBiomeLayoutApi ? vfx.getBiomeLayoutApi() : null;
       const helpers = vfx.getInternalRenderHelpers ? vfx.getInternalRenderHelpers() : null;
       const PROP_SPECS = helpers ? helpers.PROP_SPECS : {};
+      // --- JASNOŚĆ ZAKLĘĆ (stroić tutaj): pełna do 2:30, od 5:00 minimalna ---
+      const fxT = clamp(((r.elapsed || 0) - 150) / 150, 0, 1);
+      if (vfx.setFxDim) vfx.setFxDim(1 - 0.4 * fxT);   // wszystkie zaklęcia do 60%
+      const glowDim = 1 - 0.45 * fxT;                  // poświaty dodatkowo do 55%
       const spellAlpha = helpers ? helpers.getSpellOpacity() : 1.0;
       const qL = this.qLevel;
 
@@ -3492,6 +3505,7 @@ void main() {
         lights.push({ x: sh.x, y: sh.y, r: 185, color: sh.playerInside ? '#ffe066' : '#7aeaff', intensity: 1.0 });
       }
 
+      this._setGlowDim(glowDim);
       // 2D. Fire Pools, Starfall Telegraphs, Boss Telegraphs, Evolution Auras, Ultimates, Shockwaves
       for (let i = 0; i < r.firePools.length; i++) {
         const fp = r.firePools[i];
@@ -4547,6 +4561,7 @@ void main() {
         }
       }
 
+      this._setGlowDim(1);
       // ---- PASS 5: GPU 1/3-SCALE MULTIPLY LIGHTING + BLOOM FBO + GOD RAYS + MOTES ----
       if (helpers) {
         this._renderLightingFBO(W, H, camX, camY, time, dayProgress, bossActive, biome, lights, helpers);

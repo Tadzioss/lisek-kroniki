@@ -804,7 +804,7 @@
     gap: 8px;
   }
   @media (min-width: 1120px) {
-    .modes-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .modes-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   .mode-btn.boss-rush-btn {
     border-color: rgba(255, 130, 118, 0.42);
@@ -5308,7 +5308,7 @@
     <div class="settings-section">
       <div class="settings-section-title">
         <span data-i18n="settings.pwaTitle">📱 Aplikacja PWA i Aktualizacje</span>
-        <span id="pwaVersionBadge" class="vfx-pct-pill">v5.3.1</span>
+        <span id="pwaVersionBadge" class="vfx-pct-pill">v5.4.0</span>
       </div>
       <div class="pwa-version-row">
         <span id="pwaOfflineStatus" class="pwa-status-pill">✨ Tryb lokalny</span>
@@ -6448,9 +6448,7 @@
 
   function renderModes() {
     const modeUI = {
-      quick:     { icon: '⚡', label: tr('Szybka', 'Quick'),     time: '6 min',  note: tr('1 Mini-Boss', '1 Mini-Boss') },
-      classic:   { icon: '🌿', label: tr('Klasyczna', 'Classic'), time: '12 min', note: tr('Pełne ewolucje', 'Full evolutions') },
-      epic:      { icon: '👑', label: tr('Epicka', 'Epic'),       time: '18 min', note: tr('2 Mini-Bossy', '2 Mini-Bosses') },
+      classic:   { icon: '🌿', label: tr('Wyprawa', 'Expedition'), time: '12 min', note: tr('Pełne ewolucje', 'Full evolutions') },
       boss_rush: { icon: '⚔️', label: 'Boss Rush',               time: '6 min',  note: tr('6 Bossów pod rząd', '6 Bosses back-to-back') }
     };
     el.modesBar.innerHTML = Data.SESSION_MODES.map((m) => {
@@ -6556,8 +6554,8 @@
 
     el.dailyTitle.textContent = '📅 ' + daily.title;
     el.dailyDateSub.textContent = trf(
-      'Wyzwanie na dzień {date} • Tryb: ⚡ Szybka (6 min)',
-      'Challenge for {date} • Mode: ⚡ Quick (6 min)',
+      'Wyzwanie na dzień {date} • Tryb: 🌿 Wyprawa (12 min)',
+      'Challenge for {date} • Mode: 🌿 Expedition (12 min)',
       { date: daily.dateKey }
     );
     el.dailyRuleIcon.textContent = daily.specialRuleIcon || '🌟';
@@ -6907,7 +6905,7 @@
     }
     const modeNames = {
       quick: tr('Szybka', 'Quick'),
-      classic: tr('Klasyczna', 'Classic'),
+      classic: tr('Wyprawa', 'Expedition'),
       epic: tr('Epicka', 'Epic'),
       boss_rush: '⚔️ Boss Rush'
     };
@@ -8914,7 +8912,7 @@
       launchExpedition({
         foxId: daily.foxId,
         stageId: daily.stageId,
-        modeId: daily.modeId || 'quick',
+        modeId: daily.modeId || 'classic',
         darkMoonIds: Array.isArray(daily.darkMoonIds) ? daily.darkMoonIds.slice() : [],
         dailyChallenge: daily
       });
@@ -9572,7 +9570,7 @@
         const rInfo = window.LisekGame.getRendererInfo();
         const badge = document.getElementById('pwaVersionBadge');
         if (badge && rInfo && rInfo.backend === 'webgl2') {
-          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '5.3.1') + ' • ⚡ WebGL2';
+          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '5.4.0') + ' • ⚡ WebGL2';
         }
       }
       refreshResumeSessionBanner();
@@ -9603,7 +9601,7 @@
 <script>
 (function(){
   'use strict';
-  var APP_VERSION = '5.3.1';
+  var APP_VERSION = '5.4.0';
   window.__LISEK_APP_VERSION__ = APP_VERSION;
 
   function pwaPick(pl, en) {

@@ -613,13 +613,18 @@
     return state.spellOpacity;
   }
 
+  // Automatyczne przygaszanie zaklęć w dalszej części wyprawy
+  function setFxDim(v) {
+    state.fxDim = clamp(Number(v) || 1, 0.2, 1);
+  }
+
   function getSpellOpacity() {
     return state.spellOpacity;
   }
 
   function beginSpellOpacity(ctx) {
     const prev = state.activeSpellAlpha;
-    const so = state.spellOpacity;
+    const so = state.spellOpacity * (state.fxDim || 1);
     state.activeSpellAlpha = prev * so;
     ctx.save();
     const cur = Number.isFinite(ctx.globalAlpha) ? ctx.globalAlpha : 1;
@@ -7791,7 +7796,7 @@
       getShadowStamp: () => state.shadowStamp,
       getFgMotes: () => state.fgMotes || [],
       getCornerFoliage: () => state.cornerFoliage || [],
-      getSpellOpacity: () => state.spellOpacity
+      getSpellOpacity: () => state.spellOpacity * (state.fxDim || 1)
     };
   }
 
@@ -9752,6 +9757,7 @@
     setAssets,
     setSpellOpacity,
     getSpellOpacity,
+    setFxDim,
     drawMeadow,
     evalBiomeArchitecture,
     drawBiomeArchitecture,

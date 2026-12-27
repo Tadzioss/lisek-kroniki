@@ -193,20 +193,10 @@
     },
 
     SESSION_MODES: {
-      quick: {
-        name: 'Quick Run',
-        badge: '6 min',
-        description: 'A brisk 6-minute adventure with accelerated leveling and a single mini-boss at the halfway mark.'
-      },
       classic: {
-        name: 'Classic Run',
+        name: 'Expedition',
         badge: '12 min',
         description: 'A balanced 12-minute expedition with room for legendary evolutions and a generous Stardust reward.'
-      },
-      epic: {
-        name: 'Epic Chronicle',
-        badge: '18 min',
-        description: 'A grand 18-minute trial featuring two mini-bosses, dense waves, and a massive Stardust bonus.'
       },
       boss_rush: {
         name: 'Boss Rush',

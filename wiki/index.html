@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Wiki — Lisek i Zaczarowana Polana: Kroniki (v5.3.1)</title>
+<title>Wiki — Lisek i Zaczarowana Polana: Kroniki (v5.4.0)</title>
 <script>
 (function() {
-  var TITLES = {"pl": "Wiki — Lisek i Zaczarowana Polana: Kroniki (v5.3.1)", "en": "Wiki — Fox & the Enchanted Glade: Chronicles (v5.3.1)"};
+  var TITLES = {"pl": "Wiki — Lisek i Zaczarowana Polana: Kroniki (v5.4.0)", "en": "Wiki — Fox & the Enchanted Glade: Chronicles (v5.4.0)"};
   function normStrict(v) {
     if (typeof v !== 'string') return null;
     var s = v.trim().toLowerCase();
@@ -509,8 +509,9 @@
 <body>
 <div id="wiki-root">
 <header class="topbar">
-  <a class="brand" href="#top">🦊 Wiki — Lisek: Kroniki Polany <span class="pill">v5.3.1</span></a>
+  <a class="brand" href="#top">🦊 Wiki — Lisek: Kroniki Polany <span class="pill">v5.4.0</span></a>
   <nav class="nav-links" aria-label="Spis treści Wiki">
+    <a href="#nowosci">🆕 Nowości</a>
     <a href="#bohaterowie">🐾 Bohaterowie (7)</a>
     <a href="#skorki">🎨 Skórki Liska</a>
     <a href="#bronie">⚔️ 21 Broni</a>
@@ -545,6 +546,18 @@
 <main class="container">
 
   <!-- 0. QUICK START & CONTROLS -->
+  <section id="nowosci">
+    <div class="sec-head"><h2>🆕 Co nowego w 5.4.0</h2></div>
+    <div class="card"><ul>
+      <li><b>Jedna Wyprawa (12 min)</b> zamiast trybów 6, 12 i 18 minut. Polowanie na Bossów bez zmian. Wyzwanie Dnia trwa teraz 12 minut.</li>
+      <li><b>Mniejsze ewolucje:</b> promienie i zasięg cięć o 35% mniejsze, pociski z określonym zasięgiem lecą o 20% krócej. Dotyczy też obszaru trafienia.</li>
+      <li><b>Bonusy do zasięgu</b> powyżej ×1,2 liczą się już tylko w 25%.</li>
+      <li><b>Czas odnowienia</b> nie spada poniżej 45% (dawniej 32%).</li>
+      <li><b>Twardsi przeciwnicy:</b> od 25% do 65% wyprawy zwykli i elitarni wrogowie zyskują stopniowo do +90% HP.</li>
+      <li><b>Czytelniejszy ekran:</b> od 2:30 do 5:00 zaklęcia stopniowo bledną, a liczby obrażeń pokazują głównie kryty, elity i bossów.</li>
+    </ul></div>
+  </section>
+
   <section id="start">
     <div class="sec-head">
       <h2>🎮 Szybki Przewodnik &amp; Sterowanie</h2>
@@ -2427,19 +2440,11 @@
       <span class="sec-sub">Stały rozwój w Kapliczce oraz modyfikatory trudności dla weteranów</span>
     </div>
 
-    <h3 class="sub-h3">⏳ Tryby Sesji (4)</h3>
+    <h3 class="sub-h3">⏳ Tryby Sesji (2)</h3>
     <div class="grid-4" style="margin-bottom:24px;"><div class="card mode-card">
-          <h4>⚡ Szybka Wyprawa</h4>
-          <div class="muted-sub">6 min · Pył ×0.88</div>
-          <p class="card-desc">Dynamiczna 6-minutowa przygoda z przyspieszonym rozwojem i jednym mini-bossem w połowie.</p>
-        </div><div class="card mode-card">
-          <h4>🌙 Klasyczna Wyprawa</h4>
+          <h4>🌙 Wyprawa</h4>
           <div class="muted-sub">12 min · Pył ×1.25</div>
           <p class="card-desc">Zbalansowana 12-minutowa wyprawa z czasem na legendarne ewolucje i solidną nagrodę Gwiezdnego Pyłu.</p>
-        </div><div class="card mode-card">
-          <h4>👑 Epicka Kronika</h4>
-          <div class="muted-sub">18 min · Pył ×1.75</div>
-          <p class="card-desc">Wielka 18-minutowa próba z dwoma mini-bossami, gęstymi falami i ogromną premią Gwiezdnego Pyłu.</p>
         </div><div class="card mode-card">
           <h4>⚔️ Polowanie na Bossów</h4>
           <div class="muted-sub">6 Bossów · Pył ×0.88</div>
@@ -2497,13 +2502,14 @@
 </main>
 
 <footer>
-  🦊 <b>Lisek i Zaczarowana Polana — Kroniki</b> (v5.3.1) · Encyklopedia wygenerowana automatycznie z <code>lisek_data.js</code> i <code>lisek_i18n.js</code> · <a href="../index.html">Powrót do gry</a>
+  🦊 <b>Lisek i Zaczarowana Polana — Kroniki</b> (v5.4.0) · Encyklopedia wygenerowana automatycznie z <code>lisek_data.js</code> i <code>lisek_i18n.js</code> · <a href="../index.html">Powrót do gry</a>
 </footer>
 </div>
 <template id="wiki-tpl-en">
 <header class="topbar">
-  <a class="brand" href="#top">🦊 Wiki — Fox Chronicles <span class="pill">v5.3.1</span></a>
+  <a class="brand" href="#top">🦊 Wiki — Fox Chronicles <span class="pill">v5.4.0</span></a>
   <nav class="nav-links" aria-label="Wiki Table of Contents">
+    <a href="#nowosci">🆕 What's new</a>
     <a href="#bohaterowie">🐾 Heroes (7)</a>
     <a href="#skorki">🎨 Fox Skins</a>
     <a href="#bronie">⚔️ 21 Weapons</a>
@@ -2538,6 +2544,18 @@
 <main class="container">
 
   <!-- 0. QUICK START & CONTROLS -->
+  <section id="nowosci">
+    <div class="sec-head"><h2>🆕 What's new in 5.4.0</h2></div>
+    <div class="card"><ul>
+      <li><b>One Expedition (12 min)</b> replaces the 6, 12 and 18 minute modes. Boss Rush is unchanged. The Daily Challenge now lasts 12 minutes.</li>
+      <li><b>Smaller evolutions:</b> radii and slash range are 35% smaller, ranged projectiles travel 20% less. Hit areas shrink too.</li>
+      <li><b>Area bonuses</b> above ×1.2 now count at only 25%.</li>
+      <li><b>Cooldowns</b> can no longer drop below 45% (was 32%).</li>
+      <li><b>Tougher enemies:</b> between 25% and 65% of a run, regular and elite enemies gradually gain up to +90% HP.</li>
+      <li><b>Clearer screen:</b> spell effects fade between 2:30 and 5:00, and damage numbers mostly show crits, elites and bosses.</li>
+    </ul></div>
+  </section>
+
   <section id="start">
     <div class="sec-head">
       <h2>🎮 Quick Guide &amp; Controls</h2>
@@ -4420,19 +4438,11 @@
       <span class="sec-sub">Permanent blessings at the Shrine and stackable difficulty modifiers for veterans</span>
     </div>
 
-    <h3 class="sub-h3">⏳ Session Modes (4)</h3>
+    <h3 class="sub-h3">⏳ Session Modes (2)</h3>
     <div class="grid-4" style="margin-bottom:24px;"><div class="card mode-card">
-          <h4>⚡ Quick Run</h4>
-          <div class="muted-sub">6 min · Stardust ×0.88</div>
-          <p class="card-desc">A brisk 6-minute adventure with accelerated leveling and a single mini-boss at the halfway mark.</p>
-        </div><div class="card mode-card">
-          <h4>🌙 Classic Run</h4>
+          <h4>🌙 Expedition</h4>
           <div class="muted-sub">12 min · Stardust ×1.25</div>
           <p class="card-desc">A balanced 12-minute expedition with room for legendary evolutions and a generous Stardust reward.</p>
-        </div><div class="card mode-card">
-          <h4>👑 Epic Chronicle</h4>
-          <div class="muted-sub">18 min · Stardust ×1.75</div>
-          <p class="card-desc">A grand 18-minute trial featuring two mini-bosses, dense waves, and a massive Stardust bonus.</p>
         </div><div class="card mode-card">
           <h4>⚔️ Boss Rush</h4>
           <div class="muted-sub">6 Bosses · Stardust ×0.88</div>
@@ -4490,7 +4500,7 @@
 </main>
 
 <footer>
-  🦊 <b>Fox &amp; the Enchanted Glade — Chronicles</b> (v5.3.1) · Encyclopedia auto-generated from <code>lisek_data.js</code> &amp; <code>lisek_i18n.js</code> · <a href="../index.html">Back to Game</a>
+  🦊 <b>Fox &amp; the Enchanted Glade — Chronicles</b> (v5.4.0) · Encyclopedia auto-generated from <code>lisek_data.js</code> &amp; <code>lisek_i18n.js</code> · <a href="../index.html">Back to Game</a>
 </footer>
 </template>
 <script>
@@ -4500,7 +4510,7 @@
   var STORAGE_KEY = 'lisek_lang';
   var META_STORAGE_KEY = 'lisek_kroniki_meta_v2';
   var boot = window.__LISEK_WIKI_BOOT__ || {};
-  var TITLES = boot.titles || {"pl": "Wiki — Lisek i Zaczarowana Polana: Kroniki (v5.3.1)", "en": "Wiki — Fox & the Enchanted Glade: Chronicles (v5.3.1)"};
+  var TITLES = boot.titles || {"pl": "Wiki — Lisek i Zaczarowana Polana: Kroniki (v5.4.0)", "en": "Wiki — Fox & the Enchanted Glade: Chronicles (v5.4.0)"};
 
   var root = document.getElementById('wiki-root');
   var tplEn = document.getElementById('wiki-tpl-en');
