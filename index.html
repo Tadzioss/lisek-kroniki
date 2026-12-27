@@ -5308,7 +5308,7 @@
     <div class="settings-section">
       <div class="settings-section-title">
         <span data-i18n="settings.pwaTitle">📱 Aplikacja PWA i Aktualizacje</span>
-        <span id="pwaVersionBadge" class="vfx-pct-pill">v5.4.1</span>
+        <span id="pwaVersionBadge" class="vfx-pct-pill">v5.4.2</span>
       </div>
       <div class="pwa-version-row">
         <span id="pwaOfflineStatus" class="pwa-status-pill">✨ Tryb lokalny</span>
@@ -9058,7 +9058,7 @@
     function closeDoubleConfirm() {
       confirmCfg = null;
       confirmStep = 1;
-      if (confirmModalEl) confirmModalEl.classList.remove('open');
+      if (confirmModalEl) confirmModalEl.classList.remove('visible');
     }
 
     function renderDoubleConfirmStep() {
@@ -9083,7 +9083,7 @@
       confirmCfg = cfg;
       confirmStep = 1;
       renderDoubleConfirmStep();
-      confirmModalEl.classList.add('open');
+      confirmModalEl.classList.add('visible');
     }
 
     window.__lisekConfirmDoubleStep = openDoubleConfirm;
@@ -9117,7 +9117,7 @@
       });
     }
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && confirmModalEl && confirmModalEl.classList.contains('open')) {
+      if (e.key === 'Escape' && confirmModalEl && confirmModalEl.classList.contains('visible')) {
         closeDoubleConfirm();
       }
     });
@@ -9570,7 +9570,7 @@
         const rInfo = window.LisekGame.getRendererInfo();
         const badge = document.getElementById('pwaVersionBadge');
         if (badge && rInfo && rInfo.backend === 'webgl2') {
-          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '5.4.1') + ' • ⚡ WebGL2';
+          badge.textContent = 'v' + (window.__LISEK_APP_VERSION__ || '5.4.2') + ' • ⚡ WebGL2';
         }
       }
       refreshResumeSessionBanner();
@@ -9601,7 +9601,7 @@
 <script>
 (function(){
   'use strict';
-  var APP_VERSION = '5.4.1';
+  var APP_VERSION = '5.4.2';
   window.__LISEK_APP_VERSION__ = APP_VERSION;
 
   function pwaPick(pl, en) {
