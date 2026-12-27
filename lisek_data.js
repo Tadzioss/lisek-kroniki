@@ -2022,7 +2022,7 @@
       passiveId: 'windcloak',
       kind: 'evolution',
       description: 'Opiekuńczy duch Liska przybiera postać dziewięciu świetlistych kit Kitsune — potrójny 360° wir rozrzuca wrogów w tumanie liści i wyzwala wtórne uderzenia wichru!',
-      stats: { sweeps: 3, damage: 138, cooldown: 0.80, radius: 230, arcRad: 6.28, knockback: 450 }
+      stats: { sweeps: 3, damage: 138, cooldown: 0.80, radius: 161, arcRad: 6.28, knockback: 450 }
     },
 
     golden_wok: {

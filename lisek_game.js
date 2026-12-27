@@ -24,6 +24,10 @@
   const MOB_HP_BOOST_FROM = 0.25;  // początek narastania (ułamek czasu wyprawy)
   const MOB_HP_BOOST_TO = 0.65;    // od tego momentu pełna wartość
   // Krainy I i II: mocniej i wcześniej (ok. 2.–5. minuty)
+  // Tempo progresji bohatera (stroić tutaj)
+  const EVO_FIRST_AT = 210;        // pierwsza ewolucja najwcześniej w 3:30
+  const EVO_EVERY = 90;            // kolejna co 1:30 (5:00, 6:30, 8:00, 9:30)
+  const MIDBOSS_HP_BOOST = 2.2;    // HP bossów (poza finałowym) w krainach I i II
   const EARLY_HP_BOOST = 1.6;      // +160% HP zwykłych wrogów
   const EARLY_FROM = 0.15;
   const EARLY_TO = 0.40;
@@ -3740,7 +3744,7 @@
       const passiveCount = r.passiveOrder.length;
 
       // 1. Sprawdź dostępne ewolucje (wysoka szansa pojawienia się jako Złota Legendarna Karta!)
-      const readyEvos = data.getAvailableEvolutions(r.weapons, r.passives, r.evolutionIds);
+      const readyEvos = this._readyEvolutions();
       if (readyEvos.length > 0 && Math.random() < 0.78) {
         const evo = readyEvos[randInt(0, readyEvos.length - 1)];
         const wDef = data.WEAPONS[evo.weaponId];
@@ -4115,6 +4119,15 @@
       this._recomputeStats();
     }
 
+    // Ewolucje gotowe do przyznania TERAZ (najwyżej jedna, zgodnie z harmonogramem; Boss Rush bez limitu)
+    _readyEvolutions() {
+      const r = this.run;
+      const ready = getData().getAvailableEvolutions(r.weapons, r.passives, r.evolutionIds);
+      if (r.bossRush) return ready;
+      const unlockedAt = EVO_FIRST_AT + r.evolutionIds.length * EVO_EVERY;
+      return r.elapsed >= unlockedAt ? ready.slice(0, 1) : [];
+    }
+
     _grantEvolution(evo) {
       const r = this.run;
       if (!r || !evo) return;
@@ -4201,8 +4214,8 @@
       // Ruletka Skrzyni Skarbów: 1× (Złota) / 3× (Potrójna) / 5× (Legendarna Pięciokrotna)!
       const luck = r.stats ? r.stats.luck : 0;
       const dailyChestBoost = (r.dailyMods && r.dailyMods.chestBonusChance) ? 0.12 : 0;
-      const p5 = clamp(0.08 + luck * 0.16 + dailyChestBoost * 0.5, 0.08, 0.34);
-      const p3 = clamp(0.28 + luck * 0.24 + dailyChestBoost, 0.28, 0.56);
+      const p5 = clamp(0.01 + luck * 0.03 + dailyChestBoost * 0.5, 0.01, 0.08);
+      const p3 = clamp(0.10 + luck * 0.10 + dailyChestBoost, 0.10, 0.25);
       const roll = Math.random();
       let tier = 1;
       let tierLabel = _tr('🎁 ZŁOTA SKRZYNIA SKARBÓW', '🎁 GOLDEN TREASURE CHEST');
@@ -4218,7 +4231,7 @@
       const maxWeapons = (r.dailyMods && r.dailyMods.maxWeapons) ? r.dailyMods.maxWeapons : MAX_WEAPONS;
 
       // 1. GWARANTOWANA ewolucja (ma absolutne pierwszeństwo!)
-      const readyEvos = data.getAvailableEvolutions(r.weapons, r.passives, r.evolutionIds);
+      const readyEvos = this._readyEvolutions();
       for (let i = 0; i < readyEvos.length && items.length < tier; i++) {
         const evoGranted = readyEvos[i];
         this._grantEvolution(evoGranted);
@@ -4282,7 +4295,7 @@
             });
           }
           // Jeśli właśnie odblokowano nową ewolucję i mamy jeszcze sloty w skrzyni 3x/5x — sprawdź!
-          const nextEvos = data.getAvailableEvolutions(r.weapons, r.passives, r.evolutionIds);
+          const nextEvos = this._readyEvolutions();
           if (nextEvos.length > 0 && items.length < tier) {
             const ev = nextEvos[0];
             this._grantEvolution(ev);
@@ -5941,7 +5954,8 @@
 
       const ang = Math.random() * TAU;
       const dist = 420;
-      const maxHp = Math.round(def.hp * hpMult);
+      const midBossBoost = (!r.bossRush && !isFinalBoss && stgIdx <= 1) ? MIDBOSS_HP_BOOST : 1;
+      const maxHp = Math.round(def.hp * hpMult * midBossBoost);
       const isFlyingBoss = FLYING_ENEMY_IDS.has(def.id);
       const bossPt = isFlyingBoss
         ? { x: r.player.x + Math.cos(ang) * dist, y: r.player.y + Math.sin(ang) * dist }
