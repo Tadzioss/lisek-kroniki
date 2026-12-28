@@ -4219,6 +4219,14 @@
     return fallback;
   }
 
+  // Domyślna jakość: telefony i tablety (dotyk) najniższa, komputery najwyższa
+  function defaultGraphicsQuality() {
+    if (typeof window === 'undefined') return 'ultra';
+    const ua = (window.navigator && window.navigator.userAgent) || '';
+    const touchFirst = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    return touchFirst || /Android|iPhone|iPad|iPod|Mobi/i.test(ua) ? 'low' : 'ultra';
+  }
+
   function normalizeLangSetting(v, fallback = 'auto') {
     if (typeof v !== 'string') return fallback;
     const s = v.trim().toLowerCase();
@@ -4286,7 +4294,8 @@
         damageNumbers: true,
         autoAim: true,
         vfxOpacity: 1.0,
-        graphicsQuality: 'ultra',
+        graphicsQuality: defaultGraphicsQuality(),
+        gfxUserSet: false,
         reducedFx: null,
         lang: 'auto'
       }
@@ -4498,6 +4507,17 @@
         } else if (typeof raw.settings[key] === 'boolean') {
           state.settings[key] = raw.settings[key];
         }
+      }
+    }
+
+    // Starsze zapisy nie mają gfxUserSet: niski/średni uznajemy za świadomy wybór,
+    // a „ultra” było dawnym domyślnym, więc dopasowujemy je do urządzenia.
+    if (!state.settings.gfxUserSet) {
+      const saved = (raw.settings) || {};
+      if (saved.gfxUserSet === undefined && (saved.graphicsQuality === 'low' || saved.graphicsQuality === 'medium')) {
+        state.settings.gfxUserSet = true;
+      } else {
+        state.settings.graphicsQuality = defaultGraphicsQuality();
       }
     }
 
