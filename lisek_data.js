@@ -799,6 +799,12 @@
       secondMiniBossId: 'moon_owl',
       finalBossId: 'autumn_ent',
       difficultyMult: 1.42,
+      // Jesień: wolniejsze stwory i mniej pocisków, żeby dało się walczyć, a nie tylko uciekać
+      enemySpeedMult: 0.86,
+      enemyChargeMult: 0.82,
+      enemyFireGapMult: 1.6,
+      enemyShotSpeedMult: 0.85,
+      enemyShotCap: 36,
       stardustMult: 1.45,
       xpMult: 1.06,
       enemyPool: ['acorn', 'hedgehog', 'pinecone', 'crow', 'pumpkin', 'boar', 'lantern', 'mushroom'],

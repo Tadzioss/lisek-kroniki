@@ -5782,7 +5782,7 @@
       const hpScale = lateHpBoost * timeScale * (r.stage.difficultyMult || 1) * (o.hpMult || 1) * (dm.enemyHpMult || 1) * dmHpPressure * evoMobScale * powerAdapt * shrineStage1Hp;
       const dmgScale = (1 + EARLY_DMG_BOOST * earlyT) * (1 + prog * 0.95 + prog * prog * 0.50) * Math.pow(r.stage.difficultyMult || 1, 0.72) * (dm.enemyDmgMult || 1) * dmDmgPressure * (rb.pactEnemyDmgMult || 1);
       const stageSpdRamp = 1 + Math.min(0.45, prog * 0.25) * (1 + (r.stage.index || 0) * 0.08);
-      const spdScale = (o.speedMult || 1) * stageSpdRamp * (dm.enemySpeedMult || 1) * dmSpdPressure * (rb.pactEnemySpeedMult || 1);
+      const spdScale = (r.stage.enemySpeedMult || 1) * (o.speedMult || 1) * stageSpdRamp * (dm.enemySpeedMult || 1) * dmSpdPressure * (rb.pactEnemySpeedMult || 1);
 
       // Najpierw szukaj czystego gruntu (dla naziemnych), dopiero POTEM weryfikuj minSafe i krawędź ekranu (koniec z pop-inem na mostach!)
       const isFlying = FLYING_ENEMY_IDS.has(def.id);
@@ -9576,7 +9576,28 @@
       }
     }
 
+    // Ograniczenia ostrzału danej krainy (tylko zwykłe stwory, bossów nie dotyczą)
     _updateRegularEnemyAI(e, dt) {
+      const r = this.run;
+      const stage = r.stage;
+      const before = r.enemyProjectiles.length;
+      this._moveRegularEnemy(e, dt);
+      if (r.enemyProjectiles.length <= before) return;
+      e.actionTimer *= stage.enemyFireGapMult || 1;
+      if (before >= (stage.enemyShotCap || Infinity)) {
+        r.enemyProjectiles.length = before;
+        return;
+      }
+      const slow = stage.enemyShotSpeedMult || 1;
+      for (let i = before; i < r.enemyProjectiles.length; i++) {
+        const p = r.enemyProjectiles[i];
+        p.vx *= slow;
+        p.vy *= slow;
+        p.life /= slow; // ten sam zasięg
+      }
+    }
+
+    _moveRegularEnemy(e, dt) {
       const r = this.run;
       const pl = r.player;
       const dx = pl.x - e.x;
@@ -9649,8 +9670,9 @@
         e.actionTimer -= dt;
         if (e.chargeTimer > 0) {
           e.chargeTimer -= dt;
-          e.x += e.chargeDirX * spd * 2.45 * dt;
-          e.y += e.chargeDirY * spd * 2.45 * dt;
+          const rush = spd * 2.45 * (r.stage.enemyChargeMult || 1);
+          e.x += e.chargeDirX * rush * dt;
+          e.y += e.chargeDirY * rush * dt;
         } else if (e.actionTimer <= 0 && dist < 340) {
           e.actionTimer = randRange(2.6, 3.8);
           e.chargeTimer = 0.55;
