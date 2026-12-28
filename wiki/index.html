@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Wiki — Lisek i Zaczarowana Polana: Kroniki (v5.4.4)</title>
+<title>Wiki — Lisek i Zaczarowana Polana: Kroniki (v5.4.5)</title>
 <script>
 (function() {
-  var TITLES = {"pl": "Wiki — Lisek i Zaczarowana Polana: Kroniki (v5.4.4)", "en": "Wiki — Fox & the Enchanted Glade: Chronicles (v5.4.4)"};
+  var TITLES = {"pl": "Wiki — Lisek i Zaczarowana Polana: Kroniki (v5.4.5)", "en": "Wiki — Fox & the Enchanted Glade: Chronicles (v5.4.5)"};
   function normStrict(v) {
     if (typeof v !== 'string') return null;
     var s = v.trim().toLowerCase();
@@ -509,7 +509,7 @@
 <body>
 <div id="wiki-root">
 <header class="topbar">
-  <a class="brand" href="#top">🦊 Wiki — Lisek: Kroniki Polany <span class="pill">v5.4.4</span></a>
+  <a class="brand" href="#top">🦊 Wiki — Lisek: Kroniki Polany <span class="pill">v5.4.5</span></a>
   <nav class="nav-links" aria-label="Spis treści Wiki">
     <a href="#nowosci">🆕 Nowości</a>
     <a href="#bohaterowie">🐾 Bohaterowie (7)</a>
@@ -549,6 +549,9 @@
   <section id="nowosci">
     <div class="sec-head"><h2>🆕 Co nowego w 5.4</h2></div>
     <div class="card"><ul>
+      <li><b>5.4.5:</b> limit 5 broni i 5 artefaktów na wyprawę.</li>
+      <li><b>5.4.5:</b> karty Limit Break usunięte. Po wymaksowaniu każdy poziom daje sam drobny bonus: +1% obrażeń, zdrowia lub szybkości albo +3 ✨.</li>
+      <li><b>5.4.5:</b> skrzynie po wymaksowaniu dają Gwiezdny Pył (kupiona u kupca: +2% obrażeń).</li>
       <li><b>5.4.4:</b> wolniejszy rozwój: ewolucje pojedynczo, od 3:30 i potem co 1:30 (Boss Rush bez limitu).</li>
       <li><b>5.4.4:</b> rzadsze skrzynie ×3 i ×5.</li>
       <li><b>5.4.4:</b> bossowie po drodze w krainach I i II mają ×2,2 HP.</li>
@@ -2511,12 +2514,12 @@
 </main>
 
 <footer>
-  🦊 <b>Lisek i Zaczarowana Polana — Kroniki</b> (v5.4.4) · Encyklopedia wygenerowana automatycznie z <code>lisek_data.js</code> i <code>lisek_i18n.js</code> · <a href="../index.html">Powrót do gry</a>
+  🦊 <b>Lisek i Zaczarowana Polana — Kroniki</b> (v5.4.5) · Encyklopedia wygenerowana automatycznie z <code>lisek_data.js</code> i <code>lisek_i18n.js</code> · <a href="../index.html">Powrót do gry</a>
 </footer>
 </div>
 <template id="wiki-tpl-en">
 <header class="topbar">
-  <a class="brand" href="#top">🦊 Wiki — Fox Chronicles <span class="pill">v5.4.4</span></a>
+  <a class="brand" href="#top">🦊 Wiki — Fox Chronicles <span class="pill">v5.4.5</span></a>
   <nav class="nav-links" aria-label="Wiki Table of Contents">
     <a href="#nowosci">🆕 What's new</a>
     <a href="#bohaterowie">🐾 Heroes (7)</a>
@@ -2556,6 +2559,9 @@
   <section id="nowosci">
     <div class="sec-head"><h2>🆕 What's new in 5.4</h2></div>
     <div class="card"><ul>
+      <li><b>5.4.5:</b> limit of 5 weapons and 5 relics per run.</li>
+      <li><b>5.4.5:</b> Limit Break cards removed. Once everything is maxed, each level grants a small bonus by itself: +1% damage, HP or speed, or +3 ✨.</li>
+      <li><b>5.4.5:</b> chests give Stardust once everything is maxed (merchant-bought ones: +2% damage).</li>
       <li><b>5.4.4:</b> slower power growth: evolutions come one at a time, from 3:30 and then every 1:30 (no limit in Boss Rush).</li>
       <li><b>5.4.4:</b> ×3 and ×5 chests are rarer.</li>
       <li><b>5.4.4:</b> mid-run bosses in realms I and II have ×2.2 HP.</li>
@@ -4518,7 +4524,7 @@
 </main>
 
 <footer>
-  🦊 <b>Fox &amp; the Enchanted Glade — Chronicles</b> (v5.4.4) · Encyclopedia auto-generated from <code>lisek_data.js</code> &amp; <code>lisek_i18n.js</code> · <a href="../index.html">Back to Game</a>
+  🦊 <b>Fox &amp; the Enchanted Glade — Chronicles</b> (v5.4.5) · Encyclopedia auto-generated from <code>lisek_data.js</code> &amp; <code>lisek_i18n.js</code> · <a href="../index.html">Back to Game</a>
 </footer>
 </template>
 <script>
@@ -4528,7 +4534,7 @@
   var STORAGE_KEY = 'lisek_lang';
   var META_STORAGE_KEY = 'lisek_kroniki_meta_v2';
   var boot = window.__LISEK_WIKI_BOOT__ || {};
-  var TITLES = boot.titles || {"pl": "Wiki — Lisek i Zaczarowana Polana: Kroniki (v5.4.4)", "en": "Wiki — Fox & the Enchanted Glade: Chronicles (v5.4.4)"};
+  var TITLES = boot.titles || {"pl": "Wiki — Lisek i Zaczarowana Polana: Kroniki (v5.4.5)", "en": "Wiki — Fox & the Enchanted Glade: Chronicles (v5.4.5)"};
 
   var root = document.getElementById('wiki-root');
   var tplEn = document.getElementById('wiki-tpl-en');

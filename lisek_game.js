@@ -9,8 +9,8 @@
 
   const TAU = Math.PI * 2;
   const CHUNK_SIZE = 440;
-  const MAX_WEAPONS = 6;
-  const MAX_PASSIVES = 6;
+  const MAX_WEAPONS = 5;
+  const MAX_PASSIVES = 5;
   const MAX_ENEMIES = 165;
   const MAX_PICKUPS = 320;
   const MAX_PARTICLES = 260;
@@ -3319,82 +3319,27 @@
        3. AWANS POZIOMU, KARTY, PRZELOSOWANIE, WYGNANIE, SKRZYNIE
     ------------------------------------------------------------------------ */
 
-    _buildLimitBreakPool(r) {
-      const rb = (r && r.runBonuses) || {};
-      const lbTotal = rb.limitBreakTotal || 0;
-      const nextXpPct = (lbTotal + 1) * 25;
-      const lbDmgLvl = (rb.limitBreakDmg || 0) + 1;
-      const lbAreaLvl = (rb.limitBreakArea || 0) + 1;
-      const lbCdLvl = (rb.limitBreakCd || 0) + 1;
-      const canLbCd = (rb.cdReductionPct || 0) < 0.36;
-
-      return [
-        {
-          kind: 'limitbreak',
-          id: 'lb_damage',
-          name: _tr('Przełamanie Mocy', 'Limit Break: Might'),
-          icon: '🔥',
-          color: '#ff7e5f',
-          rarity: 'epic',
-          tag: `LIMIT BREAK +${lbDmgLvl}`,
-          desc: _tr(
-            'Trwale zwiększa obrażenia wszystkich zaklęć o +8% (koszt kolejnego poziomu: +{pct}% XP).',
-            'Permanently increases all spell damage by +8% (next level cost: +{pct}% XP).',
-            { pct: nextXpPct }
-          ),
-          pairHint: _tr('⚡ Stackuje się bez limitu ponad Poz. 5', '⚡ Stacks infinitely beyond Lv. 5'),
-          evoHint: null
-        },
-        {
-          kind: 'limitbreak',
-          id: 'lb_area',
-          name: _tr('Przełamanie Zasięgu', 'Limit Break: Reach'),
-          icon: '🌌',
-          color: '#7ee0ff',
-          rarity: 'epic',
-          tag: `LIMIT BREAK +${lbAreaLvl}`,
-          desc: _tr(
-            'Trwale zwiększa obszar i zasięg zaklęć o +7% (koszt kolejnego poziomu: +{pct}% XP).',
-            'Permanently increases all spell area and reach by +7% (next level cost: +{pct}% XP).',
-            { pct: nextXpPct }
-          ),
-          pairHint: _tr('⚡ Stackuje się bez limitu ponad Poz. 5', '⚡ Stacks infinitely beyond Lv. 5'),
-          evoHint: null
-        },
-        canLbCd
-          ? {
-              kind: 'limitbreak',
-              id: 'lb_cooldown',
-              name: _tr('Przełamanie Tempa', 'Limit Break: Haste'),
-              icon: '⚡',
-              color: '#ffe066',
-              rarity: 'epic',
-              tag: `LIMIT BREAK +${lbCdLvl}`,
-              desc: _tr(
-                'Trwale skraca czas odnowienia zaklęć o -4% (koszt kolejnego poziomu: +{pct}% XP).',
-                'Permanently reduces all spell cooldowns by -4% (next level cost: +{pct}% XP).',
-                { pct: nextXpPct }
-              ),
-              pairHint: _tr('⚡ Stackuje się aż do limitu tempa', '⚡ Stacks up to the haste cap'),
-              evoHint: null
-            }
-          : {
-              kind: 'limitbreak',
-              id: 'lb_crit',
-              name: _tr('Przełamanie Krytyka', 'Limit Break: Crit'),
-              icon: '🎯',
-              color: '#ffd166',
-              rarity: 'epic',
-              tag: `LIMIT BREAK +${lbTotal + 1}`,
-              desc: _tr(
-                'Trwale dodaje +5% szansy na krytyk i +10% obrażeń krytycznych (kolejny poziom: +{pct}% XP).',
-                'Permanently adds +5% crit chance and +10% crit damage (next level cost: +{pct}% XP).',
-                { pct: nextXpPct }
-              ),
-              pairHint: _tr('⚡ Stackuje się bez limitu ponad Poz. 5', '⚡ Stacks infinitely beyond Lv. 5'),
-              evoHint: null
-            }
-      ];
+    // Wszystko wymaksowane: co poziom drobny losowy bonus, bez przerywania gry
+    _grantOverflowLevel(r) {
+      const rb = r.runBonuses;
+      const roll = Math.floor(Math.random() * 4);
+      let label;
+      if (roll === 0) {
+        rb.dmgPct = (rb.dmgPct || 0) + 0.01;
+        label = _tr('+1% obrażeń', '+1% damage');
+      } else if (roll === 1) {
+        rb.maxHpMult = (rb.maxHpMult || 1) * 1.01;
+        label = _tr('+1% zdrowia', '+1% max HP');
+      } else if (roll === 2 && (rb.overflowSpeed || 0) < 15) {
+        rb.speedPct = (rb.speedPct || 0) + 0.01;
+        rb.overflowSpeed = (rb.overflowSpeed || 0) + 1;
+        label = _tr('+1% szybkości', '+1% speed');
+      } else {
+        r.stardustInRun += 3;
+        label = '+3 ✨';
+      }
+      this._recomputeStats();
+      this._addFloatText(r.player.x, r.player.y - 42, label, '#ffe066', 1.0);
     }
 
     _buildFillerPool() {
@@ -3933,25 +3878,12 @@
         }
       }
 
-      // Karty LIMIT BREAK i zapasowe (gdy wszystkie sloty broni/reliktów wymaksowane lub wygnane)
-      if (cards.length < 3) {
-        const limitBreakPool = this._buildLimitBreakPool(r);
-        const fillerPool = this._buildFillerPool();
+      // Brak jakichkolwiek ulepszeń: pusta lista = automatyczny bonus zamiast okna wyboru
+      if (cards.length === 0) return cards;
 
-        // Najpierw przetasuj pulę Limit Break i dobierz do 2 kart Limit Break (zostawiając miejsce na 1 kartę użytkową)
-        for (let i = limitBreakPool.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          const tmp = limitBreakPool[i]; limitBreakPool[i] = limitBreakPool[j]; limitBreakPool[j] = tmp;
-        }
-        const needSlots = 3 - cards.length;
-        const lbSlots = needSlots >= 2 ? 2 : 1;
-        for (let i = 0; i < lbSlots && i < limitBreakPool.length && cards.length < 3; i++) {
-          const c = limitBreakPool[i];
-          if (!usedKeys.has('lb:' + c.id)) {
-            usedKeys.add('lb:' + c.id);
-            cards.push(c);
-          }
-        }
+      // Mniej niż 3 ulepszenia: dopełnij kartami użytkowymi
+      if (cards.length < 3) {
+        const fillerPool = this._buildFillerPool();
 
         // Jeśli gracz ma mało HP (<65%), priorytetowo dopuść Miodową Ucztę; inaczej tasuj 6 wypełniaczy
         const lowHp = r.player && r.player.maxHp > 0 && (r.player.hp / r.player.maxHp) < 0.65;
@@ -3979,7 +3911,20 @@
       const r = this.run;
       if (!r || r.pendingLevelUps <= 0) return;
       r.pendingLevelUps--;
-      r.currentCards = this._generateLevelUpCards();
+      const cards = this._generateLevelUpCards();
+      if (!cards.length) {
+        this._grantOverflowLevel(r);
+        while (r.pendingLevelUps > 0) {
+          r.pendingLevelUps--;
+          this._grantOverflowLevel(r);
+        }
+        r.currentCards = null;
+        this.modeState = 'playing';
+        this._audio('levelUp');
+        this._pushHudUpdate(true);
+        return;
+      }
+      r.currentCards = cards;
       this.modeState = 'levelup';
       this._resetPointer();
       this.keys = Object.create(null);
@@ -4358,57 +4303,21 @@
               });
             }
           } else if (chest && chest.fromMerchant) {
-            // Kupiona Kieszonkowa Skrzynia nie może zwracać Pyłu (brak exploitu netto-dodatniego): daje trwałe +5% obrażeń!
-            r.runBonuses.dmgPct += 0.05;
+            // Kupiona Kieszonkowa Skrzynia nie może zwracać Pyłu (brak exploitu netto-dodatniego): daje trwałe +2% obrażeń!
+            r.runBonuses.dmgPct += 0.02;
             items.push({
               kind: 'buff',
               id: 'chest_mastery_blessing',
               name: _tr('Błogosławieństwo Mistrza', "Master's Blessing"),
               icon: '⚔️',
               color: '#ffbe66',
-              tag: _tr('+5% OBR.', '+5% DMG'),
+              tag: _tr('+2% OBR.', '+2% DMG'),
               desc: _tr(
-                'Starożytna pieczęć wzmacnia wszystkie Twoje zaklęcia o +5% obrażeń do końca wyprawy.',
-                'An ancient seal empowers all your spells with +5% damage for the rest of the run.'
+                'Starożytna pieczęć wzmacnia wszystkie Twoje zaklęcia o +2% obrażeń do końca wyprawy.',
+                'An ancient seal empowers all your spells with +2% damage for the rest of the run.'
               ),
               isEvolution: false
             });
-          } else if (Math.random() < 0.60) {
-            // Wszystko wymaksowane — Przełamanie Skrzyni (Limit Break bez podnoszenia progu XP)!
-            const pickArea = Math.random() < 0.45;
-            if (pickArea) {
-              r.runBonuses.areaPct = (r.runBonuses.areaPct || 0) + 0.05;
-              r.runBonuses.limitBreakArea = (r.runBonuses.limitBreakArea || 0) + 1;
-              items.push({
-                kind: 'limitbreak',
-                id: 'chest_lb_area',
-                name: _tr('Przełamanie Zasięgu', 'Limit Break: Reach'),
-                icon: '🌌',
-                color: '#7ee0ff',
-                tag: 'LIMIT BREAK',
-                desc: _tr(
-                  'Starożytna runa rozszerza obszar wszystkich zaklęć o +5% do końca wyprawy.',
-                  'An ancient rune expands the area of all your spells by +5% for the rest of the run.'
-                ),
-                isEvolution: false
-              });
-            } else {
-              r.runBonuses.dmgPct = (r.runBonuses.dmgPct || 0) + 0.06;
-              r.runBonuses.limitBreakDmg = (r.runBonuses.limitBreakDmg || 0) + 1;
-              items.push({
-                kind: 'limitbreak',
-                id: 'chest_lb_damage',
-                name: _tr('Przełamanie Mocy', 'Limit Break: Might'),
-                icon: '🔥',
-                color: '#ff7e5f',
-                tag: 'LIMIT BREAK',
-                desc: _tr(
-                  'Skarb skrzyni wzmacnia wszystkie Twoje zaklęcia o +6% obrażeń do końca wyprawy.',
-                  'Chest treasure empowers all your spells with +6% damage for the rest of the run.'
-                ),
-                isEvolution: false
-              });
-            }
           } else {
             // Wszystko wymaksowane — sakiewka Gwiezdnego Pyłu!
             r.stardustInRun += 10;
