@@ -5582,7 +5582,8 @@
       if (r.spawnTimer <= 0) {
         const intensity = r.endless ? 1.55 + (r.elapsed - r.targetDuration) / 360 : 0.45 + prog * 1.15;
         const spawnMult = (mode.spawnRateMult || 1) * (dm.spawnRateMult || 1);
-        const targetCap = Math.min(MAX_ENEMIES, Math.floor((26 + intensity * 62) * Math.min(1.35, dm.spawnRateMult || 1)));
+        const bossWave = r.activeBoss && r.activeBoss.hp > 0 ? (stage.bossWaveMult || 1) : 1;
+        const targetCap = Math.min(MAX_ENEMIES, Math.floor((26 + intensity * 62) * Math.min(1.35, dm.spawnRateMult || 1) * bossWave));
         let interval = Math.max(0.22, (1.42 / (intensity * spawnMult)));
         // Gdy mocny build błyskawicznie czyści ekran, dynamicznie uzupełniaj fale, by ekran nie był pusty!
         if (prog >= 0.15 && r.enemies.length < Math.max(8, Math.floor(targetCap * 0.24))) {
@@ -5743,7 +5744,24 @@
       return baseScale;
     }
 
+    // Ponad limitem strzelców kraina wystawia zamiast nich stwora do walki wręcz
+    _limitShooters(typeId) {
+      const r = this.run;
+      const stage = r.stage;
+      const data = getData();
+      const defs = (data && data.ENEMIES) || {};
+      if (!stage.enemyShooterCap || !defs[typeId] || !defs[typeId].projectileType) return typeId;
+      const boss = r.activeBoss && r.activeBoss.hp > 0;
+      const cap = boss ? stage.bossShooterCap : stage.enemyShooterCap;
+      let alive = 0;
+      for (const e of r.enemies) if (!e.isBoss && e.def && e.def.projectileType) alive++;
+      if (alive < cap) return typeId;
+      const melee = (stage.enemyPool || []).filter((id) => defs[id] && !defs[id].projectileType && defs[id].hp < 100);
+      return melee.length ? melee[randInt(0, melee.length - 1)] : typeId;
+    }
+
     _spawnEnemy(typeId, x, y, extraOpts) {
+      typeId = this._limitShooters(typeId);
       const data = getData();
       const r = this.run;
       const def = data.ENEMIES[typeId] || data.ENEMIES.slime;
@@ -9584,7 +9602,8 @@
       this._moveRegularEnemy(e, dt);
       if (r.enemyProjectiles.length <= before) return;
       e.actionTimer *= stage.enemyFireGapMult || 1;
-      if (before >= (stage.enemyShotCap || Infinity)) {
+      const boss = r.activeBoss && r.activeBoss.hp > 0;
+      if (before >= ((boss && stage.bossShotCap) || stage.enemyShotCap || Infinity)) {
         r.enemyProjectiles.length = before;
         return;
       }

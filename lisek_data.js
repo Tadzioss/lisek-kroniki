@@ -805,6 +805,10 @@
       enemyFireGapMult: 1.6,
       enemyShotSpeedMult: 0.85,
       enemyShotCap: 36,
+      enemyShooterCap: 7,      // tylu strzelców naraz może być na mapie
+      bossShooterCap: 3,       // ...a w czasie walki z bossem tylu
+      bossShotCap: 18,
+      bossWaveMult: 0.6,       // mniejsze fale w czasie walki z bossem
       stardustMult: 1.45,
       xpMult: 1.06,
       enemyPool: ['acorn', 'hedgehog', 'pinecone', 'crow', 'pumpkin', 'boar', 'lantern', 'mushroom'],
