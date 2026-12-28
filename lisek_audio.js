@@ -575,10 +575,35 @@
       }
     }
 
+    // Aplikacja w tle (zminimalizowana, wygaszony ekran): cisza i brak pracy w tle
+    setBackground(hidden) {
+      this.inBackground = Boolean(hidden);
+      const ctx = this.ctx;
+      if (!ctx) return;
+      try {
+        if (this.inBackground) {
+          this._clearMusicTimer();
+          const p = ctx.suspend();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+          return;
+        }
+        const resumed = () => {
+          if (!this.inBackground && this.musicWanted && !this.musicMuted && !this.musicTimer) {
+            this._startMusicScheduler();
+          }
+        };
+        const p = ctx.resume();
+        if (p && typeof p.then === 'function') p.then(resumed).catch(() => {});
+        else resumed();
+      } catch (_) {
+        // Non-fatal
+      }
+    }
+
     _ensureContext() {
       const ctx = this._initGraph();
       if (!ctx) return null;
-      if (ctx.state === 'suspended') {
+      if (ctx.state === 'suspended' && !this.inBackground) {
         try {
           const p = ctx.resume();
           if (p && typeof p.catch === 'function') p.catch(() => {});
@@ -3262,6 +3287,16 @@
   }
 
   const instance = new LisekAudioEngine();
+
+  if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+    document.addEventListener('visibilitychange', () => instance.setBackground(document.hidden));
+    window.addEventListener('pagehide', () => instance.setBackground(true));
+    window.addEventListener('pageshow', () => instance.setBackground(document.hidden));
+    // iOS bywa, że wznawia dźwięk dopiero po dotknięciu ekranu
+    document.addEventListener('pointerdown', () => {
+      if (instance.ctx && instance.ctx.state !== 'running' && !document.hidden) instance.setBackground(false);
+    }, true);
+  }
 
   // Public façade with bound methods so destructuring works safely
   const LisekAudio = {
