@@ -3326,9 +3326,11 @@
       let label;
       if (roll === 0) {
         rb.dmgPct = (rb.dmgPct || 0) + 0.01;
+        rb.ovDmg = (rb.ovDmg || 0) + 1;
         label = _tr('+1% obrażeń', '+1% damage');
       } else if (roll === 1) {
         rb.maxHpMult = (rb.maxHpMult || 1) * 1.01;
+        rb.ovHp = (rb.ovHp || 0) + 1;
         label = _tr('+1% zdrowia', '+1% max HP');
       } else if (roll === 2 && (rb.overflowSpeed || 0) < 15) {
         rb.speedPct = (rb.speedPct || 0) + 0.01;
@@ -3336,10 +3338,35 @@
         label = _tr('+1% szybkości', '+1% speed');
       } else {
         r.stardustInRun += 3;
+        rb.ovDust = (rb.ovDust || 0) + 3;
         label = '+3 ✨';
       }
       this._recomputeStats();
       this._addFloatText(r.player.x, r.player.y - 42, label, '#ffe066', 1.0);
+      return label;
+    }
+
+    // Baner z nagrodą za poziom; nowszy zastępuje starszy zamiast stać w kolejce
+    _announceOverflow(r, gained) {
+      const rb = r.runBonuses;
+      const totals = [];
+      if (rb.ovDmg) totals.push(_tr('⚔️{n}%', '⚔️{n}%', { n: rb.ovDmg }));
+      if (rb.ovHp) totals.push(_tr('❤️{n}%', '❤️{n}%', { n: rb.ovHp }));
+      if (rb.overflowSpeed) totals.push(_tr('👟{n}%', '👟{n}%', { n: rb.overflowSpeed }));
+      if (rb.ovDust) totals.push(_tr('✨{n}', '✨{n}', { n: rb.ovDust }));
+      const what = gained.length === 1 ? gained[0] : _tr('{n} poziomów', '{n} levels', { n: gained.length });
+      const text = _tr('⭐ {what} · Σ {sum}', '⭐ {what} · Σ {sum}', { lvl: r.player.level, what, sum: totals.join(' ') });
+      if (!rb.ovIntro) {
+        rb.ovIntro = true;
+        this._pushBanner(_tr('🏆 Wszystko wymaksowane! Każdy poziom daje teraz losowy bonus.', '🏆 All maxed! Each level now grants a random bonus.'), 3.5);
+      }
+      r.bannerQueue = (r.bannerQueue || []).filter((b) => !String(b.text).startsWith('⭐'));
+      if (r.bannerTimer > 0 && String(r.bannerText).startsWith('⭐')) {
+        r.bannerText = text;
+        r.bannerTimer = 2.5;
+      } else {
+        this._pushBanner(text, 2.5);
+      }
     }
 
     _buildFillerPool() {
@@ -3913,11 +3940,12 @@
       r.pendingLevelUps--;
       const cards = this._generateLevelUpCards();
       if (!cards.length) {
-        this._grantOverflowLevel(r);
+        const gained = [this._grantOverflowLevel(r)];
         while (r.pendingLevelUps > 0) {
           r.pendingLevelUps--;
-          this._grantOverflowLevel(r);
+          gained.push(this._grantOverflowLevel(r));
         }
+        this._announceOverflow(r, gained);
         r.currentCards = null;
         this.modeState = 'playing';
         this._audio('levelUp');
